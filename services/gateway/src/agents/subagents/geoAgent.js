@@ -1,9 +1,9 @@
 /**
  * Subagente 1: GeoAgent — Procesamiento geoespacial y rutas terrestres.
  */
-import { simplifyGeometry } from '../../backend/src/lib/douglasPeucker.js';
-import { queryRoutesByBbox } from '../../backend/src/lib/supabase.js';
-import { validateGeoJSON } from '../../backend/src/worker.js';
+import { simplifyGeometry } from '../../lib/douglasPeucker.js';
+import { queryRoutesByBbox } from '../../lib/supabase.js';
+import { validateGeoJSON } from '../../worker.js';
 
 function haversineKm([lon1, lat1], [lon2, lat2]) {
   const toRad = (deg) => (deg * Math.PI) / 180;
