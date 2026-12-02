@@ -1,0 +1,2302 @@
+/* ==========================================================================
+   PARADA INTELIGENTE — interfaz del tótem
+   Capa aplicada después de globals.css. Conserva los hooks funcionales
+   (data-tut, data-voice-action, .lock-*, .laura-*, .ad-vertical*, etc.) y
+   reconstruye la lectura visual con una base estable, centrada y responsive.
+   ========================================================================== */
+
+.routapp-parada {
+  /* Paleta PI-INNOVA */
+  --pi-navy: #031844;
+  --pi-blue: #0073FF;
+  --pi-blue-light: #3b9eff;
+  --nx-ink: #031844;
+  --nx-ink-2: #06245e;
+  --nx-surface: rgba(7, 26, 52, 0.88);
+  --nx-surface-solid: #031844;
+  --nx-surface-2: rgba(12, 38, 72, 0.72);
+  --nx-surface-3: rgba(59,158,255,0.14);
+  --nx-line: rgba(120,170,220,0.16);
+  --nx-line-strong: rgba(59,158,255,0.35);
+  --nx-text: #f6fbff;
+  --nx-text-2: #c2d7e5;
+  --nx-text-3: #8faabd;
+  --nx-accent: #3b9eff;
+  --nx-cyan: #5ab0ff;
+  --nx-blue: #0073FF;
+  --nx-amber: #fbbf24;
+  --nx-rose: #fb7185;
+  --nx-radius: 20px;
+  --nx-shadow: 0 18px 48px rgba(3, 24, 68, 0.45);
+  --nx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --nx-display: 'Montserrat', 'Inter', sans-serif;
+  --nx-body: 'Inter', sans-serif;
+  --avila-opacity: 0.62;
+}
+
+body.theme-day .routapp-parada {
+  --nx-ink: #f4f8fc;
+  --nx-ink-2: #dceaff;
+  --nx-surface: rgba(255,255,255,0.92);
+  --nx-surface-solid: #ffffff;
+  --nx-surface-2: rgba(238, 245, 255, 0.92);
+  --nx-surface-3: rgba(219, 234, 254, 0.90);
+  --nx-line: rgba(3,24,68,0.10);
+  --nx-line-strong: rgba(3, 24, 68, 0.36);
+  --nx-text: #031844;
+  --nx-text-2: #06245e;
+  --nx-text-3: #395669;
+  --nx-accent: #0073FF;
+  --nx-cyan: #5ab0ff;
+  --nx-blue: #031844;
+  --nx-amber: #b45309;
+  --nx-rose: #be123c;
+  --nx-shadow: 0 14px 38px rgba(3, 24, 68, 0.15);
+  --avila-opacity: 0.56;
+}
+
+.routapp-parada, .routapp-parada, .routapp-parada { height: 100%; }
+
+.routapp-parada {
+  font-family: var(--nx-body);
+  background: var(--nx-ink);
+  color: var(--nx-text);
+}
+
+.routapp-parada .totem-frame {
+  isolation: isolate;
+  background:
+    radial-gradient(90% 60% at 12% -8%, rgba(0, 115, 255, 0.14), transparent 64%),
+    radial-gradient(80% 60% at 100% 0%, rgba(59, 158, 255, 0.1), transparent 60%),
+    linear-gradient(180deg, #031844 0%, var(--nx-ink) 58%, #020c22 100%);
+  color: var(--nx-text);
+}
+
+body.theme-day .totem-frame .routapp-parada {
+  background:
+    radial-gradient(90% 60% at 12% -8%, rgba(0, 115, 255, 0.08), transparent 64%),
+    radial-gradient(80% 60% at 100% 0%, rgba(3, 24, 68, 0.06), transparent 60%),
+    linear-gradient(180deg, #f7fbff 0%, var(--nx-ink) 58%, #dceaff 100%);
+}
+
+/* El rendimiento manda: las capas translúcidas ya dan profundidad sin
+   obligar a la GPU a recomponer blur en cada panel. */
+.routapp-parada .totem-frame *, .routapp-parada .totem-frame *::before, .routapp-parada .totem-frame *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.routapp-parada .totem-frame button, .routapp-parada .totem-frame [role='button'] {
+  font-family: var(--nx-body);
+}
+
+.routapp-parada .totem-frame button:focus-visible, .routapp-parada .totem-frame a:focus-visible, .routapp-parada .totem-frame input:focus-visible, .routapp-parada .totem-frame select:focus-visible, .routapp-parada .totem-frame [role='button']:focus-visible {
+  outline: 2px solid var(--nx-cyan);
+  outline-offset: 3px;
+}
+
+/* Fondo: el Ávila vuelve a ser protagonista, con un velo legible. */
+.routapp-parada .avila-backdrop {
+  opacity: var(--avila-opacity) !important;
+  filter: none !important;
+}
+.routapp-parada .avila-backdrop img {
+  object-position: center 42%;
+  filter: saturate(0.86) contrast(1.06) brightness(0.78);
+}
+.routapp-parada .avila-backdrop::after {
+  background: linear-gradient(180deg, rgba(3, 13, 22, 0.28), rgba(3, 13, 22, 0.12) 42%, rgba(3, 9, 16, 0.7)) !important;
+}
+body.theme-day .avila-backdrop .routapp-parada { opacity: var(--avila-opacity) !important; }
+body.theme-day .avila-backdrop img .routapp-parada {
+  filter: saturate(0.9) contrast(1.03) brightness(1.02);
+}
+body.theme-day .avila-backdrop::after .routapp-parada {
+  background: linear-gradient(180deg, rgba(247, 251, 252, 0.2), rgba(247, 251, 252, 0.08) 42%, rgba(231, 240, 244, 0.52)) !important;
+}
+
+.routapp-parada .nx-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.routapp-parada .nx-ambient::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0, 115, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 115, 255, 0.045) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: linear-gradient(180deg, rgba(0,0,0,.7), transparent 78%);
+}
+.routapp-parada .nx-ambient-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.45;
+}
+.routapp-parada .nx-ambient-lines path {
+  fill: none;
+  stroke: rgba(0, 115, 255, 0.2);
+  stroke-width: 1.1;
+  stroke-dasharray: 6 10;
+}
+.routapp-parada .nx-ambient-lines path:nth-child(2) { stroke: rgba(59, 158, 255, 0.16); }
+.routapp-parada .nx-ambient-lines path:nth-child(3) { stroke: rgba(251, 113, 133, 0.12); }
+.routapp-parada .nx-ambient-lines circle { fill: var(--nx-accent); opacity: 0.7; }
+
+/* --------------------------------------------------------------------------
+   Tipografía y piezas compartidas
+   -------------------------------------------------------------------------- */
+
+.routapp-parada .nx-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--nx-display);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--nx-accent);
+}
+.routapp-parada .nx-title {
+  font-family: var(--nx-display);
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  line-height: 0.96;
+  color: var(--nx-text);
+}
+.routapp-parada .nx-num {
+  font-family: var(--nx-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+
+.routapp-parada .nx-panel {
+  position: relative;
+  background: var(--nx-surface);
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-radius);
+  box-shadow: var(--nx-shadow);
+  overflow: hidden;
+}
+.routapp-parada .nx-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.22), transparent);
+  pointer-events: none;
+}
+
+.routapp-parada .nx-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--nx-text-3);
+}
+
+.routapp-parada .nx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--nx-line);
+  background: var(--nx-surface-2);
+  color: var(--nx-text-2);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.routapp-parada .nx-btn-primary, .routapp-parada .nx-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 11px 20px;
+  border-radius: 14px;
+  font-family: var(--nx-display);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .18s var(--nx-ease), background .18s ease, border-color .18s ease;
+}
+.routapp-parada .nx-btn-primary {
+  border: 0;
+  background: linear-gradient(120deg, var(--nx-cyan), var(--nx-accent));
+  color: #04101e;
+  box-shadow: 0 10px 24px rgba(0, 115, 255, 0.18);
+}
+.routapp-parada .nx-btn-ghost {
+  border: 1px solid var(--nx-line-strong);
+  background: var(--nx-surface-2);
+  color: var(--nx-text);
+}
+.routapp-parada .nx-btn-primary:hover, .routapp-parada .nx-btn-ghost:hover { transform: translateY(-1px); }
+.routapp-parada .nx-btn-primary:active, .routapp-parada .nx-btn-ghost:active { transform: scale(.98); }
+
+.routapp-parada .glass-panel { border-radius: var(--nx-radius) !important; }
+
+.routapp-parada .voice-focus {
+  outline: 2px solid var(--nx-cyan) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px rgba(0, 115, 255, 0.18) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Cabecera
+   -------------------------------------------------------------------------- */
+
+.routapp-parada .header-shell {
+  position: relative;
+  z-index: 30;
+  padding: 8px clamp(16px, 2.2vw, 32px) 10px !important;
+  background: linear-gradient(180deg, rgba(4, 15, 25, 0.92), rgba(4, 15, 25, 0.46)) !important;
+  border-bottom: 1px solid var(--nx-line) !important;
+}
+body.theme-day .header-shell .routapp-parada {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.52)) !important;
+}
+
+.routapp-parada .nx-header-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  min-height: 78px;
+}
+
+.routapp-parada .nx-weather {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.routapp-parada .nx-weather-icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--nx-line);
+  border-radius: 14px;
+  background: var(--nx-surface-2);
+  color: var(--nx-text);
+}
+.routapp-parada .nx-weather-icon svg { width: 30px; height: 30px; }
+.routapp-parada .nx-weather-copy { min-width: 0; display: grid; gap: 2px; }
+.routapp-parada .nx-weather-copy strong {
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--nx-text);
+}
+.routapp-parada .nx-weather-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--nx-text-3);
+}
+
+.routapp-parada .nx-logo-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 128px;
+}
+.routapp-parada .nx-logo-wrap > div { margin-top: 0 !important; }
+.routapp-parada .header-shell .logo-medallion {
+  padding: 3px 15px 5px !important;
+  border: 1px solid var(--nx-line) !important;
+  border-top: 0 !important;
+  border-radius: 0 0 22px 22px !important;
+  background: #ffffff !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18) !important;
+}
+.routapp-parada .header-shell .logo-medallion img, .routapp-parada .header-shell .logo-medallion svg {
+  width: 74px;
+  height: auto;
+}
+.routapp-parada .header-shell .logo-medallion .text-\[13px\] { font-size: 11px !important; }
+.routapp-parada .header-shell .logo-medallion .text-\[12px\] { font-size: 10px !important; }
+
+.routapp-parada .nx-head-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.routapp-parada .nx-search-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 13px;
+  border: 1px solid var(--nx-line);
+  border-radius: 999px;
+  background: var(--nx-surface-2);
+  color: var(--nx-text-2);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, transform .18s var(--nx-ease);
+}
+.routapp-parada .nx-search-btn:hover { background: var(--nx-surface-3); border-color: var(--nx-line-strong); transform: translateY(-1px); }
+.routapp-parada .nx-search-btn svg { width: 16px; height: 16px; flex: 0 0 16px; color: var(--nx-cyan); }
+.routapp-parada .nx-search-btn kbd {
+  padding: 3px 6px;
+  border: 1px solid var(--nx-line);
+  border-radius: 6px;
+  font-family: var(--nx-display);
+  font-size: 9px;
+  color: var(--nx-text-3);
+}
+
+.routapp-parada .nx-clock {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--nx-text);
+}
+.routapp-parada .nx-clock small {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--nx-body);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--nx-text-3);
+}
+
+.routapp-parada .header-shell .theme-btn, .routapp-parada .header-shell .lang-btn, .routapp-parada .header-shell .translate-bubble-btn {
+  border-radius: 13px !important;
+  border-color: var(--nx-line) !important;
+  background: var(--nx-surface-2) !important;
+  color: var(--nx-text) !important;
+  box-shadow: none !important;
+}
+.routapp-parada .header-shell .theme-btn:hover, .routapp-parada .header-shell .lang-btn:hover { background: var(--nx-surface-3) !important; }
+
+/* --------------------------------------------------------------------------
+   Inicio
+   -------------------------------------------------------------------------- */
+
+.routapp-parada .nx-home {
+  /* La última fila (agenda) absorbe el alto sobrante del tótem vertical:
+     así no queda un vacío muerto bajo las tarjetas. */
+  display: grid;
+  grid-template-rows: auto auto minmax(min-content, 1fr);
+  align-content: start;
+  gap: clamp(12px, 1.6vh, 20px);
+  width: 100%;
+  max-width: 1600px;
+  height: 100%;
+  margin: 0 auto;
+  padding: clamp(12px, 1.8vh, 22px) clamp(16px, 2.4vw, 36px) calc(88px + env(safe-area-inset-bottom));
+}
+
+.routapp-parada .nx-hero-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 126px;
+  padding: clamp(18px, 2.4vh, 28px) clamp(20px, 2.6vw, 34px);
+  background:
+    linear-gradient(105deg, rgba(0, 115, 255, 0.12), transparent 52%),
+    var(--nx-surface);
+}
+.routapp-parada .nx-hero-copy { min-width: 0; }
+.routapp-parada .nx-hero-copy .nx-eyebrow { gap: 9px; }
+.routapp-parada .nx-online-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--nx-accent);
+  box-shadow: 0 0 0 4px rgba(0, 115, 255, 0.14);
+}
+.routapp-parada .nx-hero-title {
+  margin: 6px 0 0;
+  font-size: clamp(2.1rem, 4.1vw, 3.7rem);
+  line-height: .92;
+  letter-spacing: -0.055em;
+}
+.routapp-parada .nx-hero-sub {
+  margin: 8px 0 0;
+  font-size: clamp(.9rem, 1.15vw, 1.12rem);
+  font-weight: 500;
+  color: var(--nx-text-2);
+}
+.routapp-parada .nx-hero-symbol {
+  flex: 0 0 auto;
+  min-width: 170px;
+  padding-left: 24px;
+  border-left: 1px solid var(--nx-line);
+  text-align: right;
+  font-family: var(--nx-display);
+  line-height: 1.1;
+}
+.routapp-parada .nx-hero-symbol span {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .22em;
+  color: var(--nx-accent);
+}
+.routapp-parada .nx-hero-symbol strong {
+  display: block;
+  margin-top: 7px;
+  font-size: 18px;
+  letter-spacing: -.02em;
+  color: var(--nx-text);
+}
+.routapp-parada .nx-hero-symbol small {
+  display: block;
+  margin-top: 3px;
+  font-size: 10px;
+  letter-spacing: .08em;
+  color: var(--nx-text-3);
+}
+
+.routapp-parada .nx-home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(360px, .85fr);
+  gap: clamp(12px, 1.4vw, 18px);
+  align-items: stretch;
+}
+
+.routapp-parada .nx-section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(15px, 1.8vh, 20px) clamp(16px, 1.8vw, 22px);
+}
+.routapp-parada .nx-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.routapp-parada .nx-section-title {
+  margin: 3px 0 0;
+  font-family: var(--nx-display);
+  font-size: clamp(16px, 1.4vw, 20px);
+  font-weight: 800;
+  letter-spacing: -.03em;
+  line-height: 1.1;
+  color: var(--nx-text);
+}
+.routapp-parada .nx-section-meta {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--nx-text-3);
+}
+
+.routapp-parada .nx-dest-section { min-height: 0; }
+.routapp-parada .nx-dest-eyebrow { line-height: 1; gap: 6px; }
+.routapp-parada .nx-dest-eyebrow-icon { width: 11px; height: 11px; flex: 0 0 auto; }
+.routapp-parada .nx-dest-section .nx-dest-title { position: relative; display: inline-block; padding-bottom: 5px; }
+.routapp-parada .nx-dest-section .nx-dest-title::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 28px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--nx-cyan), var(--nx-accent));
+}
+.routapp-parada .nx-dest-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  flex: 1;
+}
+
+.routapp-parada .dest-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  min-height: 58px;
+  padding: 10px 12px !important;
+  border: 1px solid var(--nx-line) !important;
+  border-left: 3px solid var(--nx-cyan) !important;
+  border-radius: 13px !important;
+  background:
+    linear-gradient(135deg, rgba(0, 115, 255, .07), transparent 62%),
+    linear-gradient(180deg, var(--nx-surface-2), var(--nx-surface-3)) !important;
+  color: var(--nx-text) !important;
+  font-family: var(--nx-display) !important;
+  font-size: clamp(.67rem, .82vw, .82rem) !important;
+  font-weight: 800 !important;
+  letter-spacing: .015em !important;
+  line-height: 1.15;
+  text-align: left !important;
+  text-transform: none !important;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .18) !important;
+  will-change: auto;
+  transition: transform .16s var(--nx-ease), background .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+.routapp-parada .dest-pill.alt-accent { border-left-color: var(--nx-accent) !important; }
+.routapp-parada .dest-pill.alt-accent {
+  background:
+    linear-gradient(135deg, rgba(0, 115, 255, .08), transparent 62%),
+    linear-gradient(180deg, var(--nx-surface-2), var(--nx-surface-3)) !important;
+}
+.routapp-parada .dest-pill:hover {
+  transform: translateY(-1px);
+  filter: none !important;
+  background:
+    linear-gradient(135deg, rgba(0, 115, 255, .12), transparent 62%),
+    linear-gradient(180deg, var(--nx-surface-3), var(--nx-surface-2)) !important;
+  border-color: var(--nx-line-strong) !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .22), 0 0 0 1px rgba(0, 115, 255, .16) !important;
+}
+.routapp-parada .dest-pill.alt-accent:hover { box-shadow: 0 6px 16px rgba(0, 0, 0, .22), 0 0 0 1px rgba(0, 115, 255, .18) !important; }
+.routapp-parada .dest-pill:hover .dest-pill-media img { transform: scale(1.06); }
+.routapp-parada .dest-pill:active { transform: scale(.985); }
+.routapp-parada .dest-pill:focus-visible { outline: 2px solid var(--nx-cyan); outline-offset: 3px; }
+.routapp-parada .dest-pill-media {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--nx-ink-2);
+  box-shadow: inset 0 0 0 1px var(--nx-line);
+}
+.routapp-parada .dest-pill-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform .18s var(--nx-ease);
+}
+.routapp-parada .dest-pill-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.routapp-parada .dest-pill-arrow {
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: var(--nx-text-2);
+  font-size: 12px;
+  transition: transform .16s var(--nx-ease), color .16s ease;
+}
+.routapp-parada .dest-pill:hover .dest-pill-arrow { transform: translate(2px, -2px); color: var(--nx-accent); }
+
+.routapp-parada .nx-section-foot {
+  display: flex;
+  justify-content: center;
+  padding-top: 12px;
+}
+.routapp-parada .nx-network-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px !important;
+  min-width: 44px !important;
+  padding: 9px 18px !important;
+  border: 1px solid var(--nx-line-strong) !important;
+  border-radius: 999px !important;
+  background:
+    linear-gradient(135deg, rgba(0, 115, 255, .10), rgba(0, 115, 255, .05)) !important;
+  color: var(--nx-text) !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .18) !important;
+  transition: color .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease, transform .18s var(--nx-ease);
+}
+.routapp-parada .nx-network-btn svg { width: 15px; height: 15px; }
+.routapp-parada .nx-network-btn:hover {
+  color: var(--nx-accent) !important;
+  border-color: var(--nx-accent) !important;
+  background:
+    linear-gradient(135deg, rgba(0, 115, 255, .14), rgba(0, 115, 255, .10)) !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .22), 0 0 0 1px rgba(0, 115, 255, .2) !important;
+  transform: translateY(-1px);
+}
+.routapp-parada .nx-network-btn:focus-visible { outline: 2px solid var(--nx-cyan); outline-offset: 3px; }
+
+.routapp-parada .nx-transport-section { min-width: 0; }
+.routapp-parada .nx-transport-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  flex: 1;
+}
+.routapp-parada .nx-transport-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 148px;
+  padding: 12px 10px 10px;
+  border: 1px solid var(--nx-line);
+  border-radius: 16px;
+  background: var(--nx-surface-2);
+  color: var(--nx-text);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform .18s var(--nx-ease), border-color .18s ease, background .18s ease;
+}
+.routapp-parada .nx-transport-button:hover {
+  transform: translateY(-2px);
+  border-color: var(--nx-line-strong);
+  background: var(--nx-surface-3);
+}
+.routapp-parada .nx-transport-button:active { transform: scale(.985); }
+.routapp-parada .nx-transport-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  flex: 1;
+  min-height: 92px;
+}
+.routapp-parada .nx-transport-svg {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 116px;
+  overflow: visible;
+}
+.routapp-parada .nx-transport-svg--metro { max-height: 102px; }
+.routapp-parada .nx-transport-svg--metrobus { max-height: 116px; }
+.routapp-parada .nx-transport-svg--bus { max-height: 108px; }
+.routapp-parada .nx-transport-label {
+  font-family: var(--nx-display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--nx-text-2);
+}
+.routapp-parada .nx-transport-note {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 10px;
+  color: var(--nx-text-3);
+}
+
+/* --------------------------------------------------------------------------
+   Eventos
+   -------------------------------------------------------------------------- */
+
+.routapp-parada .nx-events-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+.routapp-parada .nx-events-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: 14px clamp(15px, 1.7vw, 20px) 16px;
+}
+.routapp-parada .nx-events-head { align-items: center; margin-bottom: 10px; }
+.routapp-parada .nx-events-tools { display: flex; align-items: center; gap: 7px; }
+.routapp-parada .nx-events-tools button {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--nx-line);
+  border-radius: 50%;
+  background: var(--nx-surface-2);
+  color: var(--nx-text);
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, transform .16s var(--nx-ease);
+}
+.routapp-parada .nx-events-tools button:hover { background: var(--nx-cyan); color: #04101e; border-color: transparent; }
+.routapp-parada .nx-events-tools button:active { transform: scale(.94); }
+.routapp-parada .nx-events-tools button svg { width: 15px; height: 15px; }
+
+.routapp-parada .nx-events-viewport { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.routapp-parada .nx-events-embla { height: 100%; overflow: hidden; }
+.routapp-parada .nx-events-track { display: flex; height: 100%; align-items: stretch; touch-action: pan-y; }
+.routapp-parada .nx-event-slide {
+  display: flex;
+  flex: 0 0 33.3333%;
+  min-width: 0;
+  padding-right: 10px;
+}
+.routapp-parada .nx-event-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--nx-line);
+  border-radius: 14px;
+  background: var(--nx-surface-2);
+  color: var(--nx-text);
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform .18s var(--nx-ease), border-color .18s ease, background .18s ease;
+}
+.routapp-parada .nx-event-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--nx-line-strong);
+  background: var(--nx-surface-3);
+}
+.routapp-parada .nx-event-card:active { transform: scale(.99); }
+.routapp-parada .nx-event-media {
+  position: relative;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 68px;
+  overflow: hidden;
+  background: var(--nx-ink-2);
+}
+/* En posición absoluta las imágenes no aportan alto intrínseco: la tarjeta
+   puede crecer o encogerse sin que una foto vertical rompa el layout. */
+.routapp-parada .nx-event-media img, .routapp-parada .nx-event-media svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform .35s var(--nx-ease);
+}
+.routapp-parada .nx-event-card:hover .nx-event-media img { transform: scale(1.035); }
+.routapp-parada .nx-event-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(2, 8, 14, 0.62);
+  color: #fff;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+.routapp-parada .nx-event-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 9px 11px 10px;
+}
+.routapp-parada .nx-event-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--nx-display);
+  font-size: clamp(11px, .95vw, 13px);
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--nx-text) !important;
+}
+.routapp-parada .nx-event-place, .routapp-parada .nx-event-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+  line-height: 1.25;
+  color: var(--nx-text-3);
+}
+.routapp-parada .nx-event-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--nx-text-2);
+}
+.routapp-parada .nx-event-date i { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; }
+
+/* --------------------------------------------------------------------------
+   Ruta y mapa
+   -------------------------------------------------------------------------- */
+
+.routapp-parada .nx-route {
+  display: flex;
+  flex-direction: column;
+  gap: 12px !important;
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: clamp(12px, 1.6vh, 18px) clamp(16px, 2.2vw, 32px) calc(88px + env(safe-area-inset-bottom)) !important;
+}
+.routapp-parada .nx-route-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.routapp-parada .nx-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px !important;
+  padding: 8px 16px !important;
+  border: 1px solid var(--nx-line-strong) !important;
+  border-radius: 999px !important;
+  background: var(--nx-surface) !important;
+  color: var(--nx-text) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.routapp-parada .nx-back:hover { border-color: var(--nx-cyan) !important; }
+
+.routapp-parada .nx-route-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: clamp(16px, 2vh, 22px) clamp(18px, 2.2vw, 26px);
+}
+.routapp-parada .nx-route-title {
+  margin: 4px 0 4px;
+  font-size: clamp(1.6rem, 2.8vw, 2.5rem);
+  line-height: .98;
+}
+.routapp-parada .nx-route-meta { font-size: 11px; line-height: 1.4; color: var(--nx-text-2); }
+.routapp-parada .nx-route-flag {
+  display: inline-block;
+  padding: 7px 14px;
+  border-radius: 10px;
+  font-family: var(--nx-display);
+  font-size: 12px;
+  font-weight: 800;
+  color: #04101e;
+}
+
+.routapp-parada .nx-mode-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.routapp-parada .nx-mode-grid > button {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-height: 64px !important;
+  padding: 10px 12px !important;
+  border: 1px solid var(--nx-line) !important;
+  border-radius: 14px !important;
+  background: var(--nx-surface) !important;
+  color: var(--nx-text) !important;
+  text-align: left !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, transform .16s var(--nx-ease);
+}
+.routapp-parada .nx-mode-grid > button:hover { transform: translateY(-1px); border-color: var(--nx-line-strong) !important; }
+.routapp-parada .nx-mode-grid > button.ring-2 { border-color: var(--nx-cyan) !important; background: var(--nx-surface-2) !important; }
+.routapp-parada .nx-mode-grid .text-\[10px\] {
+  font-size: 8px !important;
+  letter-spacing: .12em !important;
+  text-transform: uppercase;
+  color: var(--nx-text-3) !important;
+}
+.routapp-parada .nx-mode-grid .text-sm { font-family: var(--nx-display); font-size: 13px !important; }
+
+.routapp-parada .nx-map-shell {
+  min-height: 0;
+  padding: 10px !important;
+  border: 1px solid var(--nx-line) !important;
+  border-radius: 18px !important;
+  background: var(--nx-surface) !important;
+}
+.routapp-parada .nx-map-shell [data-voice-action='mapa'] {
+  border: 1px solid var(--nx-line) !important;
+  border-radius: 14px !important;
+  background: rgba(3, 12, 20, .55) !important;
+}
+body.theme-day .nx-map-shell [data-voice-action='mapa'] .routapp-parada { background: rgba(255, 255, 255, .62) !important; }
+
+.routapp-parada .nx-list-grid > div {
+  border-radius: 16px !important;
+  background: var(--nx-surface) !important;
+  border-color: var(--nx-line) !important;
+}
+.routapp-parada .nx-list-grid h3 { font-family: var(--nx-display); letter-spacing: .06em; }
+.routapp-parada .nx-list-grid li { border-color: var(--nx-line) !important; }
+
+/* --------------------------------------------------------------------------
+   Modales
+   -------------------------------------------------------------------------- */
+
+.routapp-parada .anim-fade-in-scale { animation: nxModalIn .32s var(--nx-ease) both !important; }
+@keyframes nxModalIn {
+  from { opacity: 0; transform: translateY(14px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.routapp-parada .event-modal-img { border-radius: 12px; }
+.routapp-parada .modal-close, .routapp-parada .nx-modal-close {
+  border-radius: 50% !important;
+  border: 1px solid var(--nx-line) !important;
+  background: var(--nx-surface-2) !important;
+  color: var(--nx-text) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Laura
+   -------------------------------------------------------------------------- */
+
+.routapp-parada .laura-overlay { z-index: 150; }
+.routapp-parada .laura-overlay.is-hidden-by-ad { visibility: hidden; }
+.routapp-parada .laura-overlay.sobre-anuncio { z-index: 200 !important; }
+/* Revisión de registro: la foto debe quedar visible; Laura baja al dock. */
+.routapp-parada .laura-overlay.is-confirm-reg { z-index: 160 !important; }
+.routapp-parada .laura-overlay.is-confirm-reg .laura-stage.is-dock {
+  top: 16px !important;
+  right: 16px !important;
+  bottom: auto !important;
+}
+.routapp-parada .laura-overlay.is-confirm-reg .laura-quick-answers.is-dock {
+  bottom: auto !important;
+  top: calc(100% + 8px) !important;
+}
+.routapp-parada .lock-modal-backdrop { z-index: 155 !important; }
+
+.routapp-parada .laura-stage.is-dock {
+  right: 18px !important;
+  bottom: 88px !important;
+  gap: 8px !important;
+}
+.routapp-parada .laura-overlay.sobre-anuncio .laura-stage.is-dock {
+  top: 14px !important;
+  right: 14px !important;
+  bottom: auto !important;
+}
+.routapp-parada .laura-mini {
+  padding: 5px 14px 5px 5px !important;
+  gap: 9px !important;
+  border: 1px solid var(--nx-line-strong) !important;
+  background: var(--nx-surface-solid) !important;
+  border-radius: 999px !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .28) !important;
+}
+.routapp-parada .laura-mini > svg, .routapp-parada .laura-mini .ai-fluid-blob, .routapp-parada .laura-mini .nx-orb {
+  width: 40px;
+  height: 40px;
+  --blob-size: 40px;
+  border-radius: 50%;
+}
+.routapp-parada .laura-mini-bubble strong { font-family: var(--nx-display); font-size: 11px; color: var(--nx-accent); }
+.routapp-parada .laura-mini-caption { font-size: 9px !important; color: var(--nx-text-2); }
+
+.routapp-parada .laura-overlay-backdrop {
+  background: rgba(2, 8, 14, .56) !important;
+}
+.routapp-parada .laura-name {
+  font-family: var(--nx-display) !important;
+  letter-spacing: -.05em !important;
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 0 18px rgba(0, 115, 255, .25) !important;
+  padding: 2px 8px !important;
+  border-radius: 12px !important;
+}
+.routapp-parada .laura-status-pill {
+  border: 1px solid rgba(255, 255, 255, 0.30) !important;
+  background: rgba(2, 8, 14, 0.55) !important;
+  color: #ffffff !important;
+  font-family: var(--nx-display);
+  letter-spacing: .12em;
+  padding: 6px 13px !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .5) !important;
+}
+.routapp-parada .laura-status-pill span { background: var(--nx-accent); box-shadow: 0 0 0 4px rgba(0, 115, 255, 0.14) !important; }
+.routapp-parada .laura-caption {
+  font-family: var(--nx-display) !important;
+  font-size: clamp(.95rem, 1.7vw, 1.35rem) !important;
+  line-height: 1.35 !important;
+  letter-spacing: -.015em;
+  color: #f6fbff !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .7), 0 2px 10px rgba(0, 0, 0, .45) !important;
+}
+.routapp-parada .laura-listening-hint { color: var(--nx-accent) !important; letter-spacing: .12em !important; text-transform: uppercase; font-size: 10px !important; }
+.routapp-parada .laura-mic-btn {
+  width: 78px !important;
+  height: 78px !important;
+  min-height: 78px !important;
+  aspect-ratio: 1 / 1;
+  border-radius: 50% !important;
+  border: 0 !important;
+  background: linear-gradient(135deg, var(--nx-cyan), var(--nx-accent)) !important;
+  color: #04101e !important;
+  box-shadow: 0 0 0 8px rgba(0, 115, 255, 0.08), 0 16px 38px rgba(0, 115, 255, 0.2) !important;
+}
+.routapp-parada .laura-mic-btn.is-listening { background: linear-gradient(135deg, var(--nx-rose), #ff9f7a) !important; color: #fff !important; border: 0 !important; box-shadow: 0 0 0 8px rgba(239, 68, 68, 0.08), 0 16px 38px rgba(239, 68, 68, 0.28) !important; }
+.routapp-parada .laura-mic-btn.is-stop { background: #031844 !important; color: #f6fbff !important; border: 2px solid rgba(0, 115, 255, 0.4) !important; box-shadow: 0 0 0 8px rgba(0, 115, 255, 0.08), 0 16px 38px rgba(0, 0, 0, 0.35) !important; }
+.routapp-parada .laura-quick-answers button {
+  border: 1px solid var(--nx-line-strong) !important;
+  background: var(--nx-surface-solid) !important;
+  color: var(--nx-text) !important;
+  border-radius: 12px !important;
+  font-family: var(--nx-display);
+  font-size: 11px !important;
+  box-shadow: var(--nx-shadow) !important;
+}
+.routapp-parada .laura-quick-answers button:hover { background: var(--nx-cyan) !important; color: #04101e !important; }
+.routapp-parada .laura-quick-answers button.is-listen { border-color: var(--nx-cyan) !important; }
+
+/* --------------------------------------------------------------------------
+   Dock inferior
+   -------------------------------------------------------------------------- */
+
+.routapp-parada .app-toolbar.app-toolbar-side {
+  position: absolute !important;
+  left: 50% !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: calc(14px + env(safe-area-inset-bottom)) !important;
+  transform: translateX(-50%) !important;
+  width: min(520px, calc(100vw - 28px)) !important;
+  padding: 6px !important;
+  border: 1px solid var(--nx-line) !important;
+  border-radius: 20px !important;
+  background: var(--nx-surface-solid) !important;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, .34) !important;
+  z-index: 110 !important;
+  touch-action: auto !important;
+}
+.routapp-parada .app-toolbar.app-toolbar-side.is-open { background: var(--nx-surface-solid) !important; }
+.routapp-parada .app-toolbar-grip { display: none !important; }
+
+.routapp-parada .nx-dock-inner {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+}
+.routapp-parada .nx-dock-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 50px;
+  padding: 5px 4px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--nx-text-3);
+  cursor: pointer;
+  transition: color .16s ease, background .16s ease;
+}
+.routapp-parada .nx-dock-item:hover { color: var(--nx-text); background: var(--nx-surface-2); }
+.routapp-parada .nx-dock-item.is-active {
+  color: var(--nx-text);
+  background: linear-gradient(135deg, rgba(0, 115, 255, .16), rgba(0, 115, 255, .05));
+  box-shadow: inset 0 0 0 1px var(--nx-line-strong);
+}
+.routapp-parada .nx-dock-icon { position: relative; z-index: 1; font-size: 18px; line-height: 1; }
+.routapp-parada .nx-dock-label { position: relative; z-index: 1; font-size: 9px; font-weight: 700; letter-spacing: .04em; }
+.routapp-parada .nx-dock-highlight { display: none; }
+
+.routapp-parada .app-toolbar-peek { display: none !important; }
+
+.routapp-parada .app-toolbar-menu.nx-tools-panel {
+  position: fixed !important;
+  left: 50% !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: calc(82px + env(safe-area-inset-bottom)) !important;
+  transform: translateX(-50%) !important;
+  width: min(440px, calc(100vw - 24px)) !important;
+  max-height: min(70vh, 560px) !important;
+  overflow-y: auto;
+  padding: 14px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 18px !important;
+  border-color: var(--nx-line) !important;
+  background: var(--nx-surface-solid) !important;
+  box-shadow: var(--nx-shadow) !important;
+  z-index: 115 !important;
+}
+.routapp-parada #app-toolbar-menu.app-toolbar-menu.nx-tools-panel { z-index: 115 !important; }
+.routapp-parada .nx-tools-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 6px; }
+.routapp-parada .nx-tools-head button {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--nx-line);
+  background: transparent;
+  color: var(--nx-text);
+  cursor: pointer;
+}
+.routapp-parada .nx-tools-panel .a11y-panel, .routapp-parada .nx-tools-panel .sec-panel {
+  position: static !important;
+  width: 100% !important;
+  transform: none !important;
+  box-shadow: none !important;
+  border-radius: 14px !important;
+}
+.routapp-parada .nx-tools-panel .toolbar-btn { min-height: 48px !important; }
+.routapp-parada .toolbar-btn {
+  border-radius: 12px !important;
+  background: var(--nx-surface-2) !important;
+  color: var(--nx-text) !important;
+}
+.routapp-parada .toolbar-btn:hover { background: var(--nx-surface-3) !important; }
+
+/* --------------------------------------------------------------------------
+   Acceso
+   -------------------------------------------------------------------------- */
+
+.routapp-parada .nx-lock-rail {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px 4px;
+}
+.routapp-parada .nx-lock-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.routapp-parada .lock-screen { background: transparent !important; }
+.routapp-parada .lock-screen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60% 50% at 82% 20%, rgba(0, 115, 255, 0.1), transparent 62%),
+    radial-gradient(50% 40% at 10% 90%, rgba(0, 115, 255, 0.08), transparent 62%);
+  pointer-events: none;
+}
+.routapp-parada .lock-card {
+  border-radius: 24px !important;
+  border: 1px solid var(--nx-line) !important;
+  background: var(--nx-surface) !important;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .34) !important;
+}
+.routapp-parada .lock-screen h1, .routapp-parada .lock-screen h2 {
+  font-family: var(--nx-display) !important;
+  letter-spacing: -.04em !important;
+}
+.routapp-parada .lock-brand h1 { font-size: clamp(25px, 2.8vw, 36px); }
+.routapp-parada .lock-brand .logo-medallion {
+  padding: 3px 12px 5px !important;
+  border: 1px solid var(--nx-line) !important;
+  border-top: 0 !important;
+  border-radius: 0 0 22px 22px !important;
+  background: #ffffff !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .25) !important;
+}
+.routapp-parada .lock-brand .logo-medallion img, .routapp-parada .lock-brand .logo-medallion svg { width: 76px; height: auto; }
+.routapp-parada .lock-help {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px !important;
+  border-radius: 14px !important;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.routapp-parada .lock-help > span:first-child { flex: 0 0 auto; color: var(--nx-cyan); }
+.routapp-parada .lock-btn {
+  border-radius: 13px !important;
+  font-family: var(--nx-display) !important;
+  letter-spacing: .01em !important;
+  min-height: 56px !important;
+  transition: transform .18s var(--nx-ease), background .18s ease !important;
+}
+.routapp-parada .lock-btn:hover { transform: translateY(-1px); }
+.routapp-parada .lock-btn:active { transform: scale(.985); }
+.routapp-parada .lock-tabs {
+  border-radius: 999px !important;
+  background: var(--nx-surface-2) !important;
+  border: 1px solid var(--nx-line) !important;
+  padding: 4px !important;
+}
+.routapp-parada .lock-tabs [role='tab'] { border-radius: 999px !important; }
+.routapp-parada .lock-tab.is-on { background: var(--nx-cyan) !important; color: #04101e !important; }
+.routapp-parada .lock-tab { color: var(--nx-text) !important; }
+.routapp-parada .lock-modal-card {
+  border-radius: 18px !important;
+  border-color: var(--nx-line) !important;
+  background: var(--nx-surface-2) !important;
+  box-shadow: var(--nx-shadow) !important;
+}
+.routapp-parada .lock-brand > div { cursor: pointer; }
+.routapp-parada .lock-guest { background: var(--nx-surface-2) !important; }
+.routapp-parada .lock-guest strong { color: var(--nx-text); }
+.routapp-parada .lock-face-box { background: rgba(0, 0, 0, .28); }
+.routapp-parada .lock-field input, .routapp-parada .lock-field select, .routapp-parada .totp-key {
+  background: var(--nx-surface-2) !important;
+  color: var(--nx-text) !important;
+  border-color: var(--nx-line) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Tutorial
+   -------------------------------------------------------------------------- */
+
+.routapp-parada .tut-tooltip {
+  border-radius: 16px !important;
+  border: 1px solid var(--nx-line-strong) !important;
+  background: var(--nx-surface-solid) !important;
+  box-shadow: var(--nx-shadow) !important;
+}
+.routapp-parada .tut-tooltip strong, .routapp-parada .tut-badge { font-family: var(--nx-display); }
+.routapp-parada .tut-spotlight {
+  border-color: var(--nx-cyan) !important;
+  box-shadow: 0 0 0 9999px rgba(2, 8, 14, 0.58), 0 0 28px rgba(0, 115, 255, 0.34) !important;
+}
+.routapp-parada .tut-btn-primary { background: linear-gradient(135deg, #0b4ea8 0%, #0073FF 55%, #3b9eff 100%) !important; color: #fff !important; box-shadow: 0 8px 24px rgba(0,115,255,.25); }
+
+/* --------------------------------------------------------------------------
+   Anuncios, avisos y paneles
+   -------------------------------------------------------------------------- */
+
+.routapp-parada .ad-vertical {
+  z-index: 120 !important;
+  border-radius: 22px !important;
+  border-color: var(--nx-line-strong) !important;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .58) !important;
+}
+.routapp-parada .ad-vertical-enter { animation: nxAdIn .3s var(--nx-ease) both !important; }
+@keyframes nxAdIn {
+  from { opacity: 0; transform: scale(1.012); }
+  to { opacity: 1; transform: scale(1); }
+}
+.routapp-parada .ad-vertical-badge { border: 1px solid var(--nx-line) !important; letter-spacing: .14em !important; }
+.routapp-parada .ad-vertical-cta { background: var(--nx-cyan) !important; color: #04101e !important; }
+.routapp-parada .ad-info-card { border-radius: 20px !important; border-color: var(--nx-line) !important; }
+
+.routapp-parada .toast-host, .routapp-parada [aria-label='Avisos'] { z-index: 220 !important; }
+
+/* Orden de capas coherente, sin tocar contratos de clases/ids:
+   dock .app-toolbar (110) < menú .app-toolbar-menu/.nx-tools-panel (115)
+   < anuncio .ad-vertical (120) < Laura .laura-overlay (150/200)
+   < paneles .a11y-panel/.sec-panel (200) < avisos .toast-host (220). */
+.routapp-parada .laura-overlay { z-index: 150 !important; }
+.routapp-parada .laura-overlay.sobre-anuncio { z-index: 200 !important; }
+
+/* Mientras hay anuncio `.ad-vertical` presente, no retraemos el dock
+   para no tapar `Cerrar`. Capa sólo visual; no se altera lógica. */
+.routapp-parada body:has(.ad-vertical) .app-toolbar.app-toolbar-side {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Panel de ajustes usado con anuncio presente: nunca queda oculto por el anuncio. */
+.routapp-parada body:has(.ad-vertical) .a11y-panel, .routapp-parada body:has(.ad-vertical) .sec-panel {
+  z-index: 200 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+.routapp-parada .a11y-panel, .routapp-parada .sec-panel, .routapp-parada .debug-panel {
+  border-radius: 18px !important;
+  border-color: var(--nx-line) !important;
+  background: var(--nx-surface-solid) !important;
+  box-shadow: var(--nx-shadow) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Paleta de mando
+   -------------------------------------------------------------------------- */
+
+.routapp-parada .nx-cmd-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 190;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(12vh, 90px) 18px 18px;
+  background: rgba(1, 7, 12, 0.62);
+}
+.routapp-parada .nx-cmd-dialog {
+  width: min(620px, 100%);
+  max-height: min(76vh, 620px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--nx-surface-solid) !important;
+}
+.routapp-parada .nx-cmd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px 8px;
+}
+.routapp-parada .nx-cmd-head button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--nx-line);
+  background: transparent;
+  color: var(--nx-text);
+  font-size: 20px;
+  cursor: pointer;
+}
+.routapp-parada .nx-cmd-input-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0 16px 12px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  border: 1px solid var(--nx-line-strong);
+  background: var(--nx-surface-2);
+}
+.routapp-parada .nx-cmd-input-row > span:first-child { font-size: 19px; color: var(--nx-cyan); }
+.routapp-parada .nx-cmd-input-row input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--nx-text);
+  font-family: var(--nx-display);
+  font-size: 15px;
+}
+.routapp-parada .nx-cmd-input-row input::placeholder { color: var(--nx-text-3); }
+.routapp-parada .nx-cmd-results { flex: 1; overflow-y: auto; padding: 0 10px 10px; }
+.routapp-parada .nx-cmd-results button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--nx-text);
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+.routapp-parada .nx-cmd-results button:hover { background: var(--nx-surface-2); }
+.routapp-parada .nx-cmd-pin {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--nx-line);
+  color: var(--nx-cyan);
+}
+.routapp-parada .nx-cmd-results strong { display: block; font-family: var(--nx-display); font-size: 13px; }
+.routapp-parada .nx-cmd-results small { display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; color: var(--nx-text-3); }
+.routapp-parada .nx-cmd-empty { padding: 18px; font-size: 12px; color: var(--nx-text-3); }
+.routapp-parada .nx-cmd-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 18px;
+  border-top: 1px solid var(--nx-line);
+  font-size: 9px;
+  color: var(--nx-text-3);
+}
+.routapp-parada .nx-cmd-foot button {
+  border: 0;
+  background: transparent;
+  color: var(--nx-cyan);
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 1050px) {
+  .routapp-parada .nx-home-grid { grid-template-columns: minmax(0, 1.2fr) minmax(340px, .8fr); }
+  .routapp-parada .nx-search-btn span { display: none; }
+}
+
+@media (max-width: 900px) {
+  .routapp-parada .nx-home-grid { grid-template-columns: minmax(0, 1fr); }
+  .routapp-parada .nx-transport-button { min-height: 132px; }
+  .routapp-parada .nx-hero-symbol { display: none; }
+}
+
+@media (max-width: 720px) {
+  .routapp-parada .header-shell { padding: 7px 14px 8px !important; }
+  .routapp-parada .nx-header-grid { gap: 8px; min-height: 68px; }
+  .routapp-parada .nx-weather-copy small { display: none; }
+  .routapp-parada .nx-weather-icon { width: 38px; height: 38px; flex-basis: 38px; }
+  .routapp-parada .nx-weather-copy strong { font-size: 21px; }
+  .routapp-parada .nx-logo-wrap { min-width: 104px; }
+  .routapp-parada .header-shell .logo-medallion img, .routapp-parada .header-shell .logo-medallion svg { width: 62px; height: auto; }
+  .routapp-parada .nx-search-btn { min-height: 38px; padding: 0 10px; }
+  .routapp-parada .nx-search-btn kbd { display: none; }
+  .routapp-parada .nx-clock { font-size: 18px; }
+  .routapp-parada .nx-clock small { display: none; }
+  .routapp-parada .nx-home { padding: 12px 12px calc(82px + env(safe-area-inset-bottom)); gap: 12px; }
+  .routapp-parada .nx-hero-card { min-height: 110px; padding: 16px; }
+  .routapp-parada .nx-hero-title { font-size: clamp(1.8rem, 8vw, 2.8rem); }
+  .routapp-parada .nx-dest-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .routapp-parada .dest-pill { min-height: 54px; padding: 8px 9px !important; font-size: .66rem !important; }
+  .routapp-parada .dest-pill-arrow { display: none; }
+  .routapp-parada .nx-event-slide { flex-basis: 50%; }
+  .routapp-parada .nx-section-title { font-size: 15px; }
+  .routapp-parada .nx-transport-button { min-height: 114px; padding: 8px 6px; }
+  .routapp-parada .nx-transport-art { min-height: 72px; }
+  .routapp-parada .nx-transport-svg { max-height: 84px; }
+  .routapp-parada .nx-transport-label { font-size: 8px; }
+  .routapp-parada .nx-transport-note { display: none; }
+  .routapp-parada .nx-route { padding: 12px 12px calc(82px + env(safe-area-inset-bottom)) !important; }
+  .routapp-parada .nx-route-hero { grid-template-columns: 1fr; padding: 15px; }
+  .routapp-parada .nx-mode-grid > button { min-height: 58px !important; padding: 8px 9px !important; }
+  .routapp-parada .nx-mode-grid .text-sm { font-size: 11px !important; }
+  .routapp-parada .nx-events-head { align-items: flex-start; }
+  .routapp-parada .laura-stage.is-dock { bottom: 80px !important; right: 12px !important; }
+  .routapp-parada .laura-mini-bubble, .routapp-parada .laura-mini-caption { max-width: 112px; }
+  .routapp-parada .app-toolbar.app-toolbar-side { width: calc(100vw - 20px) !important; bottom: calc(10px + env(safe-area-inset-bottom)) !important; }
+}
+
+@media (max-width: 520px) {
+  .routapp-parada .nx-event-slide { flex-basis: 100%; }
+  .routapp-parada .nx-events-tools .nx-section-meta { display: none; }
+  .routapp-parada .nx-clock { display: none; }
+}
+
+/* Tótem vertical alto (1080x1920): se escala la lectura para que el inicio
+   ocupe la pantalla y la agenda crezca con fotografía a sangre. */
+@media (min-height: 1200px) and (orientation: portrait) {
+  .routapp-parada .nx-header-grid { min-height: 96px; }
+  .routapp-parada .nx-weather-icon { width: 52px; height: 52px; flex-basis: 52px; }
+  .routapp-parada .nx-weather-icon svg { width: 34px; height: 34px; }
+  .routapp-parada .nx-weather-copy strong { font-size: 30px; }
+  .routapp-parada .nx-weather-copy small { font-size: 12px; }
+  .routapp-parada .header-shell .logo-medallion img, .routapp-parada .header-shell .logo-medallion svg { width: 86px; height: auto; }
+  .routapp-parada .nx-search-btn { min-height: 50px; padding: 0 18px; font-size: 13px; }
+  .routapp-parada .nx-clock { font-size: 28px; }
+  .routapp-parada .nx-clock small { font-size: 9px; }
+
+  .routapp-parada .nx-home { gap: 22px; padding-top: 22px; }
+  .routapp-parada .nx-hero-card { min-height: 190px; padding: 28px 34px; }
+  .routapp-parada .nx-hero-title { font-size: clamp(2.8rem, 6vw, 4.6rem); }
+  .routapp-parada .nx-hero-sub { font-size: clamp(1.05rem, 1.7vw, 1.4rem); }
+  .routapp-parada .nx-eyebrow { font-size: 11px; }
+  .routapp-parada .nx-hero-symbol span { font-size: 12px; }
+  .routapp-parada .nx-hero-symbol strong { font-size: 22px; }
+  .routapp-parada .nx-hero-symbol small { font-size: 12px; }
+
+  .routapp-parada .nx-section { padding: 22px 24px; }
+  .routapp-parada .nx-section-head { margin-bottom: 16px; }
+  .routapp-parada .nx-section-title { font-size: clamp(19px, 2vw, 25px); }
+  .routapp-parada .nx-section-meta { font-size: 12px; }
+  .routapp-parada .nx-dest-grid { gap: 11px; }
+  .routapp-parada .dest-pill { min-height: 72px !important; padding: 10px 14px !important; font-size: clamp(.85rem, 1.20vw, 1rem) !important; }
+  .routapp-parada .dest-pill-label { white-space: normal; text-overflow: clip; line-height: 1.12; }
+  .routapp-parada .nx-section-foot { padding-top: 16px; }
+  .routapp-parada .nx-network-btn { min-height: 46px !important; padding: 8px 20px !important; font-size: 11px !important; }
+  /* En vertical los tres logos se apilan: así cada uno ocupa todo el ancho
+     disponible en lugar de quedar reducido a una columna de 110 px. */
+  .routapp-parada .nx-transport-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .routapp-parada .nx-transport-button { flex-direction: row; justify-content: flex-start; gap: 16px; min-height: 0; padding: 10px 18px; }
+  .routapp-parada .nx-transport-art { flex: 0 0 54%; min-height: 0; height: 100%; }
+  .routapp-parada .nx-transport-svg { max-height: 108px; }
+  .routapp-parada .nx-transport-svg--metro { max-height: 96px; }
+  .routapp-parada .nx-transport-svg--metrobus { max-height: 108px; }
+  .routapp-parada .nx-transport-svg--bus { max-height: 102px; }
+  .routapp-parada .nx-transport-label { margin-left: auto; font-size: 12px; text-align: right; }
+  .routapp-parada .nx-transport-note { font-size: 12px; margin-top: 14px; }
+
+  .routapp-parada .nx-events-card { padding: 20px 24px 22px; }
+  .routapp-parada .nx-events-head { margin-bottom: 14px; }
+  .routapp-parada .nx-event-body { padding: 13px 14px 14px; gap: 4px; }
+  .routapp-parada .nx-event-title { font-size: clamp(13px, 1.35vw, 17px); }
+  .routapp-parada .nx-event-place, .routapp-parada .nx-event-sub { font-size: 11px; }
+  .routapp-parada .nx-event-date { font-size: 11px; }
+}
+
+/* Pantallas apaisadas (tótem 1440x900 y portátiles): todo el inicio cabe
+   por encima del dock, sin scroll ni tarjetas tapadas. */
+@media (max-height: 980px) and (min-width: 901px) {
+  .routapp-parada .header-shell { padding-top: 4px !important; padding-bottom: 6px !important; }
+  .routapp-parada .nx-header-grid { min-height: 66px; gap: 12px; }
+  .routapp-parada .nx-weather-icon { width: 38px; height: 38px; flex-basis: 38px; }
+  .routapp-parada .nx-weather-icon svg { width: 26px; height: 26px; }
+  .routapp-parada .nx-weather-copy strong { font-size: 21px; }
+  .routapp-parada .header-shell .logo-medallion img, .routapp-parada .header-shell .logo-medallion svg { width: 64px; height: auto; }
+  .routapp-parada .nx-clock { font-size: 19px; }
+
+  .routapp-parada .nx-home { padding-top: 10px; padding-bottom: calc(84px + env(safe-area-inset-bottom)); gap: 10px; }
+  .routapp-parada .nx-hero-card { min-height: 86px; padding: 12px 20px; }
+  .routapp-parada .nx-hero-title { margin-top: 3px; font-size: clamp(1.7rem, 2.9vw, 2.5rem); }
+  .routapp-parada .nx-hero-sub { margin-top: 5px; font-size: .86rem; }
+  .routapp-parada .nx-hero-symbol { min-width: 146px; padding-left: 18px; }
+  .routapp-parada .nx-hero-symbol strong { margin-top: 4px; font-size: 15px; }
+
+  .routapp-parada .nx-section { padding: 11px 15px; }
+  .routapp-parada .nx-section-head { margin-bottom: 8px; }
+  .routapp-parada .nx-section-title { font-size: clamp(14px, 1.15vw, 17px); }
+  .routapp-parada .nx-dest-grid { gap: 6px; }
+  .routapp-parada .dest-pill { min-height: 44px !important; padding: 6px 10px !important; font-size: .72rem !important; }
+  .routapp-parada .nx-section-foot { padding-top: 8px; }
+  .routapp-parada .nx-network-btn { min-height: 44px !important; padding: 8px 14px !important; }
+  .routapp-parada .nx-home-grid { grid-template-columns: minmax(0, 1.12fr) minmax(440px, .88fr); }
+  .routapp-parada .nx-transport-button { min-height: 92px; padding: 8px 6px; }
+  .routapp-parada .nx-transport-art { min-height: 58px; }
+  .routapp-parada .nx-transport-svg { max-height: 108px; }
+  .routapp-parada .nx-transport-svg--metro { max-height: 98px; }
+  .routapp-parada .nx-transport-svg--metrobus { max-height: 108px; }
+  .routapp-parada .nx-transport-svg--bus { max-height: 100px; }
+  .routapp-parada .nx-transport-note { display: none; }
+  .routapp-parada .nx-events-card { padding: 11px 15px 13px; }
+  .routapp-parada .nx-events-head { margin-bottom: 8px; }
+  .routapp-parada .nx-event-media { min-height: 54px; }
+  .routapp-parada .nx-event-body { padding: 7px 9px 8px; }
+  .routapp-parada .nx-event-sub { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .routapp-parada, .routapp-parada *, .routapp-parada *::before, .routapp-parada *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Destino Elegido: sin desplazamiento ni escala si se reduce el movimiento */
+@media (prefers-reduced-motion: reduce) {
+  .routapp-parada .dest-pill, .routapp-parada .dest-pill:hover, .routapp-parada .dest-pill:active, .routapp-parada .dest-pill-media img, .routapp-parada .dest-pill:hover .dest-pill-media img, .routapp-parada .dest-pill:hover .dest-pill-arrow, .routapp-parada .nx-network-btn, .routapp-parada .nx-network-btn:hover {
+    transform: none !important;
+    transition-duration: .001ms !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Paneles de ajustes/seguridad: portal centrado (no a la derecha)
+   SecurityPanel/AccessibilityPanel montan en un Portal a #totemApp, así que
+   no son hijos de #app-toolbar-menu; se centran como diálogo coherente.
+   -------------------------------------------------------------------------- */
+.routapp-parada .a11y-panel, .routapp-parada .sec-panel {
+  position: fixed !important;
+  left: 50% !important;
+  right: auto !important;
+  top: 50% !important;
+  bottom: auto !important;
+  transform: translate(-50%, -50%) !important;
+  translate: none !important;
+  width: min(420px, calc(100vw - 24px)) !important;
+  max-height: min(86vh, calc(100vh - 32px)) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  z-index: 200 !important;
+  border-radius: 18px !important;
+  border-color: var(--nx-line) !important;
+  background: var(--nx-surface-solid) !important;
+  box-shadow: var(--nx-shadow) !important;
+}
+/* Dentro del menú de ajustes no se aplica el centrado (ya está anclado) */
+.routapp-parada .nx-tools-panel > .a11y-panel, .routapp-parada .nx-tools-panel > .sec-panel {
+  position: static !important;
+  transform: none !important;
+  width: 100% !important;
+  max-height: none !important;
+}
+@media (max-width: 480px) {
+  .routapp-parada .a11y-panel, .routapp-parada .sec-panel { width: calc(100vw - 16px) !important; }
+}
+
+/* --------------------------------------------------------------------------
+   Sin numeración decorativa de índice
+   -------------------------------------------------------------------------- */
+.routapp-parada .nx-section-meta.nx-num { display: none !important; }
+
+/* --------------------------------------------------------------------------
+   Fotos por parada / estación (local, nunca CDN remoto)
+   -------------------------------------------------------------------------- */
+.routapp-parada .nx-stop-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid var(--nx-line);
+  border-radius: 999px;
+  background: var(--nx-surface-2);
+  color: var(--nx-text-2);
+  font-size: 10px;
+  font-weight: 700;
+}
+.routapp-parada .nx-stop-card img {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--nx-ink-2);
+}
+.routapp-parada .nx-stop-body { display: inline-flex; align-items: center; min-width: 0; }
+
+/* ==========================================================================
+   ANUNCIOS (AdOverlay): botones táctiles + cierre seguro + animaciones cortas
+   No se toca z-index/capas (gestionado aparte). Sin blur costoso ni
+   animaciones infinitas. Contrato preservado: .ad-vertical*, data-tut,
+   data-voice-action, aria-label, clases nx-btn-*.
+   ========================================================================== */
+
+/* --- botones de anuncio: base táctil, radio, sombra, contraste ----------- */
+.routapp-parada .ad-vertical-close, .routapp-parada .ad-vertical-cta {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px !important;
+  min-width: 44px;
+  padding: 11px 18px !important;
+  border-radius: 999px !important;
+  font-family: var(--nx-display);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: .01em;
+  text-transform: none;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition:
+    transform .16s var(--nx-ease),
+    background .18s ease,
+    border-color .18s ease,
+    box-shadow .18s ease,
+    color .18s ease,
+    opacity .18s ease !important;
+}
+.routapp-parada .ad-vertical-close { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* Cerrar / info / sonido: nx-btn-ghost sobre superficie oscura (contraste AA) */
+.routapp-parada .ad-vertical-close {
+  border: 1px solid var(--nx-line-strong) !important;
+  background: var(--nx-surface-2) !important;
+  color: var(--nx-text) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .34) !important;
+  backdrop-filter: none !important;
+}
+.routapp-parada .ad-vertical-close:hover:not(:disabled) {
+  border-color: var(--nx-cyan) !important;
+  background: var(--nx-surface-3) !important;
+  transform: translateY(-1px);
+}
+.routapp-parada .ad-vertical-close:active:not(:disabled) { transform: scale(.97); }
+.routapp-parada .ad-vertical-close:focus-visible {
+  outline: 2px solid var(--nx-cyan);
+  outline-offset: 3px;
+}
+.routapp-parada .ad-vertical-close:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+/* CTA principal: nx-btn-primary */
+.routapp-parada .ad-vertical-cta {
+  border: 0 !important;
+  background: linear-gradient(120deg, var(--nx-cyan), var(--nx-accent)) !important;
+  color: #04101e !important;
+  box-shadow: 0 10px 24px rgba(0, 115, 255, .24) !important;
+}
+.routapp-parada .ad-vertical-cta:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.04); }
+.routapp-parada .ad-vertical-cta:active:not(:disabled) { transform: scale(.97); }
+.routapp-parada .ad-vertical-cta:focus-visible { outline: 2px solid var(--nx-text); outline-offset: 3px; }
+.routapp-parada .ad-vertical-cta:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+
+/* rework legado: no perder contraste del CTA sobre cualquier anuncio */
+.routapp-parada .ad-vertical-cta { background: linear-gradient(120deg, var(--nx-cyan), var(--nx-accent)) !important; color: #04101e !important; }
+
+/* Info / QR hereda acento del anuncio sin perder contraste */
+.routapp-parada .ad-vertical-close.ad-vertical-info {
+  border-color: color-mix(in srgb, var(--ad-accent, var(--nx-cyan)) 55%, var(--nx-line-strong)) !important;
+}
+
+/* botón de sonido (centrado sin transform inline para no romper hover) */
+.routapp-parada .ad-vertical-sound {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  bottom: 96px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+}
+
+/* --- cierre de dos pasos -------------------------------------------------- */
+.routapp-parada .ad-vertical-close-ad { white-space: nowrap; }
+.routapp-parada .ad-vertical-close-label { display: inline-flex; align-items: center; gap: 6px; }
+
+.routapp-parada .ad-vertical-close.confirm-close, .routapp-parada .ad-vertical-close.ad-vertical-close--confirm {
+  border-color: var(--nx-rose) !important;
+  background: color-mix(in srgb, var(--nx-rose) 24%, var(--nx-surface-2)) !important;
+  color: var(--nx-text) !important;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--nx-rose) 55%, transparent),
+    0 6px 18px rgba(0, 0, 0, .34) !important;
+  animation: nxAdConfirm .5s var(--nx-ease) 1;
+}
+.routapp-parada .ad-vertical-close.confirm-close:hover:not(:disabled) { border-color: var(--nx-rose) !important; }
+
+/* cancelar confirmación */
+.routapp-parada .ad-vertical-cancel {
+  border-color: var(--nx-line) !important;
+  background: var(--nx-surface) !important;
+  color: var(--nx-text-2) !important;
+}
+
+@keyframes nxAdConfirm {
+  from { transform: scale(.96); }
+  to { transform: scale(1); }
+}
+
+/* --- barra inferior + acciones + badge ----------------------------------- */
+.routapp-parada .ad-vertical-bar {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 12px 14px calc(12px + env(safe-area-inset-bottom)) !important;
+  border-top: 1px solid var(--nx-line);
+  background:
+    linear-gradient(180deg, transparent 0%, rgba(3, 9, 16, .45) 40%, rgba(3, 9, 16, .88) 100%) !important;
+}
+@media (max-width: 420px) {
+  .routapp-parada .ad-vertical-bar { grid-template-columns: 1fr !important; justify-items: stretch; }
+  .routapp-parada .ad-vertical-actions { justify-content: flex-end; }
+}
+
+.routapp-parada .ad-vertical-actions {
+  display: flex !important;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px !important;
+  min-width: 0;
+}
+
+.routapp-parada .ad-vertical-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ad-accent, var(--nx-cyan)) 45%, var(--nx-line)) !important;
+  background: var(--nx-surface) !important;
+  background-color: var(--nx-surface-solid) !important;
+  color: var(--nx-text) !important;
+  font-family: var(--nx-display);
+  font-size: 10px !important;
+  font-weight: 800;
+  letter-spacing: .14em !important;
+  text-transform: uppercase;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .28);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.routapp-parada .ad-vertical-badge::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ad-accent, var(--nx-cyan));
+}
+
+/* --- etiqueta "Patrocinado" ---------------------------------------------- */
+.routapp-parada .ad-vertical-adlabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--nx-line-strong);
+  background: var(--nx-surface-solid);
+  color: var(--nx-text);
+  font-family: var(--nx-display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+  overflow: hidden;
+}
+.routapp-parada .ad-vertical-adlabel .nx-eyebrow { color: var(--nx-text); }
+.routapp-parada .ad-vertical-adlabel-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .08);
+}
+
+/* --- paginación (dots): objetivo táctil >=44px --------------------------- */
+.routapp-parada .ad-vertical-dots {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 380px);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(3, 9, 16, .55);
+  border: 1px solid var(--nx-line);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .28);
+}
+.routapp-parada .ad-vertical-dot {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .14s var(--nx-ease);
+}
+.routapp-parada .ad-vertical-dot::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .45);
+  transform: translate(-50%, -50%);
+  transition: width .16s var(--nx-ease), height .16s var(--nx-ease), background .16s ease, box-shadow .16s ease;
+}
+.routapp-parada .ad-vertical-dot.is-active::before {
+  width: 10px;
+  height: 10px;
+  background: var(--ad-accent, var(--nx-cyan));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ad-accent, var(--nx-cyan)) 30%, transparent);
+}
+.routapp-parada .ad-vertical-dot:focus-visible { outline: 2px solid var(--nx-cyan); outline-offset: 2px; }
+.routapp-parada .ad-vertical-dot:disabled { opacity: .5; cursor: not-allowed; }
+
+/* --- animaciones cortas: entrada / salida del anuncio -------------------- */
+.routapp-parada .ad-vertical {
+  transition:
+    opacity .4s var(--nx-ease),
+    transform .4s var(--nx-ease) !important;
+  /* sin filtros animados: evita repintar toda la pantalla */
+}
+.routapp-parada .ad-vertical-enter { animation: nxAdIn .42s var(--nx-ease) both !important; }
+
+@keyframes nxAdIn {
+  from { opacity: 0; transform: translateY(8px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.routapp-parada .ad-vertical-closing {
+  opacity: 0 !important;
+  transform: translateY(6px) scale(.985) !important;
+  filter: none !important;
+  pointer-events: none;
+  transition:
+    opacity .4s var(--nx-ease),
+    transform .4s var(--nx-ease) !important;
+}
+
+/* movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  .routapp-parada .ad-vertical, .routapp-parada .ad-vertical-enter, .routapp-parada .ad-vertical-closing, .routapp-parada .ad-vertical-close, .routapp-parada .ad-vertical-cta, .routapp-parada .ad-vertical-dot, .routapp-parada .ad-vertical-dot::before, .routapp-parada .ad-vertical-badge, .routapp-parada .ad-vertical-cancel, .routapp-parada .ad-vertical-sound, .routapp-parada .ad-vertical-close.confirm-close {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+  }
+}
+body.a11y-reduced-motion .ad-vertical-enter .routapp-parada, body.a11y-reduced-motion .ad-vertical-closing .routapp-parada, body.a11y-reduced-motion .ad-vertical-close .routapp-parada, body.a11y-reduced-motion .ad-vertical-cta .routapp-parada {
+  animation-duration: .001ms !important;
+  transition-duration: .001ms !important;
+}
+
+/* ==========================================================================
+   Destino Elegido: sección más llamativa ( jerarquía + acento + foto )
+   Sin números de índice, sin blur, sin animaciones infinitas.
+   ========================================================================== */
+.routapp-parada .nx-dest-section { position: relative; }
+/* Barra de acento superior del panel */
+.routapp-parada .nx-dest-section::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, var(--nx-cyan), var(--nx-accent) 60%, transparent);
+  opacity: .85;
+  pointer-events: none;
+}
+/* Eyebrow como chip azul PI-INNOVA (armoniza con la interfaz) */
+.routapp-parada .nx-dest-eyebrow {
+  --nx-accent: #3b9eff;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 4px 11px;
+  border: 1px solid color-mix(in srgb, var(--nx-accent) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nx-accent) 14%, transparent);
+  color: var(--nx-accent) !important;
+}
+/* theme-day: azul profundo para mantener contraste ≥4.5:1 sobre
+   el chip translúcido del panel claro (4.80:1; --nx-accent día #031844 daría
+   sólo 3.3:1). */
+body.theme-day .nx-dest-eyebrow .routapp-parada { --nx-accent: #031844; }
+/* theme-night (o sin clase): azul claro PI-INNOVA sobre fondo oscuro. */
+body.theme-night .nx-dest-eyebrow .routapp-parada { --nx-accent: #3b9eff; }
+.routapp-parada .nx-dest-eyebrow-icon { width: 12px; height: 12px; }
+
+/* Encabezado apilado: "ZONAS" (eyebrow) arriba, "Destino Elegido" debajo.
+   El eyebrow es inline-flex y el título inline-block: sin este contenedor en
+   columna ambos fluían en la misma línea. */
+.routapp-parada .nx-dest-section .nx-section-head > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+}
+.routapp-parada .nx-dest-section .nx-dest-title { display: block; margin-top: 0; }
+/* Subrayado del título más presente */
+.routapp-parada .nx-dest-section .nx-dest-title::after {
+  width: 46px;
+  height: 3px;
+  background: linear-gradient(90deg, var(--nx-cyan), var(--nx-accent), transparent);
+}
+
+/* --- Pills de destino --- */
+.routapp-parada .dest-pill {
+  position: relative;
+  padding: 9px 12px 9px 15px !important;
+  border: 1px solid var(--nx-line) !important;
+  border-left: 0 !important;
+  border-radius: 14px !important;
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--nx-cyan) 14%, transparent), transparent 55%),
+    linear-gradient(180deg, var(--nx-surface-2), var(--nx-surface-3)) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .20), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: transform .16s var(--nx-ease), box-shadow .16s ease, border-color .16s ease, background .16s ease;
+}
+/* Riel de acento izquierdo */
+.routapp-parada .dest-pill::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: linear-gradient(180deg, var(--nx-cyan), var(--nx-accent));
+  pointer-events: none;
+}
+.routapp-parada .dest-pill.alt-accent::before { background: linear-gradient(180deg, var(--nx-accent), var(--nx-blue)); }
+.routapp-parada .dest-pill.alt-accent {
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--nx-accent) 14%, transparent), transparent 55%),
+    linear-gradient(180deg, var(--nx-surface-2), var(--nx-surface-3)) !important;
+}
+.routapp-parada .dest-pill:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--nx-cyan) 40%, transparent) !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .28), 0 0 0 1px color-mix(in srgb, var(--nx-cyan) 30%, transparent) !important;
+}
+.routapp-parada .dest-pill.alt-accent:hover {
+  border-color: color-mix(in srgb, var(--nx-accent) 45%, transparent) !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .28), 0 0 0 1px color-mix(in srgb, var(--nx-accent) 32%, transparent) !important;
+}
+/* Foto más grande y con anillo */
+.routapp-parada .dest-pill-media {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--nx-ink-2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), 0 3px 8px rgba(0, 0, 0, .3);
+}
+.routapp-parada .dest-pill-media img { border-radius: 10px; }
+.routapp-parada .dest-pill-label {
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  font-weight: 800;
+}
+/* Flecha en chip circular */
+.routapp-parada .dest-pill-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--nx-line);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--nx-text) 6%, transparent);
+  font-size: 11px;
+  line-height: 1;
+}
+.routapp-parada .dest-pill:hover .dest-pill-arrow {
+  background: var(--nx-cyan);
+  border-color: var(--nx-cyan);
+  color: #04101e !important;
+  transform: translate(1px, -1px);
+}
+
+/* --- Botón Red de tótems --- */
+.routapp-parada .nx-network-btn {
+  border-color: color-mix(in srgb, var(--nx-cyan) 45%, transparent) !important;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--nx-cyan) 18%, transparent), color-mix(in srgb, var(--nx-accent) 10%, transparent)) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .08) !important;
+}
+.routapp-parada .nx-network-btn:hover {
+  color: #04101e !important;
+  border-color: var(--nx-cyan) !important;
+  background: linear-gradient(135deg, var(--nx-cyan), var(--nx-accent)) !important;
+  box-shadow: 0 10px 24px rgba(0, 115, 255, .28) !important;
+}
+
+/* --- Responsivo (respeta los breakpoints previos) --- */
+@media (max-width: 720px) {
+  .routapp-parada .dest-pill { padding: 8px 10px 8px 13px !important; }
+  .routapp-parada .dest-pill-media { width: 30px; height: 30px; border-radius: 8px; }
+  .routapp-parada .dest-pill-media img { border-radius: 8px; }
+  .routapp-parada .dest-pill-arrow { display: none; }
+}
+@media (max-height: 980px) and (min-width: 901px) {
+  .routapp-parada .dest-pill { padding: 6px 10px 6px 13px !important; }
+  .routapp-parada .dest-pill-media { width: 30px; height: 30px; border-radius: 8px; }
+  .routapp-parada .dest-pill-media img { border-radius: 8px; }
+  .routapp-parada .dest-pill-arrow { width: 22px; height: 22px; }
+}
+@media (min-height: 1200px) and (orientation: portrait) {
+  /* Tótem vertical: pill apilado — foto ARRIBA y etiqueta DEBAJO, centrada.
+     Media 52 px de alto y sin flecha para que las 9 pills (3 col × 3 filas) quepan
+     dentro del panel sin desbordes ni scroll. */
+  .routapp-parada .dest-pill {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 84px !important;
+    padding: 11px 10px 12px !important;
+    text-align: center !important;
+    border-left: 1px solid var(--nx-line) !important;
+  }
+  .routapp-parada .dest-pill.alt-accent { border-left-color: var(--nx-accent) !important; }
+  /* El riel lateral pasa a barra de acento superior: mantiene el acento sin
+     romper la lectura centrada del pill apilado. */
+  .routapp-parada .dest-pill::before {
+    top: 0;
+    bottom: auto;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    height: 3px;
+    border-radius: 0 0 4px 4px;
+  }
+  .routapp-parada .dest-pill-media { width: 64px; height: 52px; border-radius: 12px; }
+  .routapp-parada .dest-pill-media img { border-radius: 12px; }
+  .routapp-parada .dest-pill-label {
+    width: 100%;
+    max-width: 100%;
+    white-space: normal;
+    text-overflow: clip;
+    text-align: center;
+    line-height: 1.12;
+  }
+  .routapp-parada .dest-pill-arrow { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .routapp-parada .dest-pill, .routapp-parada .dest-pill-media img, .routapp-parada .dest-pill-arrow, .routapp-parada .nx-network-btn { transition: none !important; }
+  .routapp-parada .dest-pill:hover { transform: none !important; }
+}
+
+/* ==========================================================================
+   Pie de marca (lock): logo MincyT + RutApp Parada + eslogan
+   ========================================================================== */
+.routapp-parada .lock-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--nx-line);
+}
+.routapp-parada .lock-foot img:not(.lock-foot-brand) {
+  width: 52px;
+  height: 51px;
+  object-fit: contain;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 3px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
+}
+.routapp-parada .lock-foot .lock-foot-brand {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: min(320px, 58vw);
+  height: 46px;
+  object-fit: contain;
+  object-position: left center;
+  background: #ffffff;
+  padding: 4px 8px;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
+}
+.routapp-parada .lock-foot-copy { display: grid; gap: 2px; min-width: 0; }
+.routapp-parada .lock-foot-copy strong {
+  font-family: var(--nx-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  color: var(--nx-text);
+}
+.routapp-parada .lock-foot-copy span {
+  font-size: 10px;
+  color: var(--nx-text-2);
+  letter-spacing: .02em;
+}
+.routapp-parada .lock-foot-copy em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  color: var(--nx-cyan);
+}
+@media (max-width: 480px) {
+  .routapp-parada .lock-foot { gap: 9px; }
+  .routapp-parada .lock-foot img:not(.lock-foot-brand) { width: 44px; height: 43px; }
+  .routapp-parada .lock-foot .lock-foot-brand { height: 38px; max-width: 62vw; }
+  .routapp-parada .lock-foot-copy span { font-size: 9px; }
+}
+
+
+/* Modo oscuro: botones con fondo claro solo en login */
+.routapp-parada body:not(.theme-day) .lock-screen button, .routapp-parada body:not(.theme-day) .lock-screen [role="button"], .routapp-parada body:not(.theme-day) .lock-modal-backdrop button, .routapp-parada body:not(.theme-day) .lock-modal-backdrop [role="button"] {
+  background: #ffffff !important;
+  color: #031844 !important;
+  border-color: rgba(3, 24, 68, 0.18) !important;
+  box-shadow: 0 4px 14px rgba(3, 24, 68, 0.12) !important;
+}
+.routapp-parada body:not(.theme-day) .lock-screen button svg, .routapp-parada body:not(.theme-day) .lock-screen [role="button"] svg, .routapp-parada body:not(.theme-day) .lock-modal-backdrop button svg, .routapp-parada body:not(.theme-day) .lock-modal-backdrop [role="button"] svg {
+  color: currentColor;
+}
+
+/* Permitir blur solo en confirmación de cierre de sesión */
+.routapp-parada .totem-frame .logout-confirm-backdrop, .routapp-parada .totem-frame .ad-info-panel {
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+.routapp-parada .totem-frame .ad-info-panel {
+  background: rgba(3, 12, 28, 0.72) !important;
+}
+.routapp-parada .totem-frame .ad-info-card {
+  background: linear-gradient(180deg, rgba(15, 30, 52, 0.98), rgba(8, 18, 36, 0.98)) !important;
+  color: #f8fbff !important;
+  border-color: rgba(131, 151, 178, 0.35) !important;
+}
+.routapp-parada .totem-frame .ad-info-card p, .routapp-parada .totem-frame .ad-info-card strong, .routapp-parada .totem-frame .ad-info-card small, .routapp-parada .totem-frame .ad-info-card .nx-eyebrow {
+  color: #f8fbff !important;
+}
+.routapp-parada .totem-frame .ad-info-card p, .routapp-parada .totem-frame .ad-info-card small { opacity: 0.92 !important; }
+
+
+/* Blur detrás del panel de seguridad */
+.routapp-parada .totem-frame .sec-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 199;
+  background: rgba(3, 12, 28, 0.45);
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+/* Animaciones de entrada para paneles/ventanas */
+.routapp-parada .sec-panel, .routapp-parada .a11y-panel {
+  animation: nxPanelIn .34s var(--nx-ease) both;
+}
+.routapp-parada .debug-panel, .routapp-parada .nx-tools-panel, .routapp-parada .nx-cmd-panel {
+  animation: nxDropIn .32s var(--nx-ease) both;
+}
+.routapp-parada .sec-backdrop, .routapp-parada .logout-confirm-backdrop, .routapp-parada .nx-cmd-overlay {
+  animation: nxFadeIn .28s ease both;
+}
+@keyframes nxPanelIn {
+  from { opacity: 0; transform: translate(-50%, -46%) scale(.975); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes nxDropIn {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes nxFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .routapp-parada .sec-panel, .routapp-parada .a11y-panel, .routapp-parada .debug-panel, .routapp-parada .nx-tools-panel, .routapp-parada .nx-cmd-panel, .routapp-parada .sec-backdrop, .routapp-parada .logout-confirm-backdrop, .routapp-parada .nx-cmd-overlay { animation: none !important; }
+}
