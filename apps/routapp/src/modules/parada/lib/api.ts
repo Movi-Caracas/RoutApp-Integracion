@@ -51,13 +51,22 @@ export async function fetchPlaces(
   limit = 12
 ): Promise<{ places: NearbyPlace[]; source: string }> {
   try {
+    const normKind = String(kind || '').trim().toLowerCase();
+    const kindParam = normKind && normKind !== 'place' && normKind !== 'all'
+      ? `kind=${encodeURIComponent(normKind)}&`
+      : '';
     const q = consulta ? `&q=${encodeURIComponent(consulta)}` : '';
-    const datos = await json<{ places?: NearbyPlace[] | null; source?: string }>(
-      `${API_BASE}/places?kind=${encodeURIComponent(kind)}&lat=${lat}&lng=${lng}${q}&limit=${limit}`
+    const datos = await json<{ places?: NearbyPlace[] | null; lugares?: NearbyPlace[] | null; source?: string }>(
+      `${API_BASE}/places?${kindParam}lat=${lat}&lng=${lng}${q}&limit=${limit}`
     );
-    // El backend puede devolver `places: null` cuando no hay datos: nunca debe
-    // filtrarse como si fuera un array (rompía la respuesta de Laura).
-    return { places: Array.isArray(datos?.places) ? datos.places : [], source: datos?.source || 'none' };
+    const rawList = Array.isArray(datos?.places)
+      ? datos.places
+      : (Array.isArray(datos?.lugares) ? datos.lugares : []);
+    const list = rawList.map((p) => ({
+      ...p,
+      distance_m: p.distance_m ?? (p as { distancia_m?: number }).distancia_m,
+    }));
+    return { places: list, source: datos?.source || (list.length ? 'lugares-directorio' : 'none') };
   } catch {
     return { places: [], source: 'none' };
   }
@@ -197,6 +206,14 @@ export interface PoiResponse {
   pois: Poi[];
 }
 
+let _poisCache: PoiResponse | null = null;
+
+function approxMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const dx = (lng2 - lng1) * 111320 * Math.cos(((lat1 + lat2) / 2) * (Math.PI / 180));
+  const dy = (lat2 - lat1) * 110540;
+  return Math.hypot(dx, dy);
+}
+
 export async function fetchPois(params?: { kind?: string; kinds?: string[]; q?: string; lat?: number; lng?: number; radius_m?: number; limit?: number }): Promise<PoiResponse> {
   const sp = new URLSearchParams();
   if (params?.kind) sp.set('kind', params.kind);
@@ -208,7 +225,33 @@ export async function fetchPois(params?: { kind?: string; kinds?: string[]; q?: 
   if (params?.limit != null) sp.set('limit', String(params.limit));
   const qs = sp.toString();
   try {
-    return await json<PoiResponse>(`${API_BASE}/pois${qs ? `?${qs}` : ''}`);
+    const raw = _poisCache ?? await json<PoiResponse>(`${API_BASE}/pois${qs ? `?${qs}` : ''}`);
+    if (!_poisCache && Array.isArray(raw?.pois) && raw.pois.length > 500) {
+      _poisCache = raw;
+    }
+    let list = Array.isArray(raw?.pois) ? raw.pois : [];
+    const allowedKinds = params?.kinds?.length
+      ? new Set(params.kinds.map((k) => k.toLowerCase()))
+      : (params?.kind ? new Set([params.kind.toLowerCase()]) : null);
+    if (allowedKinds) {
+      list = list.filter((p) => allowedKinds.has(String(p.kind || '').toLowerCase()));
+    }
+    if (params?.q) {
+      const needle = params.q.toLowerCase();
+      list = list.filter((p) => `${p.nombre || ''} ${p.direccion || ''} ${p.kind || ''}`.toLowerCase().includes(needle));
+    }
+    if (params?.lat != null && params?.lng != null) {
+      const radiusM = params.radius_m ?? 3000;
+      const withDist = list
+        .map((p) => ({ ...p, distancia_m: Math.round(approxMeters(params.lat!, params.lng!, p.lat, p.lng)) }))
+        .filter((p) => p.distancia_m <= radiusM)
+        .sort((a, b) => a.distancia_m - b.distancia_m);
+      list = withDist;
+    }
+    if (params?.limit != null && list.length > params.limit) {
+      list = list.slice(0, params.limit);
+    }
+    return { ...raw, total: list.length, pois: list };
   } catch {
     return { total: 0, pois: [] };
   }

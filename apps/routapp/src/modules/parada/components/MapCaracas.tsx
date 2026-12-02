@@ -117,9 +117,18 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
   }, [filtros, destination.lat, destination.lng, desdeId]);
   useEffect(() => {
     let on = true; setRoute([]);
-    // Si Laura marcó un lugar cercano, la ruta termina en sus coordenadas reales.
+    // Si Laura marcó un lugar cercano, intenta la ruta directa y hace fallback a la zona más cercana.
     const destinoRuta = place ? `${place.lat},${place.lng}` : destination.id;
-    fetchRoutePoints(destinoRuta, routeMode, desdeId).then(pts => { if (on && pts.length > 1) setRoute(pts); });
+    fetchRoutePoints(destinoRuta, routeMode, desdeId).then(async (pts) => {
+      if (pts.length > 1) {
+        if (on) setRoute(pts);
+        return;
+      }
+      if (place) {
+        const fallbackPts = await fetchRoutePoints(destination.id, routeMode, desdeId);
+        if (on && fallbackPts.length > 1) setRoute(fallbackPts);
+      }
+    });
     return () => { on = false; };
   }, [destination.id, routeMode, desdeId, place?.lat, place?.lng]);
 

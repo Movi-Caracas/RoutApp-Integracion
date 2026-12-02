@@ -26,8 +26,13 @@ export async function fetchAds(): Promise<Advertisement[]> {
   try {
     const v = await fetch('/api/ad-videos', { credentials: 'include', headers: { Accept: 'application/json' } });
     if (v.ok) {
-      const vids = (await v.json()) as Advertisement[];
-      if (Array.isArray(vids) && vids.length) return mergeVideoAds(vids);
+      const raw = (await v.json()) as Advertisement[] | { videos?: Array<{ nombre?: string; url?: string; video?: string }> };
+      const list = Array.isArray(raw)
+        ? raw
+        : (Array.isArray(raw?.videos)
+            ? raw.videos.map((item, i) => ({ id: `ad-vid-${i + 1}`, video: item.url || item.video } as Advertisement))
+            : []);
+      if (list.length) return mergeVideoAds(list);
     }
   } catch {
     /* fallback */
@@ -35,8 +40,9 @@ export async function fetchAds(): Promise<Advertisement[]> {
   try {
     const r = await fetch('/api/anuncios', { credentials: 'include', headers: { Accept: 'application/json' } });
     if (!r.ok) throw new Error('no ads');
-    const data = (await r.json()) as Advertisement[];
-    if (Array.isArray(data) && data.length) return mergeVideoAds(data);
+    const raw = (await r.json()) as Advertisement[] | { anuncios?: Advertisement[] };
+    const data = Array.isArray(raw) ? raw : (Array.isArray(raw?.anuncios) ? raw.anuncios : []);
+    if (data.length) return mergeVideoAds(data);
   } catch {
     /* fallback local */
   }
