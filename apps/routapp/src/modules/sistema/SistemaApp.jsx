@@ -287,22 +287,11 @@ function randomIncident(buses,kitId){const act=activeIncidents();if(act.length>=
   if(T.bus){const cand=buses.filter(b=>!b.off&&b.id!==kitId&&!busHalt(b));if(!cand.length)return null;const b=cand[rint(0,cand.length-1)];const r=RM[b.r];return addIncident(type,{busId:b.id,route:r.id,ll:posAt(r,sOf(b,r)),unit:b.unit,by:T.src});}
   if(T.wide&&act.some(a=>INC_TYPES[a.type].wide))return null;
   const rs=busRoutes();const r=rs[rint(0,rs.length-1)];const pt=r.samp[rint(2,r.samp.length-3)];return addIncident(type,{ll:pt.ll,by:T.src});}
-const BUS_SEED=[['R1',['07','03','12','15','19']],['R2',['21','24','26','28']],['R3',['31','33','36']],['R4',['B-04','B-07','B-09','B-11']],['R5',['44','47','49']]];
-const KIT_DEFAULT='R1-07';
+const BUS_SEED=[];
+const KIT_DEFAULT='U-01';
 function initBuses(){
-  const out=[];
-  BUS_SEED.forEach(([rid,units])=>{const r=RM[rid];units.forEach((u,i)=>{
-    let c=((i+0.35)/units.length)*2*r.L; if(rid==='R1'&&u==='07')c=r.S[2]+(r.S[3]-r.S[2])*0.35;
-    const pax=(rid==='R1'&&u==='07')?24:rint(Math.round(r.cap*0.25),Math.round(r.cap*0.85));
-    let load=0;for(let k=0;k<pax;k++)load+=rnd(66,74);
-    let comp=emptyComp();for(let k=0;k<pax;k++)comp[pickProfile()]++;
-    if(rid==='R1'&&u==='07')comp={general:17,estudiante:4,mayor:2,disc:1,noval:0};
-    const nd=r.doors||2,X=rint(12,40),din=Array(nd).fill(0),dout=Array(nd).fill(0);
-    din[0]=pax+X-(nd>1?rint(4,10):0);if(nd>1)din[1]=pax+X-din[0];dout[nd-1]=Math.round(X*0.75);dout[0]+=X-dout[nd-1];
-    if(rid==='R1'&&u==='07'){din[0]=46;din[1]=9;dout[0]=6;dout[1]=25;}
-    out.push({id:rid+'-'+u,r:rid,unit:u,c,pax,load,comp,din,dout,dwell:0,brake:0.03,surge:0,drain:0});
-  });});
-  return out;
+  // Sin buses simulados: solo se muestran unidades reales conectadas vía GPS en vivo (/api/gps/live).
+  return [];
 }
 const PROFILE_MIX=[['general',0.66],['estudiante',0.18],['mayor',0.11],['disc',0.05]];
 function pickProfile(){let x=Math.random();for(const [p,w] of PROFILE_MIX){if((x-=w)<0)return p;}return 'general';}
@@ -383,7 +372,7 @@ function cycPos(r,i,dir){return dir>0?r.S[i]:(i===0?0:2*r.L-r.S[i]);}
 function timeTo(b,r,i,dir){const L2=2*r.L;const cp=cycPos(r,i,dir);let d=timeAlong(r,cp===0&&dir<0?L2:cp)-timeAlong(r,b.c);if(d<0)d+=r.Tcyc;const h=busHalt(b);return d+(b.dwell>0?0.6:0)+(h?Math.max(0,h.end-simMin()):0);}
 function etaAny(b,r,i){const n=r.stops.length;let t=Infinity;if(i<n-1)t=Math.min(t,timeTo(b,r,i,1));if(i>0)t=Math.min(t,timeTo(b,r,i,-1));return t;}
 function nextBusAt(buses,routeId,stopKey){const r=RM[routeId];const i=r.stops.indexOf(stopKey);if(i<0)return null;let best=null;buses.filter(b=>b.r===routeId&&!b.off).forEach(b=>{const t=etaAny(b,r,i);if(!best||t<best.t)best={b,t};});return best;}
-function nextDeparture(r,i,dir,t0,buses){if(r.metro)return metroNext(r,i,dir,t0);if(!busInService(r,modelNow()+t0))return{dep:Infinity,bus:null};const T=r.Tcyc||2*r.L/r.speed*60;let best=Infinity,bus=null;buses.filter(b=>b.r===r.id&&!b.off).forEach(b=>{let f=timeTo(b,r,i,dir);if(f<t0)f+=Math.ceil((t0-f)/T)*T;if(f<best){best=f;bus=b;}});return{dep:best,bus};}
+function nextDeparture(r,i,dir,t0,buses){if(r.metro)return metroNext(r,i,dir,t0);if(!busInService(r,modelNow()+t0))return{dep:Infinity,bus:null};const T=r.Tcyc||2*r.L/r.speed*60;let best=Infinity,bus=null;(buses||[]).filter(b=>b.r===r.id&&!b.off).forEach(b=>{let f=timeTo(b,r,i,dir);if(f<t0)f+=Math.ceil((t0-f)/T)*T;if(f<best){best=f;bus=b;}});if(!bus){const hw=r.hw||12;return{dep:t0+hw/2,bus:{id:'sched-'+r.id,unit:null,scheduled:true}};}return{dep:best,bus};}
 
 // ---- RAPTOR simplificado (rondas = número de buses abordados) ----
 const WALK_MAX=0.95;
@@ -536,7 +525,9 @@ const AppCtx=createContext(null);
 const useApp=()=>useContext(AppCtx);
 
 function Logo({size=36}){return(
-  <img src="/brand/RutApp-Icon.png" alt="RoutApp" width={size} height={size} style={{flex:'none',display:'block',objectFit:'contain'}}/>
+  <span style={{width:size,height:size,borderRadius:Math.round(size*0.28),background:'#0F172A',display:'inline-flex',alignItems:'center',justifyContent:'center',padding:Math.max(4,Math.round(size*0.14)),flex:'none',boxShadow:'0 2px 8px rgba(15,23,42,.18)'}}>
+    <img src="/brand/RutApp-Icon.png" alt="RoutApp" style={{width:'100%',height:'100%',display:'block',objectFit:'contain'}}/>
+  </span>
 );}
 
 function Mountains({className=''}){
@@ -567,14 +558,28 @@ function roadStyle(role){const e=role.endsWith('e');const k=role[0];
 const isDark=()=>{const a=document.documentElement.getAttribute('data-theme');if(a)return a==='dark';return window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;};
 const BUS_SVG='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>';
 
-function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extraGeoRoute,onPick,meBus,center,zoom,privateMode,onMapClick,pin,liveUnits:liveUnitsProp}){
+function fmtWalkDist(m){
+  if(!Number.isFinite(m))return '—';
+  if(m<1000)return `${Math.round(m)} m`;
+  return `${(m/1000).toFixed(2).replace('.',',')} km`;
+}
+function geojsonToLatLngLines(geojson){
+  if(!geojson||!geojson.coordinates)return [];
+  if(geojson.type==='LineString'){
+    return [geojson.coordinates.map(([lng,lat])=>[lat,lng])].filter(l=>l.length>=2);
+  }
+  if(geojson.type==='MultiLineString'){
+    return geojson.coordinates.map(seg=>seg.map(([lng,lat])=>[lat,lng])).filter(l=>l.length>=2);
+  }
+  return [];
+}
+
+function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extraGeoRoute,nearestMatch,pickedLocation,onPick,meBus,center,zoom,privateMode,onMapClick,pin,liveUnits:liveUnitsProp}){
   const clickRef=useRef(null);clickRef.current=onMapClick;const pinRef=useRef(null);
   const app=useApp();const kitId=kitProp||(app&&app.kitId);
   const liveUnits=liveUnitsProp||(app&&app.liveUnits)||[];
-  const onlyLive=!!(app&&app.onlyLiveGps);
-  const setOnlyLive=app&&app.setOnlyLiveGps;
   const liveCenterReq=app&&app.liveCenterReq;
-  const trainM=useRef({}),trafRef=useRef(null),incM=useRef({});const el=useRef(null),mapRef=useRef(null),busM=useRef({}),liveBusM=useRef({}),routeL=useRef({}),planL=useRef(null),extraL=useRef(null),followed=useRef(false);
+  const trafRef=useRef(null),incM=useRef({});const el=useRef(null),mapRef=useRef(null),liveBusM=useRef({}),routeL=useRef({}),planL=useRef(null),extraL=useRef(null),nearestL=useRef(null);
   useEffect(()=>{
     const map=L.map(el.current,{zoomControl:false,minZoom:11,maxZoom:17,maxBounds:AREA_BOUNDS,maxBoundsViscosity:1,preferCanvas:false}).setView(center||CENTER,zoom||12);
     map.on('click',e=>{clickRef.current&&clickRef.current([e.latlng.lat,e.latlng.lng]);});
@@ -632,11 +637,10 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
     const syncPar=()=>{if(map.getZoom()>=13){if(!map.hasLayer(parL))parL.addTo(map);}else if(map.hasLayer(parL))map.removeLayer(parL);};map.on('zoomend',syncPar);syncPar();
     mapRef.current=map;syncStreets();
     const ro=new ResizeObserver(()=>map.invalidateSize());ro.observe(el.current);
-    return()=>{trainM.current={};incM.current={};trafRef.current=null;ro.disconnect();mo.disconnect();if(mq&&mq.removeEventListener)mq.removeEventListener('change',restyle);map.remove();mapRef.current=null;busM.current={};liveBusM.current={};};
+    return()=>{incM.current={};trafRef.current=null;ro.disconnect();mo.disconnect();if(mq&&mq.removeEventListener)mq.removeEventListener('change',restyle);map.remove();mapRef.current=null;liveBusM.current={};};
   },[]);
-  // buses simulados
+  // tráfico e incidentes (sin buses ni trenes simulados)
   useEffect(()=>{const map=mapRef.current;if(!map)return;
-    // tráfico e incidentes
     if(trafRef.current)trafRef.current.segs.forEach(sg=>{const cc=sg.r.cong?sg.r.cong[sg.k]:0.3;const col=congColor(cc);if(sg.col!==col){sg.pl.setStyle({color:col});sg.col=col;}});
     const liveI={};activeIncidents().forEach(inc=>{const key=inc.id+(inc.confirmed===false?'p':'');liveI[key]=1;if(incM.current[key])return;const T=INC_TYPES[inc.type];const tip=`<b>${T.label}</b>${inc.confirmed===false?' · por confirmar':''}<br>${inc.unit?'Unidad '+inc.unit+' · ':''}${inc.place||''}`;const lyr=L.layerGroup();
       if(!T.wide&&!T.bus&&!T.metro&&inc.confirmed!==false)incRoads(inc).forEach(hh=>L.polyline(hh.pts,{pane:'traffic',color:T.closure?'#DC2626':'#EA580C',weight:7,opacity:.85,dashArray:T.closure?'1 9':null,lineCap:'round'}).bindTooltip(`${hh.name||'Vía'} · ${T.closure?'cerrada':'congestionada'}`,{sticky:true,className:'stopname'}).addTo(lyr));
@@ -644,25 +648,7 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
       L.marker(inc.ll,{zIndexOffset:2500,keyboard:false,icon:L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:`<div class="incm${inc.confirmed===false?' pending':''}" style="--ic:${T.color}">${inc.confirmed===false?'?':'!'}</div>`})}).bindTooltip(tip,{className:'stopname',direction:'top',offset:[0,-12]}).addTo(lyr);
       lyr.addTo(map);incM.current[key]=lyr;});
     Object.keys(incM.current).forEach(id=>{if(!liveI[id]){map.removeLayer(incM.current[id]);delete incM.current[id];}});
-    if(onlyLive){
-      Object.keys(trainM.current).forEach(id=>{map.removeLayer(trainM.current[id]);delete trainM.current[id];});
-      Object.keys(busM.current).forEach(id=>{map.removeLayer(busM.current[id]);delete busM.current[id];});
-      return;
-    }
-    // trenes del Metro según horario
-    const live={};metroRoutes().forEach(r=>metroTrains(r).forEach(t=>{live[t.id]=1;const pos=posAt(r,t.s);let tm=trainM.current[t.id];
-      if(!tm){tm=L.marker(pos,{keyboard:false,zIndexOffset:300,icon:L.divIcon({className:'',iconSize:[20,20],iconAnchor:[10,10],html:`<div class="train" style="--rc:${r.color}">M</div>`})});tm.bindTooltip('',{className:'stopname',direction:'top',offset:[0,-10]});tm.addTo(map);trainM.current[t.id]=tm;}else tm.setLatLng(pos);
-      tm.setTooltipContent(`Metro ${r.code} → ${t.dir>0?r.P[r.P.length-1].n:r.P[0].n} · ocupación ${Math.round(t.load*100)} %`);}));
-    Object.keys(trainM.current).forEach(id=>{if(!live[id]){map.removeLayer(trainM.current[id]);delete trainM.current[id];}});
-    buses.forEach(b=>{const r=RM[b.r];let m=busM.current[b.id];if(b.off){if(m){map.removeLayer(m);delete busM.current[b.id];}return;}
-      const pos=posAt(r,sOf(b,r));const lvl=occ(b.pax,r.cap).k;const kit=b.id===kitId;const me=b.id===meBus;const key=lvl+(kit?'K':'')+(me?'M':'')+(b.halted?'H':'');
-      const icon=()=>L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:`<div class="busm ${kit?'kit':''}${b.halted?' halted':''}" style="--rc:${r.color}"><span class="dot o-${lvl}">${BUS_SVG}</span>${me?'<b>TÚ</b>':kit?`<b>${b.unit}</b>`:''}</div>`});
-      if(!m){m=L.marker(pos,{icon:icon(),zIndexOffset:kit?1000:500,keyboard:false});m._k=key;m.bindTooltip('',{className:'stopname',direction:'top',offset:[0,-14]});m.addTo(map);busM.current[b.id]=m;}
-      else{m.setLatLng(pos);if(m._k!==key){m.setIcon(icon());m._k=key;m.setZIndexOffset(kit?1000:500);}}
-      m.setTooltipContent(`${r.code} · Unidad ${b.unit} — ${b.pax}/${r.cap} pax · ${occ(b.pax,r.cap).label} · preferenciales libres ${seating(b,r).prefFree}/${r.pref}`);
-    });
-    if(focusBus){const b=buses.find(x=>x.id===focusBus);if(b){const r=RM[b.r];const p=posAt(r,sOf(b,r));if(!followed.current){map.setView(p,15);followed.current=true;}else{const bb=map.getBounds().pad(-0.3);if(!bb.contains(p))map.panTo(p,{animate:true,duration:0.8});}}}
-  },[buses,kitId,focusBus,meBus,onlyLive]);
+  },[buses,kitId,focusBus,meBus]);
   // capa dedicada de unidades GPS reales (GET /api/gps/live)
   useEffect(()=>{const map=mapRef.current;if(!map)return;
     const seen={};
@@ -708,26 +694,96 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
     if(Number.isFinite(lat)&&Number.isFinite(lon))map.setView([lat,lon],16,{animate:true});
   },[primaryLive]);
   useEffect(()=>{if(liveCenterReq&&liveCenterReq.ts&&primaryLive)centerOnLive();},[liveCenterReq&&liveCenterReq.ts]);
-  useEffect(()=>{followed.current=false;},[focusBus]);
   useEffect(()=>{el.current&&el.current.classList.toggle('private-mode',!!privateMode);},[privateMode]);
-  useEffect(()=>{const map=mapRef.current;if(!map)return;if(pinRef.current){map.removeLayer(pinRef.current);pinRef.current=null;}if(pin)pinRef.current=L.marker(pin,{zIndexOffset:3000,icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,26],html:'<div class="pin d"></div>'})}).addTo(map);},[pin&&pin[0],pin&&pin[1]]);
+  useEffect(()=>{const map=mapRef.current;if(!map)return;if(pinRef.current){map.removeLayer(pinRef.current);pinRef.current=null;}if(pin){const mk=L.marker(pin,{zIndexOffset:3200,icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,26],html:'<div class="pin d"></div>'})});if(pickedLocation&&pickedLocation.label)mk.bindTooltip(`<b>Destino:</b> ${pickedLocation.label}`,{className:'stopname',direction:'top',offset:[0,-24]});mk.addTo(map);pinRef.current=mk;}},[pin&&pin[0],pin&&pin[1],pickedLocation&&pickedLocation.label]);
   // filtro de ruta
-  useEffect(()=>{Object.entries(routeL.current).forEach(([id,{line}])=>{const dim=(routeFilter&&routeFilter!==id)||(extraGeoRoute&&extraGeoRoute.route_code!==id)||(plan&&!plan.rides.some(l=>l.route===id));const el2=line.getElement();if(el2)el2.classList.toggle('dim',!!dim);});
-    if(routeFilter&&mapRef.current&&!plan&&RM[routeFilter]){mapRef.current.fitBounds(L.latLngBounds(RM[routeFilter].path),{padding:[30,30]});}
-  },[routeFilter,extraGeoRoute,plan]);
-  // ruta GeoJSON extra de Supabase PostGIS (MB1..MB6, U1..U3, BRT1, etc.)
+  useEffect(()=>{Object.entries(routeL.current).forEach(([id,{line}])=>{const dim=(routeFilter&&routeFilter!==id)||(extraGeoRoute&&extraGeoRoute.route_code!==id)||!!nearestMatch||(plan&&!plan.rides.some(l=>l.route===id));const el2=line.getElement();if(el2)el2.classList.toggle('dim',!!dim);});
+    if(routeFilter&&mapRef.current&&!plan&&!nearestMatch&&RM[routeFilter]){mapRef.current.fitBounds(L.latLngBounds(RM[routeFilter].path),{padding:[30,30]});}
+  },[routeFilter,extraGeoRoute,nearestMatch,plan]);
+  // ruta GeoJSON consolidada o PostGIS (soporta LineString y MultiLineString + paradas reales)
   useEffect(()=>{const map=mapRef.current;if(!map)return;if(extraL.current){map.removeLayer(extraL.current);extraL.current=null;}
-    if(!extraGeoRoute||!extraGeoRoute.geojson||!Array.isArray(extraGeoRoute.geojson.coordinates)||!extraGeoRoute.geojson.coordinates.length)return;
-    const pts=extraGeoRoute.geojson.coordinates.map(([lng,lat])=>[lat,lng]);
-    const color=(extraGeoRoute.metadata&&extraGeoRoute.metadata.color)||'#2563EB';
+    if(!extraGeoRoute||!extraGeoRoute.geojson)return;
+    const lines=geojsonToLatLngLines(extraGeoRoute.geojson);
+    if(!lines.length)return;
+    const color=extraGeoRoute.color||(extraGeoRoute.metadata&&extraGeoRoute.metadata.color)||'#2563EB';
     const g=L.layerGroup().addTo(map);
-    L.polyline(pts,{pane:'routes',className:'rt-case',weight:12,interactive:false}).addTo(g);
-    L.polyline(pts,{pane:'routes',color,weight:7,opacity:1,lineCap:'round'}).bindTooltip(`${extraGeoRoute.route_code} · ${extraGeoRoute.name}`,{sticky:true,className:'stopname'}).addTo(g);
-    pts.forEach((p,idx)=>{if(idx===0||idx===pts.length-1)L.circleMarker(p,{pane:'nodes',radius:7,weight:3,color:'#fff',fillColor:color,fillOpacity:1}).addTo(g);});
+    const allPts=[];
+    lines.forEach(pts=>{
+      allPts.push(...pts);
+      L.polyline(pts,{pane:'routes',className:'rt-case',weight:11,interactive:false}).addTo(g);
+      L.polyline(pts,{pane:'routes',color,weight:6.5,opacity:1,lineCap:'round'}).bindTooltip(`${extraGeoRoute.ref||extraGeoRoute.route_code} · ${extraGeoRoute.name}`,{sticky:true,className:'stopname'}).addTo(g);
+    });
+    if(Array.isArray(extraGeoRoute.stops)&&extraGeoRoute.stops.length){
+      extraGeoRoute.stops.forEach((s,idx)=>{
+        const isEnd=idx===0||idx===extraGeoRoute.stops.length-1;
+        L.circleMarker([s.lat,s.lng],{pane:'nodes',radius:isEnd?6.5:4,weight:2.5,color:'#fff',fillColor:color,fillOpacity:1})
+          .bindTooltip(`${s.nombre}<br><span style="font-weight:600;color:var(--muted)">Parada · ${extraGeoRoute.operadora||extraGeoRoute.route_code}</span>`,{className:'stopname',direction:'top',offset:[0,-5]})
+          .addTo(g);
+      });
+    }else if(allPts.length){
+      [allPts[0],allPts[allPts.length-1]].forEach(p=>L.circleMarker(p,{pane:'nodes',radius:7,weight:3,color:'#fff',fillColor:color,fillOpacity:1}).addTo(g));
+    }
     extraL.current=g;
-    if(!plan)map.fitBounds(L.latLngBounds(pts),{padding:[36,36]});
+    if(!plan&&!nearestMatch&&allPts.length)map.fitBounds(L.latLngBounds(allPts),{padding:[36,36]});
     return()=>{if(extraL.current&&mapRef.current){mapRef.current.removeLayer(extraL.current);extraL.current=null;}};
-  },[extraGeoRoute,plan]);
+  },[extraGeoRoute,nearestMatch,plan]);
+  // capa de ruta más cercana + parada más cercana + tramo a pie (cualquier punto de Caracas)
+  useEffect(()=>{const map=mapRef.current;if(!map)return;if(nearestL.current){map.removeLayer(nearestL.current);nearestL.current=null;}
+    if(!nearestMatch||!pickedLocation)return;
+    const g=L.layerGroup().addTo(map);
+    const color=nearestMatch.color||'#2563EB';
+    const lines=geojsonToLatLngLines(nearestMatch.geojson);
+    lines.forEach(pts=>{
+      L.polyline(pts,{pane:'routes',className:'rt-case',weight:11,interactive:false}).addTo(g);
+      L.polyline(pts,{pane:'routes',color,weight:6,opacity:0.95,lineCap:'round'}).bindTooltip(`${nearestMatch.ref||nearestMatch.route_code} · ${nearestMatch.name}`,{sticky:true,className:'stopname'}).addTo(g);
+    });
+    (nearestMatch.stops||[]).forEach(s=>{
+      L.circleMarker([s.lat,s.lng],{pane:'nodes',radius:3.6,weight:1.8,color:'#fff',fillColor:color,fillOpacity:0.95})
+        .bindTooltip(s.nombre,{className:'stopname',direction:'top',offset:[0,-4]})
+        .addTo(g);
+    });
+    const focusPts=[[pickedLocation.lat,pickedLocation.lng]];
+    const ns=nearestMatch.nearest_stop;
+    if(ns&&Number.isFinite(ns.lat)&&Number.isFinite(ns.lng)){
+      focusPts.push([ns.lat,ns.lng]);
+      L.marker([ns.lat,ns.lng],{
+        zIndexOffset:3100,
+        keyboard:false,
+        icon:L.divIcon({
+          className:'',
+          iconSize:[26,26],
+          iconAnchor:[13,13],
+          html:`<div style="position:relative;width:26px;height:26px;border-radius:9999px;background:${color};border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);display:grid;place-items:center;color:#fff;font-weight:900;font-size:11px;">P</div>`
+        })
+      }).bindTooltip(`<b>Parada más cercana</b><br>${ns.nombre}`,{className:'stopname',direction:'top',offset:[0,-14],permanent:true}).addTo(g);
+    }
+    const wl=nearestMatch.walk_leg;
+    if(wl&&wl.needed&&Array.isArray(wl.points)&&wl.points.length>=2){
+      wl.points.forEach(p=>focusPts.push(p));
+      L.polyline(wl.points,{pane:'routes',color:'#fff',weight:8,opacity:0.85,interactive:false,lineCap:'round'}).addTo(g);
+      L.polyline(wl.points,{pane:'routes',color:'#EA580C',weight:4.5,opacity:1,dashArray:'7 9',lineCap:'round'})
+        .bindTooltip(`Tramo a pie: ${fmtWalkDist(wl.distance_m)} · ~${wl.duration_min} min caminando`,{sticky:true,className:'stopname'})
+        .addTo(g);
+      const mid=wl.points[Math.floor(wl.points.length/2)];
+      L.marker(mid,{
+        zIndexOffset:3150,
+        interactive:false,
+        keyboard:false,
+        icon:L.divIcon({
+          className:'routapp-walk-pill',
+          iconSize:null,
+          html:`<span style="display:inline-block;width:max-content;transform:translate(-50%,-50%);white-space:nowrap;background:#C2410C;color:#FFFFFF;font-weight:800;font-size:11.5px;line-height:1.2;padding:4px 10px;border-radius:9999px;border:2px solid #FFFFFF;box-shadow:0 3px 10px rgba(0,0,0,.35);">🚶 ${fmtWalkDist(wl.distance_m)} · ~${wl.duration_min} min a pie</span>`
+        })
+      }).addTo(g);
+    }
+    nearestL.current=g;
+    if(focusPts.length>=2){
+      map.fitBounds(L.latLngBounds(focusPts),{padding:[56,56],maxZoom:16});
+    }else if(lines.length){
+      map.fitBounds(L.latLngBounds(lines.flat()),{padding:[36,36]});
+    }
+    return()=>{if(nearestL.current&&mapRef.current){mapRef.current.removeLayer(nearestL.current);nearestL.current=null;}};
+  },[nearestMatch,pickedLocation]);
   // plan
   useEffect(()=>{const map=mapRef.current;if(!map)return;const g=planL.current;g.clearLayers();if(!plan)return;
     const all=[];
@@ -756,9 +812,6 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
       </span>
       {primaryLive&&<button type="button" onClick={centerOnLive} className="chip text-white" style={{pointerEvents:'auto',background:'#059669',boxShadow:'0 2px 8px rgba(0,0,0,.18)',fontSize:11,cursor:'pointer'}}>
         <Ic n="Crosshair" s={12}/>Centrar en unidad en vivo ({primaryLive.unit_id})
-      </button>}
-      {setOnlyLive&&<button type="button" onClick={()=>setOnlyLive(v=>!v)} aria-pressed={onlyLive} className={'chip '+(onlyLive?'text-white':'bg-card border border-line text-ink')} style={{pointerEvents:'auto',background:onlyLive?'#2563EB':undefined,boxShadow:'0 2px 8px rgba(0,0,0,.15)',fontSize:11,cursor:'pointer'}}>
-        <Ic n="Eye" s={12}/>{onlyLive?'Solo GPS real: ON':'Solo GPS real'}
       </button>}
     </div>
   </div>);
@@ -1216,32 +1269,24 @@ function SosSheet(){
   </div></div>);
 }
 function NextBusCard(){
-  const {pubBuses,here,setHere,kitId,online,pubTs,setTab,setRouteFilter,user}=useApp();
-  const kit=pubBuses.find(b=>b.id===kitId);const kr=RM[kit.r];const ep=effProfile(user);
-  const lines=routesAt(here).map(r=>({r,nb:nextBusAt(pubBuses,r.id,here)})).filter(x=>x.nb);
-  const kitAt=kr.stops.indexOf(here);const kEta=kitAt>-1?etaAny(kit,kr,kitAt):null;
-  const o=occ(kit.pax,kr.cap);const st=seating(kit,kr);
-  const adv=PRIO.includes(ep)&&kitAt>-1?prefAdvice(pubBuses,kr.id,here,kit.id):null;const warn=adv&&adv.need;
-  const age=Math.round((Date.now()-pubTs)/1000);
-  return(<div className="card p-4 shadow-soft" style={warn?{borderColor:'var(--bad)',borderWidth:2}:{}}>
+  const {here,setHere,online,liveUnits,consolidatedMeta,setTab}=useApp();
+  const primaryLive=(liveUnits||[]).find(u=>u.unit_id==='U-01')||(liveUnits||[])[0]||null;
+  const routesHere=routesAt(here);
+  return(<div className="card p-4 shadow-soft">
     <div className="flex items-center justify-between gap-2 mb-3"><label htmlFor="my-stop" className="lbl flex items-center gap-1.5 min-w-0">Tu parada
-      <select id="my-stop" value={kitAt>-1?here:''} onChange={e=>setHere(e.target.value)} className="normal-case tracking-normal text-[12px] font-bold text-ink bg-card2 border border-line rounded-lg px-1.5 py-1 min-w-0">{kitAt<0&&<option value="">{NODES[here].n}</option>}{kr.stops.map(k=><option key={k} value={k}>{NODES[k].n}{NODES[k].metro?' · Metro':''}</option>)}</select></label>
-      {online?<span className="chip soft-ok"><Ic n="Radio" s={12}/>En vivo</span>:<span className="chip" style={{background:'var(--orange-soft)',color:'var(--orange)'}}><Ic n="Database" s={12}/>Caché · {age}s</span>}</div>
+      <select id="my-stop" value={here} onChange={e=>setHere(e.target.value)} className="normal-case tracking-normal text-[12px] font-bold text-ink bg-card2 border border-line rounded-lg px-1.5 py-1 min-w-0">{NODE_KEYS.map(k=><option key={k} value={k}>{NODES[k].n}{NODES[k].metro?' · Metro':''}</option>)}</select></label>
+      {online?<span className="chip soft-ok"><Ic n="Radio" s={12}/>En línea</span>:<span className="chip" style={{background:'var(--orange-soft)',color:'var(--orange)'}}><Ic n="Database" s={12}/>Offline</span>}</div>
     <div className="flex items-center gap-3">
-      <div className="w-12 h-12 rounded-2xl grid place-items-center text-white flex-none" style={{background:kr.color}}><Ic n="Bus" s={24}/></div>
-      <div className="min-w-0 flex-1"><div className="font-extrabold text-[15px] leading-tight">Unidad {kit.unit} · {kr.vehicle}</div><div className="text-[12px] text-muted truncate">{kr.code} · {kr.name}</div></div>
-      <div className="text-right"><div className="text-[22px] font-extrabold num leading-none">{kEta!=null?mins(kEta):'—'}</div><div className="text-[11px] text-muted">{kit.halted?<span className="text-badink font-bold">detenida</span>:(kit.delay||0)>=2?<span className="text-warnink font-bold">retraso +{Math.round(kit.delay)} min</span>:'llega · a tiempo'}</div></div>
+      <div className="w-12 h-12 rounded-2xl grid place-items-center text-white flex-none" style={{background:primaryLive&&!primaryLive.stale?'#059669':'var(--brand)'}}><Ic n="Radio" s={22}/></div>
+      <div className="min-w-0 flex-1">
+        <div className="font-extrabold text-[15px] leading-tight">{primaryLive?`Unidad GPS real ${primaryLive.unit_id}`:'Solo unidades GPS reales'}</div>
+        <div className="text-[12px] text-muted truncate">{primaryLive?`${Math.round(Number(primaryLive.speed_kmh||0))} km/h · hace ${Math.max(0,Math.round(primaryLive.age_sec||0))}s`:`${consolidatedMeta.total_rutas||280} rutas consolidadas · ${consolidatedMeta.total_paradas||2619} paradas`}</div>
+      </div>
     </div>
-    <div className="mt-3.5 flex items-center gap-3"><Semaforo k={o.k}/><div className="flex-1 min-w-0"><div className="flex justify-between text-[12.5px] font-bold"><span>{o.label}</span><span className="num">{kit.pax} / {kr.cap} pax</span></div><div className="text-[11.5px] text-muted mb-1.5">{o.msg} · cámara 3D en puerta delantera</div><OccMeter pax={kit.pax} cap={kr.cap}/></div></div>
-    <div className="mt-3 flex items-center gap-2.5 rounded-xl bg-card2 border border-line px-3 py-2"><Ic n="Accessibility" s={16} className="text-blue flex-none"/><span className="text-[12px] font-semibold flex-1 min-w-0">Asientos preferenciales</span><PrefDots r={kr} s={st} size={13}/><span className={'num text-[12px] font-extrabold '+(st.prefFree?'text-okink':'text-badink')}>{st.prefFree}/{kr.pref} libres</span></div>
-    {warn&&<div role="alert" className="mt-3 rounded-2xl p-3 soft-bad">
-      <div className="font-extrabold text-[13.5px] flex items-center gap-1.5"><Ic n="AlertTriangle" s={17}/>Atención prioritaria</div>
-      <p className="text-[12.5px] mt-1 font-medium leading-snug">{prefWarnText(adv)}</p>
-      {adv.next&&<div className="mt-2 flex items-center gap-2 rounded-xl bg-card px-2.5 py-2 text-ink"><LineChip r={kr} small/><span className="text-[12px] font-bold flex-1">Unidad {adv.next.b.unit} · {mins(adv.next.t)}</span><PrefDots r={kr} s={adv.next.s} size={11}/><span className="text-[11.5px] font-bold text-okink">{adv.next.s.prefFree} libres</span></div>}
-    </div>}
     <MetroAt stop={here}/>
-    {lines.length>1&&<div className="mt-3.5 pt-3 border-t border-line grid gap-2">
-      {lines.filter(x=>x.r.id!==kr.id).map(({r,nb})=>{const oo=occ(nb.b.pax,r.cap);return(<button key={r.id} onClick={()=>{setRouteFilter(r.id);setTab('rutas');}} className="flex items-center gap-2.5 text-left"><LineChip r={r} small/><span className="flex-1 min-w-0 text-[12.5px] font-semibold truncate">{r.name}</span><OccPill o={oo} compact/><span className="num font-bold text-[13px] w-14 text-right">{mins(nb.t)}</span></button>);})}
+    {routesHere.length>0&&<div className="mt-3 pt-3 border-t border-line grid gap-1.5">
+      <div className="lbl">Corredores que pasan por {NODES[here].n}</div>
+      {routesHere.map(r=>(<button key={r.id} onClick={()=>setTab('rutas')} className="flex items-center gap-2.5 text-left"><LineChip r={r} small/><span className="flex-1 min-w-0 text-[12.5px] font-semibold truncate">{r.name}</span><span className="text-[11px] text-muted">{r.P.length} paradas</span></button>))}
     </div>}
   </div>);
 }
@@ -1249,7 +1294,14 @@ function NextBusCard(){
 function PriorityStopCard(){
   const {user,prio,requestPriority,cancelPriority,here,buses,kitId}=useApp();
   if(!SOCIAL.includes(user.profile))return null;
-  const ok=user.verif==='ok';const kit=buses.find(b=>b.id===kitId);const r=RM[kit.r];const i=r.stops.indexOf(here);
+  const kit=buses.find(b=>b.id===kitId);
+  if(!kit){
+    return(<div className="card p-4 grid gap-2">
+      <div className="font-extrabold text-[14px] flex items-center gap-2"><Ic n="Accessibility" s={17} className="text-brand"/>Parada prioritaria</div>
+      <p className="text-[12px] text-muted">Se activa automáticamente cuando una unidad equipada con GPS real esté operando en tu ruta.</p>
+    </div>);
+  }
+  const ok=user.verif==='ok';const r=RM[kit.r];const i=r.stops.indexOf(here);
   const mine=prio&&prio.uid===user.id?prio:null;
   if(mine&&mine.status==='pending'){const eta=etaAny(kit,r,r.stops.indexOf(mine.stop));return(<div className="card p-4 grid gap-2" style={{borderColor:'var(--orange)',borderWidth:2}} aria-live="polite">
     <div className="flex items-center gap-2 font-extrabold"><Ic n="BellRing" s={18} className="text-orange animate-pulse"/>Parada prioritaria solicitada</div>
@@ -1274,11 +1326,21 @@ function SubHeader({title,sub,onBack,right}){
 function normSearch(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();}
 function nearestNodeKey(lat,lng){let best='chacao',bestD=Infinity;for(const [k,n] of Object.entries(NODES)){const d=hav([lat,lng],n.ll);if(d<bestD){bestD=d;best=k;}}return best;}
 
-function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-2 pl-2.5',placeholder='Buscar rutas, paradas, Metro o lugares…'}){
-  const {setTab,setVoiceOpen,here,runPlan,setTrip,routeFilter,setRouteFilter,postgisRoutes,setExtraGeoRoute,setTermId,toast}=useApp();
+function parseCoordsInput(q){
+  const m=String(q||'').trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  if(!m)return null;
+  const lat=Number(m[1]),lng=Number(m[2]);
+  if(!Number.isFinite(lat)||!Number.isFinite(lng))return null;
+  if(lat<10.25||lat>10.65||lng<-67.25||lng>-66.6)return null;
+  return {lat,lng};
+}
+
+function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-2 pl-2.5',placeholder='Buscar cualquier lugar de Caracas o cualquiera de las 280 rutas…'}){
+  const {setTab,setVoiceOpen,here,setTrip,setRouteFilter,postgisRoutes,consolidatedRoutes,consolidatedMeta,setExtraGeoRoute,openConsolidatedRoute,locateAndGuide,setTermId,toast}=useApp();
   const [query,setQuery]=useState('');
   const [open,setOpen]=useState(false);
-  const [places,setPlaces]=useState([]);
+  const [geoPlaces,setGeoPlaces]=useState([]);
+  const [geoLoading,setGeoLoading]=useState(false);
   const boxRef=useRef(null);
 
   useEffect(()=>{
@@ -1289,22 +1351,42 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
 
   useEffect(()=>{
     const q=query.trim();
-    if(q.length<2){setPlaces([]);return;}
+    if(q.length<2){setGeoPlaces([]);setGeoLoading(false);return;}
+    if(parseCoordsInput(q)){setGeoPlaces([]);setGeoLoading(false);return;}
     const ctrl=new AbortController();
+    setGeoLoading(true);
     const t=setTimeout(()=>{
-      fetch(`/api/places?q=${encodeURIComponent(q)}&limit=5`,{credentials:'include',signal:ctrl.signal})
+      fetch(`/api/geocode?q=${encodeURIComponent(q)}`,{credentials:'include',signal:ctrl.signal})
         .then(r=>r.ok?r.json():null)
-        .then(d=>{if(d&&Array.isArray(d.lugares))setPlaces(d.lugares);})
-        .catch(()=>{});
-    },180);
+        .then(d=>{if(d&&Array.isArray(d.results))setGeoPlaces(d.results);setGeoLoading(false);})
+        .catch(()=>{setGeoLoading(false);});
+    },220);
     return()=>{clearTimeout(t);ctrl.abort();};
   },[query]);
 
   const results=useMemo(()=>{
     const q=normSearch(query);
-    // 1. Todas las rutas (locales + PostGIS Supabase deduplicadas)
+    const tokens=q?q.split(/\s+/).filter(Boolean):[];
+    const coords=parseCoordsInput(query);
+
+    // 1. Todas las rutas consolidadas (280 de rutas_caracas_consolidado.geojson) + Metro/base
     const allRoutesMap=new Map();
+    (consolidatedRoutes||[]).forEach(cr=>{
+      const rc=cr.route_code;
+      const stopsTxt=Array.isArray(cr.paradas_texto)?cr.paradas_texto.join(' '):'';
+      allRoutesMap.set(rc,{
+        kind:'consolidated_route',
+        id:rc,
+        code:cr.ref||rc,
+        name:cr.name,
+        color:cr.color||'#2563EB',
+        sub:`${cr.operadora||'Transporte urbano'}${cr.parroquia?' · '+cr.parroquia:''} · ${cr.stop_count||0} paradas`,
+        hay:normSearch(`${rc} ${cr.ref||''} ${cr.name} ${cr.operadora||''} ${cr.parroquia||''} ${cr.sentido||''} ${cr.modo||''} ${stopsTxt}`),
+        routeCode:rc
+      });
+    });
     ROUTES.forEach(r=>{
+      if(allRoutesMap.has(r.id))return;
       allRoutesMap.set(r.id,{
         kind:'route',id:r.id,code:r.code,name:r.name,color:r.color,
         sub:`${MODE_LABEL[r.mode]||r.mode} · ${r.P.length} paradas · ${r.op}`,
@@ -1314,64 +1396,66 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
     });
     (postgisRoutes||[]).forEach(gr=>{
       const rc=gr.route_code||(gr.metadata&&gr.metadata.id)||gr.id;
+      if(allRoutesMap.has(rc))return;
       const meta=gr.metadata||{};
-      if(allRoutesMap.has(rc)){
-        allRoutesMap.get(rc).geoRoute=gr;
-      }else{
-        const stopsTxt=Array.isArray(meta.stops)?meta.stops.join(' '):'';
-        allRoutesMap.set(rc,{
-          kind:'route',id:rc,code:meta.code||rc,name:gr.name,color:meta.color||'#2563EB',
-          sub:`${meta.tag||meta.mode||'GeoJSON'} · ${meta.stop_count||(meta.stops?meta.stops.length:0)} paradas · Supabase PostGIS`,
-          hay:normSearch(`${rc} ${meta.code||''} ${gr.name} ${meta.tag||''} ${meta.operator||''} ${meta.mode||''} ${stopsTxt}`),
-          localRoute:null,geoRoute:gr
-        });
-      }
+      const stopsTxt=Array.isArray(meta.stops)?meta.stops.join(' '):'';
+      allRoutesMap.set(rc,{
+        kind:'route',id:rc,code:meta.code||rc,name:gr.name,color:meta.color||'#2563EB',
+        sub:`${meta.operator||meta.mode||'GeoJSON'} · ${meta.stop_count||(meta.stops?meta.stops.length:0)} paradas`,
+        hay:normSearch(`${rc} ${meta.code||''} ${gr.name} ${meta.operator||''} ${meta.parroquia||''} ${meta.mode||''} ${stopsTxt}`),
+        localRoute:null,geoRoute:gr
+      });
     });
     const allRoutes=[...allRoutesMap.values()];
-    const matchedRoutes=q?allRoutes.filter(r=>r.hay.includes(q)).slice(0,8):allRoutes.slice(0,6);
+    const matchedRoutes=tokens.length
+      ? allRoutes.filter(r=>tokens.every(tok=>r.hay.includes(tok))).slice(0,8)
+      : allRoutes.slice(0,6);
 
-    // 2. Destinos y estaciones de Metro (NODES)
+    // 2. Coordenada directa en Caracas si el usuario escribió lat, lng
+    const matchedCoords=coords
+      ? [{kind:'place',id:`coord-${coords.lat}-${coords.lng}`,name:`Ubicación (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`,sub:'Buscar ruta más cercana y tramo a pie en Caracas',lat:coords.lat,lng:coords.lng,source:'coordenadas'}]
+      : [];
+
+    // 3. Ubicaciones geocodificadas en Caracas (/api/geocode: POIs + 2,619 paradas + Nominatim)
+    const matchedPlaces=[
+      ...matchedCoords,
+      ...(q.length>=2?geoPlaces.map(pl=>({
+        kind:'place',
+        id:pl.id||`${pl.name}-${pl.lat}`,
+        name:pl.name,
+        sub:`${pl.address||'Caracas'}${pl.source==='osm-nominatim'?' · Dirección OSM':pl.source==='rutas-consolidadas'?' · Parada registrada':''}`,
+        lat:pl.lat,
+        lng:pl.lng,
+        source:pl.source
+      })):[])
+    ];
+
+    // 4. Nodos y estaciones Metro locales
     const matchedNodes=[];
     if(q){
       for(const [k,n] of Object.entries(NODES)){
         const mName=MUNI[n.m]?MUNI[n.m].name:'';
         const hay=normSearch(`${n.n} ${mName} ${(n.al||[]).join(' ')}`);
-        if(hay.includes(q)){
-          matchedNodes.push({kind:'node',id:k,name:n.n,sub:`${mName||'Caracas'}${k.startsWith('m_')?' · Estación Metro':''}`});
+        if(tokens.every(tok=>hay.includes(tok))){
+          matchedNodes.push({kind:'node',id:k,name:n.n,lat:n.ll[0],lng:n.ll[1],sub:`${mName||'Caracas'}${k.startsWith('m_')?' · Estación Metro':''} · Ruta más cercana`});
         }
-        if(matchedNodes.length>=6)break;
+        if(matchedNodes.length>=5)break;
       }
     }
 
-    // 3. Paradas específicas de las rutas
-    const matchedStops=[];
-    if(q&&q.length>=2){
-      const seen=new Set(matchedNodes.map(x=>normSearch(x.name)));
-      for(const r of ROUTES){
-        for(const p of r.P){
-          const pn=normSearch(p.n);
-          if(seen.has(pn))continue;
-          if(pn.includes(q)){
-            seen.add(pn);
-            matchedStops.push({kind:'stop',id:`${r.id}:${p.n}`,name:p.n,sub:`Parada · ${r.code} (${r.name})`,routeId:r.id,ll:p.ll,nodeKey:p.k||nearestNodeKey(p.ll[0],p.ll[1])});
-          }
-          if(matchedStops.length>=5)break;
-        }
-        if(matchedStops.length>=5)break;
-      }
-    }
+    // 5. Terminales
+    const matchedTerms=q?TERMINALS.filter(t=>tokens.every(tok=>normSearch(`${t.name} ${t.note||''}`).includes(tok))).slice(0,3).map(t=>({kind:'terminal',id:t.id,name:t.name,sub:t.note||'Terminal terrestre'})):[];
 
-    // 4. Terminales
-    const matchedTerms=q?TERMINALS.filter(t=>normSearch(`${t.name} ${t.note||''}`).includes(q)).slice(0,3).map(t=>({kind:'terminal',id:t.id,name:t.name,sub:t.note||'Terminal terrestre'})):[];
-
-    // 5. Lugares/comercios del directorio OSM (/api/places)
-    const matchedPlaces=q.length>=2?places.map(pl=>({kind:'place',id:pl.id||pl.name,name:pl.name,sub:pl.address||'Lugar cercano en Caracas',lat:pl.lat,lng:pl.lng})):[];
-
-    return {routes:matchedRoutes,nodes:matchedNodes,stops:matchedStops,terms:matchedTerms,places:matchedPlaces};
-  },[query,postgisRoutes,places]);
+    return {routes:matchedRoutes,places:matchedPlaces,nodes:matchedNodes,terms:matchedTerms,totalCatalog:allRoutes.length};
+  },[query,consolidatedRoutes,postgisRoutes,geoPlaces]);
 
   const selectItem=item=>{
     setOpen(false);
+    if(item.kind==='consolidated_route'){
+      openConsolidatedRoute(item.routeCode);
+      setQuery(item.name);
+      return;
+    }
     if(item.kind==='route'){
       setTrip(null);
       if(item.localRoute){
@@ -1385,39 +1469,18 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
       toast(`Ruta seleccionada: ${item.code} · ${item.name}`);
       return;
     }
-    if(item.kind==='node'){
-      setRouteFilter(null);setExtraGeoRoute(null);
-      if(item.id===here){toast(`Ya estás ubicado en ${item.name}.`);setTab('rutas');return;}
-      runPlan(here,item.id);
-      setTab('rutas');
-      return;
-    }
-    if(item.kind==='stop'){
-      setExtraGeoRoute(null);
-      if(item.nodeKey&&item.nodeKey!==here){
-        runPlan(here,item.nodeKey);
-      }else{
-        setTrip(null);setRouteFilter(item.routeId);
-      }
-      setTab('rutas');
-      toast(`Parada: ${item.name}`);
+    if(item.kind==='place'||item.kind==='node'){
+      setQuery(item.name);
+      locateAndGuide(item.lat,item.lng,item.name);
       return;
     }
     if(item.kind==='terminal'){
       setTermId(item.id);
-      return;
-    }
-    if(item.kind==='place'){
-      const nk=nearestNodeKey(item.lat,item.lng);
-      setRouteFilter(null);setExtraGeoRoute(null);
-      if(nk!==here)runPlan(here,nk);
-      setTab('rutas');
-      toast(`Ruta hacia ${item.name} (parada cercana: ${NODES[nk].n})`);
     }
   };
 
-  const firstItem=results.routes[0]||results.nodes[0]||results.stops[0]||results.terms[0]||results.places[0]||null;
-  const totalCount=results.routes.length+results.nodes.length+results.stops.length+results.terms.length+results.places.length;
+  const firstItem=results.places[0]||results.routes[0]||results.nodes[0]||results.terms[0]||null;
+  const totalCount=results.routes.length+results.places.length+results.nodes.length+results.terms.length;
 
   return(<div ref={boxRef} data-tour="search" className="relative flex-1 min-w-0">
     <div className={className}>
@@ -1429,16 +1492,25 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
         onChange={e=>{setQuery(e.target.value);setOpen(true);}}
         onKeyDown={e=>{if(e.key==='Escape')setOpen(false);if(e.key==='Enter'&&firstItem){e.preventDefault();selectItem(firstItem);}}}
         placeholder={placeholder}
-        aria-label="Buscar rutas, paradas, Metro o lugares en Caracas"
+        aria-label="Buscar cualquier dirección, parada o ruta de Caracas"
         className="flex-1 min-w-0 bg-transparent border-0 outline-none text-[14px] font-semibold text-ink placeholder:text-muted"
       />
       {query&&<button type="button" onClick={()=>{setQuery('');setOpen(true);}} className="w-8 h-8 rounded-full grid place-items-center text-muted hover:text-ink" aria-label="Limpiar búsqueda"><Ic n="X" s={16}/></button>}
       <button type="button" onClick={()=>setVoiceOpen(true)} className="w-10 h-10 rounded-full grid place-items-center text-ink flex-none" aria-label="Buscar por voz"><Ic n="Mic" s={20}/></button>
     </div>
-    {open&&<div className="absolute left-0 right-0 top-full mt-2 z-[900] card shadow-soft p-2 max-h-[380px] overflow-y-auto grid gap-1.5" style={{background:'var(--card)',border:'1px solid var(--line)'}}>
-      {!totalCount&&<div className="p-3 text-[13px] text-muted text-center">No se encontraron rutas, paradas ni lugares para “{query}”.</div>}
+    {open&&<div className="absolute left-0 right-0 top-full mt-2 z-[900] card shadow-soft p-2 max-h-[420px] overflow-y-auto grid gap-1.5" style={{background:'var(--card)',border:'1px solid var(--line)'}}>
+      {geoLoading&&<div className="px-2 py-1.5 text-[12px] text-brand font-semibold flex items-center gap-2"><Ic n="Navigation" s={13}/>Buscando ubicaciones y direcciones en Caracas…</div>}
+      {!totalCount&&!geoLoading&&<div className="p-3 text-[13px] text-muted text-center">No se encontraron coincidencias para “{query}”. También puedes hacer clic directo en cualquier punto del mapa.</div>}
+      {results.places.length>0&&<>
+        <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">Ubicaciones en Caracas (busca ruta más cercana + tramo a pie)</div>
+        {results.places.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-[var(--card2)] transition">
+          <span className="w-7 h-7 rounded-lg grid place-items-center bg-[var(--brand-soft)] text-brand flex-none"><Ic n="MapPin" s={14}/></span>
+          <span className="flex-1 min-w-0"><span className="block text-[13px] font-bold truncate">{item.name}</span><span className="block text-[11px] text-muted truncate">{item.sub}</span></span>
+          <span className="text-[11px] font-bold text-brand flex-none">Guiar</span>
+        </button>)}
+      </>}
       {results.routes.length>0&&<>
-        <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">{query?'Rutas y corredores':'Rutas disponibles ('+(ROUTES.length+(postgisRoutes?postgisRoutes.filter(g=>!RM[g.route_code]).length:0))+')'}</div>
+        <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">{query?'Rutas registradas encontradas':`Rutas consolidadas de Caracas (${consolidatedMeta.total_rutas||results.totalCatalog})`}</div>
         {results.routes.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-[var(--card2)] transition">
           <span className="px-2 py-0.5 rounded-lg text-[11px] font-extrabold text-white flex-none" style={{background:item.color}}>{item.code}</span>
           <span className="flex-1 min-w-0"><span className="block text-[13px] font-bold truncate">{item.name}</span><span className="block text-[11px] text-muted truncate">{item.sub}</span></span>
@@ -1446,31 +1518,17 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
         </button>)}
       </>}
       {results.nodes.length>0&&<>
-        <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">Destinos y estaciones</div>
+        <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">Estaciones y nodos</div>
         {results.nodes.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-[var(--card2)] transition">
-          <span className="w-7 h-7 rounded-lg grid place-items-center bg-[var(--brand-soft)] text-brand flex-none"><Ic n="MapPin" s={14}/></span>
+          <span className="w-7 h-7 rounded-lg grid place-items-center bg-[var(--card2)] text-brand flex-none"><Ic n="Navigation" s={14}/></span>
           <span className="flex-1 min-w-0"><span className="block text-[13px] font-bold truncate">{item.name}</span><span className="block text-[11px] text-muted truncate">{item.sub}</span></span>
-          <span className="text-[11px] font-bold text-brand flex-none">Ir</span>
-        </button>)}
-      </>}
-      {results.stops.length>0&&<>
-        <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">Paradas</div>
-        {results.stops.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-[var(--card2)] transition">
-          <span className="w-7 h-7 rounded-lg grid place-items-center bg-[var(--card2)] text-ink flex-none"><Ic n="Bus" s={14}/></span>
-          <span className="flex-1 min-w-0"><span className="block text-[13px] font-bold truncate">{item.name}</span><span className="block text-[11px] text-muted truncate">{item.sub}</span></span>
+          <span className="text-[11px] font-bold text-brand flex-none">Ruta cercana</span>
         </button>)}
       </>}
       {results.terms.length>0&&<>
         <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">Terminales</div>
         {results.terms.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-[var(--card2)] transition">
           <span className="w-7 h-7 rounded-lg grid place-items-center bg-[var(--card2)] text-ink flex-none"><Ic n="Building2" s={14}/></span>
-          <span className="flex-1 min-w-0"><span className="block text-[13px] font-bold truncate">{item.name}</span><span className="block text-[11px] text-muted truncate">{item.sub}</span></span>
-        </button>)}
-      </>}
-      {results.places.length>0&&<>
-        <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">Lugares en Caracas</div>
-        {results.places.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-[var(--card2)] transition">
-          <span className="w-7 h-7 rounded-lg grid place-items-center bg-[var(--card2)] text-brand flex-none"><Ic n="Navigation" s={14}/></span>
           <span className="flex-1 min-w-0"><span className="block text-[13px] font-bold truncate">{item.name}</span><span className="block text-[11px] text-muted truncate">{item.sub}</span></span>
         </button>)}
       </>}
@@ -1582,9 +1640,8 @@ function HomeTab(){
           <span className="menu-ic"><Ic n="Bus" s={20}/></span>
           <span className="flex-1 min-w-0">
             <span className="block font-extrabold text-[14px] truncate">Tu parada · {NODES[here].n}</span>
-            <span className="block text-[12px] text-muted truncate">{kr?`${kr.code} en ${eta==null?'—':eta<1?'<1 min':Math.round(eta)+' min'} · ${free} asientos libres`:'Ver unidades y Metro'}</span>
+            <span className="block text-[12px] text-muted truncate">Ver corredores, Metro y GPS real</span>
           </span>
-          <span className={'chip soft-'+o.k+' flex-none'}>{o.label}</span>
           <Ic n="ChevronRight" s={18} className="text-muted flex-none"/>
         </button>
 
@@ -1648,20 +1705,35 @@ function MetroLines(){
     <div className="flex items-center justify-between"><div className="lbl flex items-center gap-1.5"><Ic n="Train" s={12}/>Metro de Caracas · horario 05:30 – 23:00</div><span className={'chip '+(open?(inPeak(now)?'soft-warn':'soft-ok'):'soft-bad')}>{periodLabel(now)}</span></div>
     {metroRoutes().map(r=>{const tr=metroTrains(r);const hw=METRO_TT.hw[r.id][inPeak(now)?0:1];return(<button key={r.id} onClick={()=>{setTrip(null);setRouteFilter(routeFilter===r.id?null:r.id);}} className={'card p-3 text-left '+(routeFilter===r.id?'border-brand':'')}>
       <div className="flex items-center gap-2.5"><LineChip r={r}/><div className="flex-1 min-w-0"><div className="font-bold text-[13px] truncate">{r.name}</div><div className="text-[11.5px] text-muted">{r.P.length} estaciones · {r.L.toFixed(1).replace('.',',')} km · Bs. 160</div></div></div>
-      <div className="flex gap-2 mt-2 flex-wrap text-[11.5px]">{open?<><span className="chip soft-ok"><Ic n="Train" s={12}/>{tr.length} trenes en vía</span><span className="chip bg-card2 border border-line">cada {hw} min</span></>:<span className="chip soft-bad">Cerrado · primer tren 05:30</span>}<span className="text-muted self-center">Primer tren 05:30 · último 23:00</span></div>
+      <div className="flex gap-2 mt-2 flex-wrap text-[11.5px]">{open?<span className="chip soft-ok"><Ic n="Train" s={12}/>Frecuencia cada {hw} min</span>:<span className="chip soft-bad">Cerrado · primer tren 05:30</span>}<span className="text-muted self-center">Horario 05:30 – 23:00</span></div>
       {routeIncidents(r).map(inc=><span key={inc.id} className="flex items-center gap-1.5 text-[11.5px] font-semibold mt-1.5" style={{color:INC_TYPES[inc.type].color}}><Ic n={INC_TYPES[inc.type].icon} s={13}/>{INC_TYPES[inc.type].label} · {incImpact(inc,r)}</span>)}
       {routeFilter===r.id&&<span className="block mt-2 pt-2 border-t border-line">{r.P.map((pp,ix)=>{const a=metroNext(r,ix,1,0),b=metroNext(r,ix,-1,0);return <span key={ix} className="flex items-center gap-2 text-[12px] py-0.5"><span className="w-2.5 h-2.5 rounded-full flex-none" style={{background:'#fff',border:`2.5px solid ${r.color}`}}/><span className="flex-1 min-w-0 font-semibold truncate">{pp.n}</span><span className="mono text-muted text-[11px]">{a.bus?'→'+mins(a.dep):''}{a.bus&&b.bus?' · ':''}{b.bus?'←'+mins(b.dep):''}</span></span>;})}</span>}
     </button>);})}
   </div>);
 }
 function RoutesTab(){
-  const {user,pubBuses,here,trip,setTrip,runPlan,setVoiceOpen,routeFilter,setRouteFilter,postgisRoutes,extraGeoRoute,setExtraGeoRoute,toast,setTermId}=useApp();
+  const {user,pubBuses,here,trip,setTrip,runPlan,setVoiceOpen,routeFilter,setRouteFilter,postgisRoutes,consolidatedRoutes,consolidatedMeta,extraGeoRoute,setExtraGeoRoute,openConsolidatedRoute,pickedLocation,nearestState,locateAndGuide,clearNearest,selectNearestMatch,toast,setTermId}=useApp();
   const ep=effProfile(user);
   const [sec,setSec]=useState('plan');
   const [o,setO]=useState(trip?.o||here);const [d,setD]=useState(trip?.d||'mercedes');
+  const [lineFilter,setLineFilter]=useState('');
+  const [lineLimit,setLineLimit]=useState(35);
   useEffect(()=>{if(trip){setO(trip.o);setD(trip.d);setSec('plan');}},[trip?.o,trip?.d]);
+  useEffect(()=>{if(pickedLocation||extraGeoRoute)setSec('plan');},[pickedLocation,extraGeoRoute]);
   const js=trip?.journeys||[];const sel=js[trip?.sel||0];
-  const extraCorridors=useMemo(()=>(postgisRoutes||[]).filter(g=>!RM[g.route_code]),[postgisRoutes]);
+  const matches=(nearestState&&nearestState.data&&nearestState.data.matches)||[];
+  const activeNearest=matches[nearestState?.selectedIdx||0]||null;
+
+  const filteredConsolidated=useMemo(()=>{
+    const q=normSearch(lineFilter);
+    const list=consolidatedRoutes||[];
+    if(!q)return list;
+    const toks=q.split(/\s+/).filter(Boolean);
+    return list.filter(r=>{
+      const hay=normSearch(`${r.route_code} ${r.ref||''} ${r.name} ${r.operadora||''} ${r.parroquia||''} ${r.sentido||''} ${(r.paradas_texto||[]).join(' ')}`);
+      return toks.every(t=>hay.includes(t));
+    });
+  },[consolidatedRoutes,lineFilter]);
 
   return(<div className="px-4 pt-2 grid gap-3.5">
     <div className="flex items-center justify-between">
@@ -1670,8 +1742,8 @@ function RoutesTab(){
     </div>
 
     <div role="tablist" aria-label="Subsección de rutas" className="pill-tabs mb-0">
-      <button role="tab" aria-selected={sec==='plan'} onClick={()=>setSec('plan')}>Planificar</button>
-      <button role="tab" aria-selected={sec==='lineas'} onClick={()=>setSec('lineas')}>Líneas ({busRoutes().length+extraCorridors.length})</button>
+      <button role="tab" aria-selected={sec==='plan'} onClick={()=>setSec('plan')}>Planificar y Mapa</button>
+      <button role="tab" aria-selected={sec==='lineas'} onClick={()=>setSec('lineas')}>Líneas ({consolidatedRoutes.length||busRoutes().length})</button>
       <button role="tab" aria-selected={sec==='metro'} onClick={()=>setSec('metro')}>Metro</button>
     </div>
 
@@ -1680,42 +1752,167 @@ function RoutesTab(){
         <div className="flex-1 min-w-0 divide-y divide-[var(--line)]"><PlaceSelect id="pl-o" value={o} onChange={setO} label="Origen" icon="LocateFixed"/><PlaceSelect id="pl-d" value={d} onChange={setD} label="Destino" icon="MapPin"/></div>
         <button onClick={()=>{setO(d);setD(o);}} className="w-10 h-10 rounded-full border border-line grid place-items-center" aria-label="Intercambiar origen y destino"><Ic n="ArrowUpDown" s={17}/></button>
       </div>
-      <button className="btn-brand py-3 flex items-center justify-center gap-2" onClick={()=>{if(o===d){toast('El origen y el destino son el mismo punto.','bad');return;}setRouteFilter(null);setExtraGeoRoute(null);runPlan(o,d);}}><Ic n="Navigation" s={17}/>Calcular ruta (RAPTOR local)</button>
-      <MapView buses={pubBuses} plan={sel||null} height={260} routeFilter={routeFilter} extraGeoRoute={extraGeoRoute} onPick={k=>setD(k)}/>
-      {extraGeoRoute&&<div className="card p-3.5 border-brand grid gap-2">
+      <div className="grid sm:grid-cols-2 gap-2">
+        <button className="btn-brand py-2.5 flex items-center justify-center gap-2 text-[13px]" onClick={()=>{if(o===d){toast('El origen y el destino son el mismo punto.','bad');return;}clearNearest();setRouteFilter(null);setExtraGeoRoute(null);runPlan(o,d);}}><Ic n="Navigation" s={16}/>Calcular entre nodos</button>
+        <button className="btn-ghost py-2.5 flex items-center justify-center gap-2 text-[13px]" onClick={()=>{const nd=NODES[d];if(nd)locateAndGuide(nd.ll[0],nd.ll[1],nd.n);}}><Ic n="MapPin" s={16}/>Rutas cercanas a {NODES[d]?.n?.split(' / ')[0]||'destino'}</button>
+      </div>
+
+      <div className="rounded-xl bg-soft px-3 py-2 text-[12px] font-semibold text-brand flex items-center gap-2">
+        <Ic n="MapPin" s={15} className="flex-none"/>
+        <span>Haz clic en <b>cualquier punto del mapa</b> o busca cualquier dirección de Caracas arriba para ver la ruta registrada más cercana, la parada más próxima y el tramo a pie.</span>
+      </div>
+
+      <MapView
+        buses={pubBuses}
+        plan={sel||null}
+        height={340}
+        routeFilter={routeFilter}
+        extraGeoRoute={extraGeoRoute}
+        nearestMatch={activeNearest}
+        pickedLocation={pickedLocation}
+        pin={pickedLocation?[pickedLocation.lat,pickedLocation.lng]:null}
+        onMapClick={([lat,lng])=>locateAndGuide(lat,lng,`Punto en Caracas (${lat.toFixed(4)}, ${lng.toFixed(4)})`)}
+        onPick={k=>{setD(k);const nd=NODES[k];if(nd)locateAndGuide(nd.ll[0],nd.ll[1],nd.n);}}
+      />
+
+      {pickedLocation&&<div className="card p-4 grid gap-3" style={{borderColor:'var(--brand)',borderWidth:2}}>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="lbl flex items-center gap-1.5 text-brand"><Ic n="MapPin" s={12}/>Ubicación seleccionada en Caracas</div>
+            <div className="font-extrabold text-[15px] leading-snug">{pickedLocation.label}</div>
+            <div className="mono text-[11px] text-muted">{pickedLocation.lat.toFixed(5)}, {pickedLocation.lng.toFixed(5)} · {consolidatedMeta.total_rutas||280} rutas evaluadas</div>
+          </div>
+          <button type="button" onClick={clearNearest} className="chip bg-card2 border border-line text-muted flex-none">Limpiar</button>
+        </div>
+
+        {nearestState?.loading&&<div className="rounded-xl bg-card2 p-3 text-[13px] font-semibold text-brand flex items-center gap-2"><Ic n="Navigation" s={15}/>Calculando ruta registrada más cercana y tramo a pie…</div>}
+        {nearestState?.error&&<div className="rounded-xl soft-bad p-3 text-[12.5px] font-semibold">{nearestState.error}</div>}
+
+        {!nearestState?.loading&&activeNearest&&<>
+          <div className="rounded-2xl bg-card2 border border-line p-3 grid gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="px-2.5 py-1 rounded-lg text-[11.5px] font-extrabold text-white flex-none" style={{background:activeNearest.color||'#2563EB'}}>{activeNearest.ref||activeNearest.route_code}</span>
+              <div className="min-w-0 flex-1">
+                <div className="font-extrabold text-[14px] leading-tight">{activeNearest.name}</div>
+                <div className="text-[11.5px] text-muted truncate">{activeNearest.operadora||'Transporte urbano'}{activeNearest.parroquia?` · ${activeNearest.parroquia}`:''}{activeNearest.sentido?` · ${activeNearest.sentido}`:''}</div>
+              </div>
+              <span className="chip bg-soft text-brand flex-none">{activeNearest.stop_count||0} paradas</span>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-2 pt-1">
+              <div className="rounded-xl bg-card border border-line p-2.5">
+                <div className="lbl flex items-center gap-1"><Ic n="Bus" s={11}/>Parada más cercana</div>
+                <div className="font-bold text-[13px] mt-0.5 leading-snug">{activeNearest.nearest_stop?.nombre||'Parada sugerida sobre la ruta'}</div>
+                <div className="text-[11px] text-muted mt-0.5">{activeNearest.nearest_stop?.is_registered_stop?'Parada registrada en GeoJSON':'Punto más próximo del trazado'}</div>
+              </div>
+
+              <div className="rounded-xl p-2.5 border" style={activeNearest.walk_leg?.needed?{background:'rgba(234,88,12,.08)',borderColor:'rgba(234,88,12,.35)'}:{background:'var(--ok-soft)',borderColor:'transparent'}}>
+                <div className="lbl flex items-center gap-1" style={{color:activeNearest.walk_leg?.needed?'#C2410C':'var(--ok-ink)'}}><Ic n="Footprints" s={12}/>Tramo a pie hasta el destino</div>
+                {activeNearest.walk_leg?.needed?<>
+                  <div className="font-extrabold text-[15px] mt-0.5" style={{color:'#C2410C'}}>{fmtWalkDist(activeNearest.walk_leg.distance_m)} · ~{activeNearest.walk_leg.duration_min} min a pie</div>
+                  <div className="text-[11px] text-muted mt-0.5">
+                    {activeNearest.walk_leg.calles&&activeNearest.walk_leg.calles.length>0
+                      ? `Por: ${activeNearest.walk_leg.calles.slice(0,3).join(' → ')}`
+                      : (activeNearest.walk_leg.source==='osm-walk'?'Ruta peatonal real OSM':'Recorrido peatonal estimado desde la parada')}
+                  </div>
+                </>:<>
+                  <div className="font-extrabold text-[13.5px] mt-0.5 text-okink">Acceso directo (≤ 25 m)</div>
+                  <div className="text-[11px] text-muted mt-0.5">La ruta pasa justo por tu destino</div>
+                </>}
+              </div>
+            </div>
+
+            {activeNearest.boarding&&activeNearest.boarding.stop&&<div className="rounded-xl bg-card border border-line px-3 py-2 text-[12px] flex flex-wrap items-center justify-between gap-2">
+              <span className="text-muted">Desde <b>{NODES[here]?.n}</b> aborda en: <b className="text-ink">{activeNearest.boarding.stop.nombre}</b></span>
+              <span className="chip bg-card2 border border-line"><Ic n="Footprints" s={11}/>{activeNearest.boarding.walk_leg?.needed?`${fmtWalkDist(activeNearest.boarding.walk_leg.distance_m)} (~${activeNearest.boarding.walk_leg.duration_min} min)`:'En la parada'}</span>
+            </div>}
+          </div>
+
+          {matches.length>1&&<div className="grid gap-1.5">
+            <div className="lbl">Otras rutas cercanas / similares registradas ({matches.length})</div>
+            <div className="grid gap-1.5">
+              {matches.map((m,idx)=>{
+                const isSel=(nearestState?.selectedIdx||0)===idx;
+                return(<button key={m.route_code} type="button" onClick={()=>selectNearestMatch(idx)} className={'w-full text-left rounded-xl border px-3 py-2 flex items-center gap-2.5 transition '+(isSel?'border-brand bg-soft':'border-line bg-card2 hover:border-brand')}>
+                  <span className="px-2 py-0.5 rounded-md text-[10.5px] font-extrabold text-white flex-none" style={{background:m.color||'#2563EB'}}>{m.ref||m.route_code}</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[12.5px] font-bold truncate">{m.name}</span>
+                    <span className="block text-[11px] text-muted truncate">Parada: {m.nearest_stop?.nombre||'—'}</span>
+                  </span>
+                  <span className="chip flex-none" style={m.walk_leg?.needed?{background:'rgba(234,88,12,.12)',color:'#C2410C'}:{background:'var(--ok-soft)',color:'var(--ok-ink)'}}>
+                    {m.walk_leg?.needed?`${fmtWalkDist(m.walk_leg.distance_m)} · ${m.walk_leg.duration_min} min`:'Directo'}
+                  </span>
+                </button>);
+              })}
+            </div>
+          </div>}
+        </>}
+
+        {!nearestState?.loading&&!nearestState?.error&&!activeNearest&&<p className="text-[12.5px] text-muted">No se encontraron rutas registradas en un radio de 10 km de ese punto.</p>}
+      </div>}
+
+      {extraGeoRoute&&!pickedLocation&&<div className="card p-3.5 border-brand grid gap-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="px-2 py-0.5 rounded-lg text-[11px] font-extrabold text-white" style={{background:(extraGeoRoute.metadata&&extraGeoRoute.metadata.color)||'#2563EB'}}>{extraGeoRoute.route_code}</span>
+            <span className="px-2 py-0.5 rounded-lg text-[11px] font-extrabold text-white flex-none" style={{background:extraGeoRoute.color||(extraGeoRoute.metadata&&extraGeoRoute.metadata.color)||'#2563EB'}}>{extraGeoRoute.ref||extraGeoRoute.route_code}</span>
             <span className="font-bold text-[13.5px] truncate">{extraGeoRoute.name}</span>
           </div>
           <button type="button" onClick={()=>setExtraGeoRoute(null)} className="text-[12px] font-bold text-brand flex-none">Cerrar</button>
         </div>
-        {extraGeoRoute.metadata&&Array.isArray(extraGeoRoute.metadata.stops)&&extraGeoRoute.metadata.stops.length>0&&<div className="text-[12px] text-muted">{extraGeoRoute.metadata.stops.join(' → ')}</div>}
+        <div className="text-[11.5px] text-muted flex flex-wrap gap-2">
+          {extraGeoRoute.operadora&&<span>{extraGeoRoute.operadora}</span>}
+          {extraGeoRoute.parroquia&&<span>· {extraGeoRoute.parroquia}</span>}
+          {extraGeoRoute.sentido&&<span>· {extraGeoRoute.sentido}</span>}
+          <span>· {(extraGeoRoute.stops&&extraGeoRoute.stops.length)||(extraGeoRoute.paradas_texto&&extraGeoRoute.paradas_texto.length)||0} paradas</span>
+        </div>
+        {((extraGeoRoute.paradas_texto&&extraGeoRoute.paradas_texto.length>0)||(extraGeoRoute.metadata&&Array.isArray(extraGeoRoute.metadata.stops)&&extraGeoRoute.metadata.stops.length>0))&&(
+          <div className="text-[12px] text-muted leading-snug">{(extraGeoRoute.paradas_texto||extraGeoRoute.metadata.stops).slice(0,20).join(' → ')}</div>
+        )}
       </div>}
-      {trip&&!js.length&&<p className="card p-3 text-[13px]">No hay una combinación de líneas que conecte estos puntos con las rutas cargadas en la demo.</p>}
+
+      {trip&&!js.length&&<p className="card p-3 text-[13px]">No hay una combinación de líneas entre esos dos nodos. Usa el buscador arriba o haz clic en el mapa para encontrar la ruta consolidada más cercana.</p>}
       {sel&&<>
         <div className="lbl -mb-1.5">Ruta recomendada</div>
         <JourneyCard j={js[0]} active={(trip.sel||0)===0} onClick={()=>setTrip({...trip,sel:0})} profile={ep} buses={pubBuses} best/>
         {js.length>1&&<><div className="lbl -mb-1.5">Alternativas</div>{js.slice(1).map((j,ix)=><JourneyCard key={ix} j={j} active={trip.sel===ix+1} onClick={()=>setTrip({...trip,sel:ix+1})} profile={ep} buses={pubBuses}/>)}</>}
         <div className="card p-4"><div className="lbl mb-2.5">Paso a paso</div><LegList j={sel} buses={pubBuses}/></div>
-        <button className="btn-brand py-3.5 flex items-center justify-center gap-2" onClick={()=>{speak(fullSpeech(sel,pubBuses,trip.d,ep));toast('Viaje iniciado. Te avisaremos al llegar a cada transbordo.');}}>Iniciar viaje <Ic n="ChevronRight" s={18}/></button>
+        <button className="btn-brand py-3.5 flex items-center justify-center gap-2" onClick={()=>{speak(fullSpeech(sel,pubBuses,trip.d,ep));toast('Guía de viaje activada.');}}>Iniciar guía <Ic n="ChevronRight" s={18}/></button>
       </>}
-      <p className="text-[11.5px] text-muted pb-2">Toca un nodo del mapa para fijarlo como destino.</p>
     </>}
 
     {sec==='lineas'&&<div className="grid gap-2.5">
-      <div className="flex items-center justify-between"><div className="lbl">Líneas de superficie operativas</div>{(routeFilter||extraGeoRoute)&&<button className="text-[12px] font-bold text-brand" onClick={()=>{setRouteFilter(null);setExtraGeoRoute(null);}}>Cerrar detalle</button>}</div>
-      {busRoutes().map(r=>{const bs=pubBuses.filter(b=>b.r===r.id);const open=routeFilter===r.id;return(<button key={r.id} onClick={()=>{setTrip(null);setExtraGeoRoute(null);setRouteFilter(open?null:r.id);}} className={'card p-3.5 text-left '+(open?'border-brand':'')}>
-        <div className="flex items-center gap-2.5"><LineChip r={r}/><div className="flex-1 min-w-0"><div className="font-bold text-[13.5px] truncate">{r.name}</div><div className="text-[11.5px] text-muted truncate">{r.stops.map(k=>NODES[k].n.split(' / ')[0]).join(' → ')}</div></div><Ic n={open?'ChevronUp':'ChevronDown'} s={17} className="text-muted"/></div>
-        <div className="flex gap-2 mt-2 flex-wrap">{bs.map(b=>{const oo=occ(b.pax,r.cap);return <span key={b.id} className={'chip soft-'+oo.k}><Ic n="Bus" s={12}/>{b.unit} · <span className="num">{b.pax}/{r.cap}</span></span>;})}<span className="text-[11px] text-muted self-center">{r.P.length} paradas</span></div>
-        {open&&<span className="block mt-2.5 pt-2.5 border-t border-line">{r.P.map((pp,ix)=><span key={ix} className="flex items-center gap-2 text-[12px] py-0.5"><span className="w-2.5 h-2.5 rounded-full flex-none" style={{background:pp.k?r.color:'var(--card)',border:`2px solid ${r.color}`}}/><span className={pp.k?'font-bold':''}>{pp.n}</span></span>)}</span>}
-      </button>);})}
-      {extraCorridors.length>0&&<>
-        <div className="lbl mt-2">Corredores Bus y Metrobús (PostGIS · {extraCorridors.length})</div>
-        {extraCorridors.map(gr=>{const meta=gr.metadata||{};const open=extraGeoRoute&&extraGeoRoute.route_code===gr.route_code;const stops=Array.isArray(meta.stops)?meta.stops:[];return(<button key={gr.route_code||gr.id} onClick={()=>{setTrip(null);setRouteFilter(null);setExtraGeoRoute(open?null:gr);if(!open)setSec('plan');}} className={'card p-3.5 text-left '+(open?'border-brand':'')}>
-          <div className="flex items-center gap-2.5"><span className="px-2 py-0.5 rounded-lg text-[11px] font-extrabold text-white flex-none" style={{background:meta.color||'#2563EB'}}>{gr.route_code}</span><div className="flex-1 min-w-0"><div className="font-bold text-[13.5px] truncate">{gr.name}</div><div className="text-[11.5px] text-muted truncate">{stops.join(' → ')||meta.operator||'Caracas'}</div></div><Ic n="Map" s={16} className="text-brand flex-none"/></div>
-        </button>);})}
-      </>}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="lbl">Rutas consolidadas de Caracas ({consolidatedRoutes.length} rutas · {consolidatedMeta.total_paradas||2619} paradas)</div>
+        {(routeFilter||extraGeoRoute)&&<button className="text-[12px] font-bold text-brand" onClick={()=>{setRouteFilter(null);setExtraGeoRoute(null);}}>Limpiar selección</button>}
+      </div>
+      <div className="card px-3 py-2 flex items-center gap-2">
+        <Ic n="Search" s={15} className="text-muted flex-none"/>
+        <input
+          type="search"
+          value={lineFilter}
+          onChange={e=>{setLineFilter(e.target.value);setLineLimit(35);}}
+          placeholder="Filtrar por ruta, operadora, parroquia o parada (ej. Petare, Caricuao, Baruta)…"
+          className="flex-1 min-w-0 bg-transparent border-0 outline-none text-[13px] font-semibold text-ink placeholder:text-muted"
+        />
+        {lineFilter&&<button type="button" onClick={()=>setLineFilter('')} className="text-muted"><Ic n="X" s={14}/></button>}
+      </div>
+      <div className="text-[11.5px] text-muted">Mostrando {Math.min(lineLimit,filteredConsolidated.length)} de {filteredConsolidated.length} rutas registradas de <span className="mono">rutas_caracas_consolidado.geojson</span>. Toca cualquiera para ver su trazado y paradas en el mapa.</div>
+      {filteredConsolidated.slice(0,lineLimit).map(cr=>{
+        const isOpen=extraGeoRoute&&extraGeoRoute.route_code===cr.route_code;
+        return(<button key={cr.route_code} type="button" onClick={()=>openConsolidatedRoute(cr.route_code)} className={'card p-3 text-left transition '+(isOpen?'border-brand bg-soft':'hover:border-brand')}>
+          <div className="flex items-center gap-2.5">
+            <span className="px-2 py-0.5 rounded-lg text-[11px] font-extrabold text-white flex-none" style={{background:cr.color||'#2563EB'}}>{cr.ref||cr.route_code}</span>
+            <div className="flex-1 min-w-0">
+              <div className="font-bold text-[13px] truncate">{cr.name}</div>
+              <div className="text-[11px] text-muted truncate">{cr.operadora||'Transporte urbano'}{cr.parroquia?` · ${cr.parroquia}`:''}{cr.sentido?` · ${cr.sentido}`:''} · {cr.stop_count||0} paradas</div>
+            </div>
+            <Ic n="Map" s={16} className="text-brand flex-none"/>
+          </div>
+        </button>);
+      })}
+      {filteredConsolidated.length>lineLimit&&(
+        <button type="button" onClick={()=>setLineLimit(n=>n+50)} className="btn-ghost py-2.5 text-[13px]">Ver más rutas ({filteredConsolidated.length-lineLimit} restantes)</button>
+      )}
     </div>}
 
     {sec==='metro'&&<div className="grid gap-3">
@@ -1739,7 +1936,7 @@ function Countdown({exp,total=30}){const [now,setNow]=useState(Date.now());useEf
 function PaySheet(){
   const {user,token,genToken,setPayOpen,buses,kitId,lastReceipt,online,toast}=useApp();
   const [copied,setCopied]=useState(false);
-  const kit=buses.find(b=>b.id===kitId);const r=RM[kit.r];const ep=effProfile(user);const fare=FARES[r.mode][ep];
+  const kit=buses.find(b=>b.id===kitId);const r=(kit&&RM[kit.r])||RM.R1;const ep=effProfile(user);const fare=FARES[r.mode][ep];
   const rc=token&&token.status==='used'?lastReceipt:null;
   const copyMunc2=async()=>{
     if(!token||!token.data)return;
@@ -1755,7 +1952,7 @@ function PaySheet(){
   return(<div className="sheet-bg" onClick={e=>{if(e.target===e.currentTarget)setPayOpen(false);}}><div className="sheet" role="dialog" aria-label="Pagar pasaje">
     <div className="grab"/>
     <div className="flex items-center justify-between mb-3"><h3 className="text-[18px] font-extrabold">{rc?'Comprobante de pasaje':'Pagar pasaje'}</h3><button onClick={()=>setPayOpen(false)} className="w-9 h-9 rounded-full bg-card2 border border-line grid place-items-center" aria-label="Cerrar"><Ic n="X" s={17}/></button></div>
-    {!rc&&<div className="rounded-2xl bg-card2 border border-line p-3 flex items-center gap-3 mb-4"><LineChip r={r}/><div className="flex-1 min-w-0"><div className="text-[12.5px] font-bold truncate">Unidad {kit.unit} · {r.name}</div><div className="text-[11.5px] text-muted">{MODE_LABEL[r.mode]} · perfil {PROFILES[ep].label}</div></div><div className="text-right"><div className="font-extrabold num">{fare===0?'Bs. 0,00':fmtBs(fare)}</div><div className="text-[10.5px] text-muted">0 % recargo</div></div></div>}
+    {!rc&&<div className="rounded-2xl bg-card2 border border-line p-3 flex items-center gap-3 mb-4"><LineChip r={r}/><div className="flex-1 min-w-0"><div className="text-[12.5px] font-bold truncate">{kit?`Unidad ${kit.unit} · `:''}{r.name}</div><div className="text-[11.5px] text-muted">{MODE_LABEL[r.mode]} · perfil {PROFILES[ep].label}</div></div><div className="text-right"><div className="font-extrabold num">{fare===0?'Bs. 0,00':fmtBs(fare)}</div><div className="text-[10.5px] text-muted">0 % recargo</div></div></div>}
     {user.locked&&!rc?<div className="soft-bad rounded-2xl p-4 text-[13px] font-semibold">Tu billetera está bloqueada. Desbloquéala en Perfil para generar códigos.</div>
     :!token||token.status==='expired'&&!rc?<div className="text-center grid gap-3">
       {token&&token.status==='expired'?<div className="qrbox"><div style={{filter:'blur(2px)',opacity:.5,width:'100%',height:'100%'}}><QRImage data={token.data}/></div><div className="qr-stamp" style={{color:'#B91C1C'}}><span>EXPIRADO</span></div></div>
@@ -2141,7 +2338,7 @@ function CapacityMatrix({b,r,w}){
 function PriorityBanner(){
   const {prio,resolvePriority,dismissPriority,buses}=useApp();
   if(!prio)return null;
-  const b=buses.find(x=>x.id===prio.busId)||buses[0];const r=RM[b.r];const i=r.stops.indexOf(prio.stop);const eta=i>-1?etaAny(b,r,i):null;
+  const b=buses.find(x=>x.id===prio.busId)||buses[0];if(!b)return null;const r=RM[b.r];const i=r.stops.indexOf(prio.stop);const eta=i>-1?etaAny(b,r,i):null;
   const lab=PROFILES[prio.profile].label;
   if(prio.status==='pending')return(<section className="prio-banner rounded-[20px] p-4 flex flex-wrap items-center gap-4" role="alert">
     <span className="w-12 h-12 rounded-2xl grid place-items-center flex-none" style={{background:'rgba(255,255,255,.18)'}}><Ic n="BellRing" s={26}/></span>
@@ -2197,7 +2394,7 @@ function StopRequestBanner(){
 }
 function RouteStrip(){
   const {buses,kitId,ride,prio}=useApp();
-  const b=buses.find(x=>x.id===kitId);const r=RM[b.r];const pr=busProgress(b,r);const up=upcoming(b,r,8);const at=pr.at!=null?r.P[pr.at]:null;
+  const b=buses.find(x=>x.id===kitId);if(!b)return null;const r=RM[b.r];const pr=busProgress(b,r);const up=upcoming(b,r,8);const at=pr.at!=null?r.P[pr.at]:null;
   const toward=pr.dir>0?r.P[r.P.length-1].n:r.P[0].n;
   return(<section className="card p-3.5 min-w-0">
     <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap"><div className="lbl">Recorrido en vivo · hacia {toward}</div><span className="text-[11.5px] text-muted">{r.P.length} paradas en la línea {r.code}</span></div>
@@ -2210,7 +2407,7 @@ function RouteStrip(){
 }
 function TrafficPanel(){
   const {buses,kitId,reportIncident,resolveInc,autoInc,setAutoInc,toggleRain,simulateMetroInc,incV}=useApp();
-  const b=buses.find(x=>x.id===kitId);const r=RM[b.r];const s=sOf(b,r);const cg=congAt(r,s);const v=b.halted?0:(b.v||r.speed);const d=b.delay||0;
+  const b=buses.find(x=>x.id===kitId);if(!b)return null;const r=RM[b.r];const s=sOf(b,r);const cg=congAt(r,s);const v=b.halted?0:(b.v||r.speed);const d=b.delay||0;
   const act=activeIncidents();const pr=busProgress(b,r);const rain=act.some(x=>INC_TYPES[x.type].wide);
   const ahead=routeIncidents(r).filter(x=>!INC_TYPES[x.type].bus).map(x=>{let best=Infinity;r.samp.forEach(p=>{if(hav(p.ll,x.ll)<x.radius){const ds=(p.s-s)*pr.dir;if(ds>-0.1&&ds<best)best=ds;}});return{x,dist:best};}).filter(o=>o.dist<Infinity).sort((a,c)=>a.dist-c.dist);
   const rep=[['accidente','Accidente'],['tranca','Tranca'],['incendio','Incendio'],['protesta','Vía cerrada'],['alcabala','Alcabala'],['obras','Obras / hueco'],['falla','Falla mecánica'],['combustible','Cola combustible'],['evento','Evento']];
@@ -2253,8 +2450,17 @@ function SOSBanner(){
   </section>);
 }
 function UnitBar(){
-  const {buses,kitId,setKitId,driver,online,batch}=useApp();
-  const b=buses.find(x=>x.id===kitId);const r=RM[b.r];const pend=batch.filter(t=>!t.synced).length;
+  const {buses,kitId,setKitId,driver,online,batch,liveUnits}=useApp();
+  const b=buses.find(x=>x.id===kitId);const pend=batch.filter(t=>!t.synced).length;
+  if(!b){
+    const primaryLive=(liveUnits||[]).find(u=>u.unit_id==='U-01')||(liveUnits||[])[0]||null;
+    return(<div data-tour="drv-unit" className="card p-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+      <div className="flex items-center gap-3 min-w-0 flex-1"><span className="w-12 h-12 rounded-2xl grid place-items-center text-white flex-none" style={{background:primaryLive?'#059669':'var(--brand)'}}><Ic n="Bus" s={24}/></span>
+        <div className="min-w-0"><div className="font-extrabold text-[16px] leading-tight">Unidad real {primaryLive?primaryLive.unit_id:'U-01'} <span className="text-muted font-semibold text-[13px]">{primaryLive?'· GPS conectado':'· Esperando BUS_GPS BLE'}</span></div><div className="text-[12.5px] text-muted truncate">Chofer {driver.name} · {driver.turno} · Sin simulación de buses</div></div></div>
+      <div className="flex gap-2 flex-wrap"><span className={'chip '+(online?'soft-ok':'')} style={online?{}:{background:'var(--orange-soft)',color:'var(--orange)'}}><Ic n={online?'Wifi':'WifiOff'} s={13}/>{online?'4G · sincroniza':'Sin señal · guarda local'}</span><span className="chip soft-warn num"><Ic n="Database" s={13}/>{pend} en lote</span></div>
+    </div>);
+  }
+  const r=RM[b.r];
   return(<div data-tour="drv-unit" className="card p-4 flex flex-wrap items-center gap-x-5 gap-y-3">
     <div className="flex items-center gap-3 min-w-0 flex-1"><span className="w-12 h-12 rounded-2xl grid place-items-center text-white flex-none" style={{background:r.color}}><Ic n="Bus" s={24}/></span>
       <div className="min-w-0"><div className="font-extrabold text-[16px] leading-tight">Unidad {b.unit} · {r.vehicle} <span className="text-muted font-semibold text-[13px]">cap. {r.cap} pax</span></div><div className="text-[12.5px] text-muted truncate">{r.code} · {r.name} · Chofer {driver.name} · {driver.turno}</div></div></div>
@@ -2266,7 +2472,9 @@ function UnitBar(){
 
 function CamPanel(){
   const {buses,kitId,adjustPax,peak,setPeakMode,wimHist,simulateBoard,camLog,light,setLight,simulateObject,simulateGroup}=useApp();
-  const b=buses.find(x=>x.id===kitId);const r=RM[b.r];const w=camReading(b,r,camLog);const o=occ(w.est,r.cap);
+  const b=buses.find(x=>x.id===kitId);
+  if(!b)return(<section className="card p-5 grid gap-2"><div className="lbl">Conteo 3D de pasajeros</div><h3 className="font-extrabold text-[16px]">Sin unidades simuladas</h3><p className="text-[13px] text-muted">Conecta una unidad real con sensor de conteo y localizador BUS_GPS BLE para visualizar aforo en vivo.</p></section>);
+  const r=RM[b.r];const w=camReading(b,r,camLog);const o=occ(w.est,r.cap);
   const now=Date.now();const recent=camLog.filter(e=>e.ts<=now).slice(0,7);const nd=r.doors||2;
   return(<section data-tour="drv-cam" className="card p-4 md:p-5 grid gap-4 min-w-0">
     <div className="flex items-center justify-between gap-2 flex-wrap"><div><div className="lbl">Conteo automático de pasajeros</div><h3 className="font-extrabold text-[17px] flex items-center gap-2"><Ic n="Camera" s={18} className="text-brand"/>Cámara 3D cenital · puerta delantera</h3></div><span className="chip soft-ok num">Entradas {w.acc.toFixed(1).replace('.',',')} % · ±{w.unc} pax</span></div>
@@ -2317,7 +2525,7 @@ function CamPanel(){
 
 function ValidatorPanel(){
   const {valid,validate,usedTokens,token,user,buses,kitId}=useApp();
-  const b=buses.find(x=>x.id===kitId);const r=RM[b.r];
+  const b=buses.find(x=>x.id===kitId)||{unit:'U-01',r:'R1'};const r=RM[b.r]||RM.R1;
   const st=valid.state;
   return(<section data-tour="drv-val" className="card p-4 md:p-5 grid gap-4 content-start">
     <div><div className="lbl">Validador local</div><h3 className="font-extrabold text-[17px] flex items-center gap-2"><Ic n="ScanLine" s={18} className="text-brand"/>Lector QR / NFC · &lt; 1 s</h3></div>
@@ -2427,7 +2635,7 @@ function MobileKit(){
   const {buses,kitId,setKitId,setView,online,toggleOnline,prio,batch,driver,refreshLiveGps,toast}=useApp();
   const [sec,setSec]=useState('mapa');
   useEffect(()=>{const h=e=>{if(e&&e.detail)setSec(e.detail);};window.addEventListener('movi:drv-tab',h);return()=>window.removeEventListener('movi:drv-tab',h);},[]);
-  const b=buses.find(x=>x.id===kitId)||buses[0];const r=RM[b.r];const currentRoute=b.r||'R1';const pend=batch.filter(t=>!t.synced).length;
+  const b=buses.find(x=>x.id===kitId)||buses[0]||{unit:'U-01',r:'R1'};const r=RM[b.r]||RM.R1;const currentRoute=b.r||'R1';const pend=batch.filter(t=>!t.synced).length;
   const handleQrHidValidated=useCallback((res)=>{
     if(res&&res.ok){
       const who=(res.payload&&res.payload.n)||'Pasajero';
@@ -2606,10 +2814,8 @@ function SectionHint({k,fixed=false}){
 function SegMeter({pax,cap}){const o=occ(pax,cap),n=14,on=Math.min(n,Math.round(pax/cap*n));
   return(<div className="seg-meter" role="img" aria-label={pax+' de '+cap+' pasajeros'}>{Array.from({length:n},(_,j)=><i key={j} className={j<on?'bg-'+o.k:''}/>)}</div>);}
 function HomeBento(){
-  const {user,setTab,setWalletFocus,pubBuses,here,kitId}=useApp();
-  const kit=pubBuses.find(b=>b.id===kitId);if(!kit)return null;
-  const kr=RM[kit.r];const at=kr.stops.indexOf(here);const eta=at>-1?etaAny(kit,kr,at):null;
-  const o=occ(kit.pax,kr.cap);const free=Math.max(0,kr.cap-kit.pax);
+  const {user,setTab,setWalletFocus,liveUnits,consolidatedMeta,focusLiveUnit}=useApp();
+  const primaryLive=(liveUnits||[]).find(u=>u.unit_id==='U-01')||(liveUnits||[])[0]||null;
   const usd=(user.balance/BCV).toFixed(2).replace('.',',');
   return(<div className="bento">
     <section data-tour="wallet" className="card glow bento-bal">
@@ -2619,15 +2825,19 @@ function HomeBento(){
       <div className="mt-2"><button className="pill-btn main" onClick={()=>{setWalletFocus('recarga');setTab('billetera');}}><Ic n="Plus" s={15}/>Recargar</button></div>
     </section>
     <section className="card">
-      <div className="lbl">Llega en</div>
-      <div className="hn big">{eta==null?'—':eta<1?'<1':Math.round(eta)}{eta!=null&&<small>min</small>}</div>
-      <div className="text-[12px] text-muted truncate">{kr.code} · Unidad {kit.unit}</div>
+      <div className="lbl">Red Caracas</div>
+      <div className="hn big">{consolidatedMeta.total_rutas||280}<small>rutas</small></div>
+      <div className="text-[12px] text-muted truncate">{(consolidatedMeta.total_paradas||2619).toLocaleString('es-VE')} paradas GeoJSON</div>
     </section>
     <section data-tour="aforo" className="card glow">
-      <div className="lbl">Aforo en vivo</div>
-      <div className="hn big">{kit.pax}<span className="of">/ {kr.cap} pax</span></div>
-      <SegMeter pax={kit.pax} cap={kr.cap}/>
-      <div className={'text-[12px] font-bold '+(o.k==='ok'?'text-okink':o.k==='warn'?'text-warnink':'text-badink')}>{o.label} · {free} libres</div>
+      <div className="lbl">GPS real en vivo</div>
+      <div className="hn big">{(liveUnits||[]).length}<span className="of">activas</span></div>
+      <div className="text-[12px] text-muted leading-snug mt-1">
+        {primaryLive
+          ? `Unidad ${primaryLive.unit_id} · ${Math.round(Number(primaryLive.speed_kmh||0))} km/h`
+          : 'Sin buses simulados. Solo unidades con GPS BLE real.'}
+      </div>
+      {primaryLive&&<div className="mt-2"><button type="button" className="chip text-white" style={{background:'#059669'}} onClick={()=>{setTab('rutas');focusLiveUnit(primaryLive.unit_id);}}><Ic n="Crosshair" s={12}/>Ver en mapa</button></div>}
     </section>
   </div>);
 }
@@ -2640,7 +2850,7 @@ function DesktopDash(){
   return(<div className="dash">
     <section className="card glow dash-top">
       <div className="min-w-0"><h2 className="text-[22px] font-extrabold leading-tight">¡Hola, {user.name.split(' ')[0]}!</h2><p className="text-muted text-[13.5px]">¿A dónde te movemos hoy?</p></div>
-      <GlobalSearchBar className="dash-search" placeholder="Buscar rutas (R1, L1, MB1…), paradas o lugares en Caracas"/>
+      <GlobalSearchBar className="dash-search" placeholder="Busca cualquier lugar de Caracas o una de las 280 rutas registradas…"/>
       <div className="dash-quick">{quick.map(([i,l,fn,t,m])=><button key={l} data-tour={t} onClick={fn} className={'pill-btn'+(m?' main':'')}><Ic n={i} s={16}/>{l}</button>)}</div>
     </section>
     <div className="dash-grid">
@@ -2703,9 +2913,23 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
   const [trip,setTrip]=useState(null);
   const [routeFilter,setRouteFilter]=useState(null);
   const [postgisRoutes,setPostgisRoutes]=useState([]);
+  const [consolidatedRoutes,setConsolidatedRoutes]=useState([]);
+  const [consolidatedMeta,setConsolidatedMeta]=useState({total_rutas:0,total_paradas:0});
   const [extraGeoRoute,setExtraGeoRoute]=useState(null);
+  const [pickedLocation,setPickedLocation]=useState(null);
+  const [nearestState,setNearestState]=useState({loading:false,error:null,data:null,selectedIdx:0});
+  const nearestReqRef=useRef(0);
   useEffect(()=>{
     let alive=true;
+    fetch('/api/routes/consolidated?compact=1&limit=300',{credentials:'include'})
+      .then(r=>r.ok?r.json():null)
+      .then(d=>{
+        if(alive&&d&&Array.isArray(d.routes)){
+          setConsolidatedRoutes(d.routes);
+          setConsolidatedMeta({total_rutas:d.total_dataset||d.routes.length,total_paradas:d.total_paradas||0});
+        }
+      })
+      .catch(()=>{});
     fetch('/api/routes',{credentials:'include'})
       .then(r=>r.ok?r.json():null)
       .then(d=>{if(alive&&d&&Array.isArray(d.routes))setPostgisRoutes(d.routes);})
@@ -2746,21 +2970,73 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
   const setToken=t=>{tokenRef.current=t;setTokenS(t);};
   const commitBuses=(next)=>{busesRef.current=next;setBuses(next);if(R.current.online){setPub(next);setPubTs(Date.now());}};
 
-  // reloj de simulación
+  // temporizador ligero sin simulación de buses (solo expiración de QR y agenda)
   useEffect(()=>{const id=setInterval(()=>{
-    const rd=R.current.ride;const reqs=rd&&rd.status==='onboard'&&rd.req!=null?{[rd.busId]:rd.req}:null;
-    updateTraffic();
-    const {next,events,cam,served}=stepBuses(busesRef.current,R.current.peak,R.current.kitId,reqs);pushCam(cam);
-    if(rd&&rd.status==='onboard'){const hitR=served.find(s=>s.busId===rd.busId&&s.j===rd.req);const rb=next.find(x=>x.id===rd.busId);const rr=rb&&RM[rb.r];
-      if(hitR){setRide(x=>x&&{...x,status:'arrived',at:hitR.j,req:null});beep(true);toast(`Llegaste a ${rr.P[hitR.j].n}. Baja por la puerta trasera.`,'ok');if(speakOnRef.current)speak(`Llegaste a ${rr.P[hitR.j].n}. Baja por la puerta trasera.`);}
-      else if(rb&&rd.dest!=null&&rd.req==null){const pr=busProgress(rb,rr);if(pr.next===rd.dest&&pr.distNext<0.9){setRide(x=>x&&{...x,req:rd.dest});alertChime();toast(`Próxima parada: ${rr.P[rd.dest].n}. Pedimos la parada por ti.`,'ok');if(speakOnRef.current)speak(`Próxima parada: ${rr.P[rd.dest].n}. Ya pedimos la parada. Prepárate para bajar.`);}}}
-    commitBuses(next);
-    syncSchedule();{const nc=crowdTick();if(nc.length){setIncV(v=>v+1);nc.forEach(i=>toast(`Reporte confirmado por la comunidad: ${INC_TYPES[i.type].label} · ${i.place}`,'ok'));}}
-    if(R.current.autoInc){const inc=randomIncident(next,R.current.kitId);if(inc){setIncV(v=>v+1);notifyRef.current(inc);}}
-    if(events.length)setBatch(b=>[...events.reverse(),...b].slice(0,500));
-    const kb=next.find(x=>x.id===R.current.kitId);if(kb)setWimHist(h=>[...h.slice(-59),kb.pax]);
     const tk=tokenRef.current;if(tk&&tk.status==='active'&&Date.now()>tk.exp){setToken({...tk,status:'expired'});}
   },1000);return()=>clearInterval(id);},[]);
+
+  const clearNearest=useCallback(()=>{
+    nearestReqRef.current+=1;
+    setPickedLocation(null);
+    setNearestState({loading:false,error:null,data:null,selectedIdx:0});
+  },[]);
+
+  const selectNearestMatch=useCallback(idx=>{
+    setNearestState(prev=>({...prev,selectedIdx:idx}));
+  },[]);
+
+  const locateAndGuide=useCallback(async(lat,lng,label)=>{
+    const nLat=Number(lat),nLng=Number(lng);
+    if(!Number.isFinite(nLat)||!Number.isFinite(nLng))return;
+    const reqId=++nearestReqRef.current;
+    setTrip(null);
+    setRouteFilter(null);
+    setExtraGeoRoute(null);
+    setPickedLocation({lat:nLat,lng:nLng,label:label||`Punto (${nLat.toFixed(4)}, ${nLng.toFixed(4)})`});
+    setNearestState({loading:true,error:null,data:null,selectedIdx:0});
+    setTab('rutas');
+    try{
+      const originNode=NODES[R.current.here];
+      const oq=originNode?`&originLat=${originNode.ll[0]}&originLng=${originNode.ll[1]}`:'';
+      const res=await fetch(`/api/routes/nearest?lat=${encodeURIComponent(nLat)}&lng=${encodeURIComponent(nLng)}${oq}&limit=6`,{credentials:'include'});
+      const data=await res.json();
+      if(reqId!==nearestReqRef.current)return;
+      if(!res.ok){
+        setNearestState({loading:false,error:data?.error||'No se pudo calcular la ruta más cercana.',data:null,selectedIdx:0});
+        return;
+      }
+      setNearestState({loading:false,error:null,data,selectedIdx:0});
+      const top=data?.matches?.[0];
+      if(top){
+        const walkTxt=top.walk_leg?.needed?` · ${fmtWalkDist(top.walk_leg.distance_m)} a pie desde ${top.nearest_stop?.nombre}`:' · acceso directo';
+        toast(`Ruta más cercana: ${top.name}${walkTxt}`,'ok');
+      }else{
+        toast('No se encontraron rutas registradas cerca de esa ubicación.','bad');
+      }
+    }catch(e){
+      if(reqId!==nearestReqRef.current)return;
+      setNearestState({loading:false,error:'Error de conexión consultando rutas cercanas.',data:null,selectedIdx:0});
+    }
+  },[toast]);
+
+  const openConsolidatedRoute=useCallback(async(routeCode)=>{
+    if(!routeCode)return;
+    clearNearest();
+    setTrip(null);
+    setRouteFilter(null);
+    setTab('rutas');
+    try{
+      const res=await fetch(`/api/routes/consolidated/${encodeURIComponent(routeCode)}`,{credentials:'include'});
+      if(!res.ok){toast('No se pudo cargar el detalle de la ruta.','bad');return;}
+      const data=await res.json();
+      if(data&&data.route){
+        setExtraGeoRoute(data.route);
+        toast(`Ruta cargada: ${data.route.ref||data.route.route_code} · ${data.route.name}`,'ok');
+      }
+    }catch{
+      toast('Error cargando la ruta consolidada.','bad');
+    }
+  },[clearNearest,toast]);
 
   const setKitId=id=>{setKitIdS(id);setWimHist([]);setCamLog([]);};
   const adjustPax=d=>{const next=busesRef.current.map(b=>{if(b.id!==R.current.kitId)return b;const r=RM[b.r];const nb={...b};if(d>0){if(nb.pax>=Math.round(r.cap*1.1))return b;nb.pax++;nb.load+=rnd(66,74);nb.comp={...nb.comp,noval:(nb.comp.noval||0)+1};const dd=doorIn(r);nb.din=nb.din.slice();nb.din[dd]++;pushCam([camEv(dd,'IN','adulto',{sinval:true})]);}else{const before=(nb.dout||[]).slice();alightN(nb,1);const dd=Math.max(0,nb.dout.findIndex((v,i)=>v!==before[i]));pushCam([camEv(dd,'OUT','adulto')]);}return nb;});commitBuses(next);};
@@ -2775,7 +3051,7 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
     setValid({state:'busy',method});
     const ms=170+Math.random()*450;
     setTimeout(()=>{
-      const u=R.current.user;const b=busesRef.current.find(x=>x.id===R.current.kitId);const r=RM[b.r];const ep=effProfile(u);
+      const u=R.current.user;const b=busesRef.current.find(x=>x.id===R.current.kitId)||{id:'U-01',unit:'U-01',r:'R1'};const r=RM[b.r]||RM.R1;const ep=effProfile(u);
       const reject=(title,sub)=>{setValid({state:'bad',title,sub,ms,method});beep(false);validTimer.current=setTimeout(()=>setValid({state:'idle'}),4200);};
       let tk=null;
       if(method==='qr'){
@@ -2808,7 +3084,7 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
 
   // Abordajes simulados con perfil (otros pasajeros frente al validador)
   const simulateBoard=(p,method)=>{
-    const b=busesRef.current.find(x=>x.id===R.current.kitId);const r=RM[b.r];
+    const b=busesRef.current.find(x=>x.id===R.current.kitId);if(!b){toast('Sin buses simulados. Usa el validador QR HID real.');return;}const r=RM[b.r];
     if(b.pax>=Math.round(r.cap*1.1)){toast('La unidad está al límite físico de carga.','bad');return;}
     const fare=FARES[r.mode][p];const ts=Date.now();const tk=method==='NFC'?Array.from({length:4},()=>Math.floor(Math.random()*256).toString(16).padStart(2,'0').toUpperCase()).join(':'):'TK'+uid();
     commitBuses(busesRef.current.map(x=>x.id===b.id?{...x,pax:x.pax+1,load:x.load+rnd(66,74),comp:{...x.comp,[p]:(x.comp[p]||0)+1},din:x.din.map((v,i)=>i===0?v+1:v)}:x));pushCam([camEv(0,'IN','adulto',{delay:250,profile:p})]);
@@ -2819,8 +3095,8 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
     beep(true);validTimer.current=setTimeout(()=>setValid({state:'idle'}),4200);
   };
   // Pruebas de precisión de las cámaras 3D
-  const simulateObject=kind=>{const r=RM[busesRef.current.find(x=>x.id===R.current.kitId).r];pushCam([camEv(0,'IN',kind)]);toast(kind==='nino'?'Cámara 3D: niño filtrado por altura (no paga, no se cuenta)':`Cámara 3D: ${CAM_KIND[kind].toLowerCase()} detectado, no se cuenta como pasajero`);};
-  const simulateGroup=()=>{const b=busesRef.current.find(x=>x.id===R.current.kitId);const r=RM[b.r];const gid=uid('G');const evs=[],txs=[];
+  const simulateObject=kind=>{pushCam([camEv(0,'IN',kind)]);toast(kind==='nino'?'Cámara 3D: niño filtrado por altura (no paga, no se cuenta)':`Cámara 3D: ${CAM_KIND[kind].toLowerCase()} detectado, no se cuenta como pasajero`);};
+  const simulateGroup=()=>{const b=busesRef.current.find(x=>x.id===R.current.kitId);if(!b)return;const r=RM[b.r];const gid=uid('G');const evs=[],txs=[];
     const nb={...b,comp:{...b.comp},din:b.din.slice()};for(let i=0;i<3;i++){const p=pickProfile();nb.pax++;nb.load+=rnd(66,74);nb.comp[p]=(nb.comp[p]||0)+1;nb.din[0]++;evs.push(camEv(0,'IN','adulto',{group:gid,dx:(i-1)*46,profile:p}));txs.push(crowdTx(nb,r,p));}
     commitBuses(busesRef.current.map(x=>x.id===b.id?nb:x));pushCam(evs);setBatch(bt=>[...txs,...bt]);toast('Cámara 3D: 3 personas apretadas en la puerta 1, contadas por separado');};
   // Tráfico y eventualidades
@@ -2855,8 +3131,8 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
     toast(`${T.label} · ${inc.place}${r?` · ${r.code} ${incImpact(inc,r)}`:''}`,'bad');
     if(rideBus&&r&&r.id===rideBus.r&&speakOnRef.current)speak(`Aviso de servicio: ${T.label} cerca de ${inc.place}. ${incImpact(inc,r).replace(/\+(\d+) min/,'Retraso estimado de $1 minutos')}.`);};
   notifyRef.current=notifyInc;
-  const reportIncident=type=>{const kb=busesRef.current.find(x=>x.id===R.current.kitId);const r=RM[kb.r];const ll=posAt(r,sOf(kb,r));const T=INC_TYPES[type];
-    const inc=T.bus?addIncident(type,{busId:kb.id,route:r.id,ll,unit:kb.unit,by:'Chofer '+DEMO_DRIVER.name+' · Unidad '+kb.unit}):addIncident(type,{ll,by:'Reporte del chofer · Unidad '+kb.unit});
+  const reportIncident=type=>{const kb=busesRef.current.find(x=>x.id===R.current.kitId);const r=kb?RM[kb.r]:RM.R1;const ll=kb?posAt(r,sOf(kb,r)):NODES[R.current.here].ll;const T=INC_TYPES[type];
+    const inc=kb&&T.bus?addIncident(type,{busId:kb.id,route:r.id,ll,unit:kb.unit,by:'Chofer '+DEMO_DRIVER.name+' · Unidad '+kb.unit}):addIncident(type,{ll,by:'Reporte del chofer'});
     updateTraffic();setIncV(v=>v+1);notifyInc(inc,true);};
   const simulateMetroInc=(line,type)=>{const r=RM[line];if(!r)return;const i0=rint(1,Math.max(1,r.P.length-4)),i1=Math.min(r.P.length-1,i0+2);
     const inc=addIncident(type,{route:r.id,i0,i1,ll:posAt(r,(r.S[i0]+r.S[i1])/2),place:`${r.P[i0].n} – ${r.P[i1].n}`,by:INC_TYPES[type].src});setIncV(v=>v+1);notifyInc(inc,true);};
@@ -2864,13 +3140,13 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
   const resolveInc=id=>{resolveIncident(id);updateTraffic();setIncV(v=>v+1);toast('Eventualidad resuelta · servicio normalizado','ok');};
   // Viaje en vivo: pedir parada
   const speakOnRef=useRef(true);speakOnRef.current=speakOn;
-  const requestStop=()=>{const rd=R.current.ride;if(!rd)return;const b=busesRef.current.find(x=>x.id===rd.busId);const r=RM[b.r];const pr=busProgress(b,r);if(pr.next<0)return;setRide(x=>({...x,req:pr.next}));alertChime();toast(`Parada solicitada: ${r.P[pr.next].n}. El chofer fue notificado.`,'ok');};
+  const requestStop=()=>{const rd=R.current.ride;if(!rd)return;const b=busesRef.current.find(x=>x.id===rd.busId);if(!b)return;const r=RM[b.r];const pr=busProgress(b,r);if(pr.next<0)return;setRide(x=>({...x,req:pr.next}));alertChime();toast(`Parada solicitada: ${r.P[pr.next].n}. El chofer fue notificado.`,'ok');};
   const cancelStop=()=>{setRide(x=>x&&{...x,req:null});toast('Solicitud de parada cancelada');};
   const setRideDest=j=>setRide(x=>x&&{...x,dest:j,req:x.req!=null&&x.req!==j?x.req:x.req});
   const endRide=()=>{setRide(null);setRideOpen(false);};
   const setClock=v=>{if(v==='real'){const d=new Date();setModelTime(d.getHours()*60+d.getMinutes());}else setModelTime(v);setClockV(x=>x+1);toast(`Reloj de simulación: ${fmtClock(modelNow())} · ${periodLabel(modelNow())}`);};
   // Parada prioritaria
-  const requestPriority=()=>{const u=R.current.user;const kb=busesRef.current.find(x=>x.id===R.current.kitId);const r=RM[kb.r];if(r.stops.indexOf(here)<0){toast('Tu parada no está en la línea de la unidad.','bad');return;}
+  const requestPriority=()=>{const u=R.current.user;const kb=busesRef.current.find(x=>x.id===R.current.kitId);if(!kb){toast('Sin unidades GPS asignadas en este momento.','bad');return;}const r=RM[kb.r];if(r.stops.indexOf(here)<0){toast('Tu parada no está en la línea de la unidad.','bad');return;}
     setPrio({id:uid('PP-'),uid:u.id,stop:here,profile:u.profile,name:u.name,ts:Date.now(),busId:kb.id,status:'pending'});toast(`Aviso enviado a la Unidad ${kb.unit}: parada prioritaria en ${NODES[here].n}`,'ok');};
   const cancelPriority=()=>{setPrio(null);toast('Solicitud cancelada');};
   const dismissPriority=()=>setPrio(p=>p&&p.status!=='pending'?{...p,dismissed:true}:p);
@@ -2923,7 +3199,7 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
 
   useEffect(()=>{document.documentElement.classList.toggle('is-native',mobile);return()=>{document.documentElement.classList.remove('is-native');};},[mobile]);
   useEffect(()=>{if(mobile&&(view==='split'||view==='panel'))setView('pasajero');},[mobile,view]);
-  const ctx={wxV,eventsOpen,setEventsOpen,termId,setTermId,reportOpen,setReportOpen,submitReport,votes,vote,sosOpen,setSosOpen,sos,sendSOS,ackSOS,sosHelp,closeSOS,incV,autoInc,setAutoInc,reportIncident,simulateMetroInc,toggleRain,resolveInc,ride,rideOpen,setRideOpen,requestStop,cancelStop,setRideDest,endRide,clockV,setClock,camLog,light,setLight,simulateObject,simulateGroup,mobile,prio:prio&&!prio.dismissed?prio:null,requestPriority,cancelPriority,resolvePriority,dismissPriority,compliance,simulateBoard,session,view,setView,online,toggleOnline,user,setUser,driver,tab,setTab,payOpen,setPayOpen,voiceOpen,setVoiceOpen,walletFocus,setWalletFocus,here,setHere,trip,setTrip,runPlan,routeFilter,setRouteFilter,postgisRoutes,extraGeoRoute,setExtraGeoRoute,voiceResult,voiceQuery,speakOn,setSpeakOn,token,genToken,usedTokens,lastReceipt,buses,pubBuses,pubTs,kitId,setKitId,adjustPax,peak,setPeakMode,valid,validate,batch,syncBatch:()=>syncBatch(false),syncing,settled,wimHist,toast,loginPassenger,loginDriver,registerPassenger,logout,liveUnits,gpsLastSyncAt,gpsError,refreshLiveGps,onlyLiveGps,setOnlyLiveGps,liveCenterReq,focusLiveUnit};
+  const ctx={wxV,eventsOpen,setEventsOpen,termId,setTermId,reportOpen,setReportOpen,submitReport,votes,vote,sosOpen,setSosOpen,sos,sendSOS,ackSOS,sosHelp,closeSOS,incV,autoInc,setAutoInc,reportIncident,simulateMetroInc,toggleRain,resolveInc,ride,rideOpen,setRideOpen,requestStop,cancelStop,setRideDest,endRide,clockV,setClock,camLog,light,setLight,simulateObject,simulateGroup,mobile,prio:prio&&!prio.dismissed?prio:null,requestPriority,cancelPriority,resolvePriority,dismissPriority,compliance,simulateBoard,session,view,setView,online,toggleOnline,user,setUser,driver,tab,setTab,payOpen,setPayOpen,voiceOpen,setVoiceOpen,walletFocus,setWalletFocus,here,setHere,trip,setTrip,runPlan,routeFilter,setRouteFilter,postgisRoutes,consolidatedRoutes,consolidatedMeta,extraGeoRoute,setExtraGeoRoute,openConsolidatedRoute,pickedLocation,nearestState,locateAndGuide,clearNearest,selectNearestMatch,voiceResult,voiceQuery,speakOn,setSpeakOn,token,genToken,usedTokens,lastReceipt,buses,pubBuses,pubTs,kitId,setKitId,adjustPax,peak,setPeakMode,valid,validate,batch,syncBatch:()=>syncBatch(false),syncing,settled,wimHist,toast,loginPassenger,loginDriver,registerPassenger,logout,liveUnits,gpsLastSyncAt,gpsError,refreshLiveGps,onlyLiveGps,setOnlyLiveGps,liveCenterReq,focusLiveUnit};
 
   if(mobile)return(<AppCtx.Provider value={ctx}>
     {!session?<Login mobile/>:view==='conductor'?<MobileKit/>:<PassengerApp native/>}

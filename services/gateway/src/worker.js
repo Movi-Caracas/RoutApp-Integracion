@@ -34,10 +34,10 @@ export async function processGeoJSONUpload(geojson, { tolerance = 0.0001 } = {})
     };
   });
 
-  const result = await supabaseRequest('/rest/v1/routes_geojson', {
+  const result = await supabaseRequest('/rest/v1/routes_geojson?on_conflict=route_code', {
     method: 'POST',
     body: records,
-    headers: { Prefer: 'return=representation' }
+    headers: { Prefer: 'resolution=merge-duplicates,return=representation' }
   });
 
   return { processed: records.length, supabase: result };
