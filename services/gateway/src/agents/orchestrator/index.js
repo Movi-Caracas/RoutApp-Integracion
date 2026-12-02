@@ -3,7 +3,7 @@
  * Enruta peticiones JSON hacia los 5 subagentes especializados y valida respuestas.
  */
 import crypto from 'node:crypto';
-import { cacheGet } from '../../backend/src/lib/redis.js';
+import { cacheGet } from '../../lib/redis.js';
 import { GeoAgent } from '../subagents/geoAgent.js';
 import { DataAgent } from '../subagents/dataAgent.js';
 import { UXAgent } from '../subagents/uxAgent.js';
