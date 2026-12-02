@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Anuncio patrocinado">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07172b"/><stop offset="0.5" stop-color="#081e36"/><stop offset="1" stop-color="#02060d"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="1920" fill="url(#g)"/>
+  <rect x="60" y="60" width="960" height="1800" rx="48" fill="none" stroke="#19d3da" stroke-width="6"/>
+  <text x="540" y="880" text-anchor="middle" font-family="Inter,sans-serif" font-size="120" font-weight="900" fill="#19d3da">PATROCINADO</text>
+  <text x="540" y="1000" text-anchor="middle" font-family="Inter,sans-serif" font-size="52" font-weight="700" fill="#e2e8f0">Tu imagen aquí</text>
+  <text x="540" y="1080" text-anchor="middle" font-family="Inter,sans-serif" font-size="40" fill="#94a3b8">anuncio vertical · empresa</text>
+</svg>

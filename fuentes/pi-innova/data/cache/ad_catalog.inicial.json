@@ -1,0 +1,46 @@
+[
+    {
+        "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "kiosk_location": null,
+        "category": "comida",
+        "title": "Cocina criolla local",
+        "body": "Sabores tradicionales de la zona",
+        "asset_path": null,
+        "vertical": true,
+        "weight": 5,
+        "active": true
+    },
+    {
+        "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "kiosk_location": null,
+        "category": "bares",
+        "title": "Cafe de barrio",
+        "body": "Punto de encuentro del vecindario",
+        "asset_path": null,
+        "vertical": true,
+        "weight": 3,
+        "active": true
+    },
+    {
+        "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "kiosk_location": "caracas",
+        "category": "comercios",
+        "title": "Taller de bicicletas",
+        "body": "Servicio y reparacion a mano",
+        "asset_path": null,
+        "vertical": true,
+        "weight": 4,
+        "active": true
+    },
+    {
+        "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+        "kiosk_location": "chacao",
+        "category": "comercios",
+        "title": "Libreria comunitaria",
+        "body": "Lectura y cultura cerca de ti",
+        "asset_path": null,
+        "vertical": true,
+        "weight": 4,
+        "active": true
+    }
+]

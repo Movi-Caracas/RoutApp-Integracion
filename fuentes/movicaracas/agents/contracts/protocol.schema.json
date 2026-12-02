@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Movi-Caracas Agent API Protocol",
+  "definitions": {
+    "OrchestratorRequest": {
+      "type": "object",
+      "required": ["task_id", "agent_target", "skill", "parameters"],
+      "properties": {
+        "task_id": { "type": "string" },
+        "agent_target": {
+          "type": "string",
+          "enum": ["GeoAgent", "DataAgent", "UXAgent", "QA_MonitorAgent", "DevAgent"]
+        },
+        "skill": { "type": "string" },
+        "parameters": { "type": "object" },
+        "priority": { "type": "string", "enum": ["low", "normal", "high"], "default": "normal" }
+      }
+    },
+    "SubagentResponse": {
+      "type": "object",
+      "required": ["task_id", "status", "execution_time_ms", "data", "error"],
+      "properties": {
+        "task_id": { "type": "string" },
+        "status": { "type": "string", "enum": ["success", "error"] },
+        "execution_time_ms": { "type": "number" },
+        "data": {},
+        "error": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

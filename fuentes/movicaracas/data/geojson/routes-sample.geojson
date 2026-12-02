@@ -1,0 +1,24 @@
+{
+  "type": "FeatureCollection",
+  "name": "movi_caracas_routes_sample",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "route_code": "R1",
+        "name": "Propatria - Plaza Venezuela - Chacaíto",
+        "vehicle": "Yutong ZK6896",
+        "route_type": "terrestre_principal"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-66.94643, 10.51377],
+          [-66.91540, 10.50480],
+          [-66.88560, 10.49590],
+          [-66.86890, 10.49120]
+        ]
+      }
+    }
+  ]
+}

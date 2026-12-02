@@ -1,0 +1,16 @@
+{
+  "name": "movicaracas-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "API Gateway y Worker de procesamiento GeoJSON para Railway (Supabase PostGIS + Redis + IA Orquestadora).",
+  "scripts": {
+    "start": "node src/server.js",
+    "worker": "node src/worker.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.1",
+    "redis": "^4.7.0"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "routapp-integracion",
+  "private": true,
+  "version": "1.0.0",
+  "description": "RoutApp — Plataforma unificada (Parada Inteligente PI-INNOVA + Sistema MoviCaracas) con login único por es_parada",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "services/*"
+  ],
+  "scripts": {
+    "dev:gateway": "npm --prefix services/gateway run dev",
+    "start:gateway": "npm --prefix services/gateway run start",
+    "dev:app": "npm --prefix apps/routapp run dev",
+    "build:app": "npm --prefix apps/routapp run build",
+    "verify": "node scripts/verify_integration.mjs"
+  }
+}

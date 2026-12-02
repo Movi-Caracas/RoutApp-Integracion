@@ -1,0 +1,32 @@
+{
+  "defaultProvider": "ollama",
+  "local": {
+    "enabled": true,
+    "baseUrl": "http://127.0.0.1:11434",
+    "model": "qwen2.5:0.5b",
+    "timeoutMs": 20000
+  },
+  "cloud": {
+    "enabled": true,
+    "baseUrl": "https://ollama.com",
+    "model": "gpt-oss:120b",
+    "apiKeyEnv": "OLLAMA_API_KEY",
+    "timeoutMs": 30000
+  },
+  "routing": {
+    "totem": [
+      "intent-local",
+      "ollama-local"
+    ],
+    "sistema": [
+      "ollama-cloud",
+      "ollama-local",
+      "intent-local"
+    ]
+  },
+  "notes": {
+    "totem": "Local-first: responde con intents locales y Ollama local. No depende de internet para operación crítica.",
+    "sistema": "Puede usar Ollama Cloud para tareas complejas, con fallback a Ollama local e intents locales.",
+    "security": "No hardcodear OLLAMA_API_KEY; inyectar por entorno en gateway/backend."
+  }
+}
