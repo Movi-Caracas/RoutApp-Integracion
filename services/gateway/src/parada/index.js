@@ -218,6 +218,10 @@ export function createParadaRouter({ dataDir, adVideosDir } = {}) {
     res.status(result.status).json(result.payload);
   });
 
+  router.get('/tts', (_req, res) => {
+    res.status(204).end();
+  });
+
   router.post('/analitica/evento', (req, res) => {
     const saved = analytics.record(req.body);
     res.status(201).json({ ok: true, evento: saved });

@@ -49,6 +49,7 @@ export default function LoginPage() {
   const [regRol, setRegRol] = useState<'pasajero' | 'estudiante' | 'docente'>('pasajero');
 
   useEffect(() => {
+    document.title = 'RoutApp';
     document.documentElement.setAttribute('data-theme', theme);
     try {
       localStorage.setItem('routapp_theme', theme);
@@ -130,11 +131,13 @@ export default function LoginPage() {
       {/* Top bar */}
       <header className="w-full max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <img
-            src="/brand/RutApp-Large.png"
-            alt="RoutApp"
-            className="h-10 w-auto object-contain"
-          />
+          <div className="inline-flex items-center rounded-2xl bg-[#031844] px-3.5 py-2 shadow-sm">
+            <img
+              src="/brand/RutApp-Large.png"
+              alt="RoutApp"
+              className="h-9 w-auto object-contain"
+            />
+          </div>
         </div>
         <button
           type="button"
