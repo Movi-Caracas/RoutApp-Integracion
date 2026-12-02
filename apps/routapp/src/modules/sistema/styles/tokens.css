@@ -1,0 +1,49 @@
+/* Design Tokens RutApp · paleta PI-INNOVA (navy #031844 · azul #0073FF · cielo #3B9EFF) */
+.routapp-sistema {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --color-primary: var(--brand);
+  --color-secondary: var(--brand);
+  --color-bg: var(--bg);
+  --color-surface: var(--card);
+  --color-text: var(--ink);
+  --color-muted: var(--muted);
+}
+/* Layout: barra de control fija + teléfono del pasajero junto al kit del autobús (pantalla dividida) */
+.routapp-sistema {
+  --bg:#F3F7FF; --card:#FFFFFF; --card2:#E9F1FF; --ink:#061A3A; --muted:#4D6486; --line:#D5E3F7;
+  --brand:#0073FF; --brand-deep:#0047B3; --brand-soft:rgba(0,115,255,.12); --onbrand:#FFFFFF;
+  --ok:#0EA5E9; --ok-ink:#0369A1; --ok-soft:#E0F2FE;
+  --warn:#F59E0B; --warn-ink:#B45309; --warn-soft:#FDF0D3;
+  --bad:#DC2626; --bad-ink:#B91C1C; --bad-soft:#FBE1E1;
+  --blue:#3B9EFF; --blue-soft:#DCEBFF; --orange:#F97316; --orange-soft:#FDE8D8;
+  --hero-a:#031844; --hero-b:#0073FF; --hero-ink:#FFFFFF;
+  --mtn1:#123A78; --mtn2:#0A2757; --mtn3:#3B9EFF; --city:#DCEBFF; --cloud:#FFFFFF;
+  --shadow:rgba(3,24,68,.24); --bezel:#020F2B; --device:#061633; --device-ink:#DDEAFF;
+  --map-bg:#E8F1FF; --mz1:#CBDDF7; --mz2:#D8E6FF; --mz3:#E6DBFF; --mz4:#FCE7CC; --mz5:#D6E9FF;
+  --mz-edge:#7F9FC6; --avila:#A8C8EA; --river:#6EB6E8; --road:#FFFFFF; --road-edge:#C3CEDA; --node:#FFFFFF; --node-edge:#24406A; --r-edge:#BFCAD6; --r-main:#F3BE63; --r-main-edge:#D49A3C; --r-std:#FFFFFF; --r-minor:#FBFCFD; --mask:#DCE6F2;
+  --f-sans:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ html:not([data-theme="light"]) .routapp-sistema {
+  --bg:#031844; --card:#082150; --card2:#0C2A5E; --ink:#EAF3FF; --muted:#9BB5D8; --line:#1B3D74;
+  --brand:#0073FF; --brand-deep:#3B9EFF; --brand-soft:rgba(59,158,255,.18); --onbrand:#FFFFFF;
+  --ok:#38BDF8; --ok-ink:#7DD3FC; --ok-soft:#062B4C; --warn:#FBBF24; --warn-ink:#FCD34D; --warn-soft:#392B0C;
+  --bad:#F87171; --bad-ink:#FCA5A5; --bad-soft:#3A1616; --blue:#3B9EFF; --blue-soft:#0D2E5C; --orange:#FB923C; --orange-soft:#3A2210;
+  --hero-a:#031844; --hero-b:#0057C9; --hero-ink:#F5F9FF; --mtn1:#0D2D63; --mtn2:#08214B; --mtn3:#2D6FC4; --city:#6D8CBA; --cloud:#CFDFF0;
+  --shadow:rgba(0,0,0,.55); --bezel:#010A1F; --device:#061633; --device-ink:#DDEAFF;
+  --map-bg:#061633; --mz1:#0A2248; --mz2:#0F2A58; --mz3:#1C2152; --mz4:#33270F; --mz5:#0D2D5A;
+  --mz-edge:#2C5B94; --avila:#10305A; --river:#1F5E8C; --road:#2A3D52; --road-edge:#18304A; --node:#082150; --node-edge:#CFE0F2; --r-edge:#071426; --r-main:#8C6B2E; --r-main-edge:#4C3A17; --r-std:#3A5068; --r-minor:#254058; --mask:#020B1E;
+  color-scheme:dark }}
+[data-theme="dark"] .routapp-sistema {
+  --bg:#031844; --card:#082150; --card2:#0C2A5E; --ink:#EAF3FF; --muted:#9BB5D8; --line:#1B3D74;
+  --brand:#0073FF; --brand-deep:#3B9EFF; --brand-soft:rgba(59,158,255,.18); --onbrand:#FFFFFF;
+  --ok:#38BDF8; --ok-ink:#7DD3FC; --ok-soft:#062B4C; --warn:#FBBF24; --warn-ink:#FCD34D; --warn-soft:#392B0C;
+  --bad:#F87171; --bad-ink:#FCA5A5; --bad-soft:#3A1616; --blue:#3B9EFF; --blue-soft:#0D2E5C; --orange:#FB923C; --orange-soft:#3A2210;
+  --hero-a:#031844; --hero-b:#0057C9; --hero-ink:#F5F9FF; --mtn1:#0D2D63; --mtn2:#08214B; --mtn3:#2D6FC4; --city:#6D8CBA; --cloud:#CFDFF0;
+  --shadow:rgba(0,0,0,.55); --bezel:#010A1F; --device:#061633; --device-ink:#DDEAFF;
+  --map-bg:#061633; --mz1:#0A2248; --mz2:#0F2A58; --mz3:#1C2152; --mz4:#33270F; --mz5:#0D2D5A;
+  --mz-edge:#2C5B94; --avila:#10305A; --river:#1F5E8C; --road:#2A3D52; --road-edge:#18304A; --node:#082150; --node-edge:#CFE0F2; --r-edge:#071426; --r-main:#8C6B2E; --r-main-edge:#4C3A17; --r-std:#3A5068; --r-minor:#254058; --mask:#020B1E;
+  color-scheme:dark }
