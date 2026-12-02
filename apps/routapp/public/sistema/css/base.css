@@ -1,0 +1,46 @@
+/* Estilos base, tipografía, safe-areas y modo nativo */
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-sans);font-size:14px;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--card)}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.num{font-variant-numeric:tabular-nums}
+h1,h2,h3{text-wrap:balance}
+.lbl{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+:focus-visible{outline:2.5px solid var(--brand);outline-offset:2px;border-radius:10px}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.5}
+
+
+/* ===== Aspecto de app nativa en teléfonos (iPhone / Android) ===== */
+button,a,select,label{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.is-native,.is-native body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg)}
+.is-native body::before{display:none}
+.is-native .toast-wrap{top:calc(env(safe-area-inset-top,0px) + 12px)}
+@media (hover:none){ button:not(:disabled):active{transform:scale(.97);transition:transform .08s} }
+@media (max-width:640px){ input,select,textarea{font-size:16px!important} }
+.phone.native{position:fixed;inset:0;max-width:none;width:auto;height:auto;min-height:0;border:0;border-radius:0;box-shadow:none;margin:0}
+.phone.native .notch,.phone.native .statusbar{display:none}
+.phone.native .screen{padding-top:calc(env(safe-area-inset-top,0px) + 8px);padding-bottom:calc(98px + env(safe-area-inset-bottom,0px));padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.phone.native.on-home .screen{padding-top:0}
+.phone.native.on-home .home-hero{margin:0;border-radius:0 0 30px 30px;padding-top:calc(env(safe-area-inset-top,0px) + 14px)}
+.phone.native::before{content:"";position:absolute;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:25;background:var(--bg)}
+.phone.native.on-home::before{display:none}
+.bnav.native-nav,.phone.native .bnav{padding:8px max(8px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));background:color-mix(in srgb,var(--card) 86%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);user-select:none;-webkit-user-select:none}
+.phone.native .fab{bottom:calc(86px + env(safe-area-inset-bottom,0px));right:calc(16px + env(safe-area-inset-right,0px))}
+.phone.native .sheet,.native-app .sheet{padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+.phone.native .sheet-bg{z-index:45}
+.native-app{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+.native-top{flex:none;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) max(14px,env(safe-area-inset-right,0px)) 10px max(14px,env(safe-area-inset-left,0px));background:color-mix(in srgb,var(--card) 90%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-bottom:1px solid var(--line);z-index:5}
+.native-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px max(12px,env(safe-area-inset-right,0px)) calc(98px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.native-app .bnav{position:absolute}
+.native-app .card{border-radius:22px}
+.native-page{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--bg)}
+.login-native .login-hero{border-radius:0 0 32px 32px;min-height:0;padding:calc(env(safe-area-inset-top,0px) + 22px) max(24px,env(safe-area-inset-right,0px)) 74px max(24px,env(safe-area-inset-left,0px))}
+.login-native .login-hero h1{font-size:25px;margin-top:20px}
+.login-native .login-hero .mtn{height:64px}
+.home-hero .mtn g{display:none}
+.login-native .login-feats,.login-native .login-foot{display:none}
+.login-native .login-card{margin:-40px max(14px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));position:relative;z-index:2;border-radius:26px;padding:18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
