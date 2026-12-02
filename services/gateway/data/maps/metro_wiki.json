@@ -1,0 +1,536 @@
+{
+  "fuente": "https://es.wikipedia.org/wiki/Metro_de_Caracas",
+  "metodo": "beautifulsoup4+requests",
+  "generado_en": "2026-12-01T18:58:40.171000+00:00",
+  "lineas": [
+    {
+      "linea": "1",
+      "nombre": "Línea 1",
+      "estaciones": [
+        {
+          "nombre": "Propatria",
+          "transferencia": false,
+          "lat": 10.504739,
+          "lng": -66.955959,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Pérez Bonalde",
+          "transferencia": false,
+          "lat": 10.508432,
+          "lng": -66.947745,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Plaza Sucre",
+          "transferencia": false,
+          "lat": 10.514539,
+          "lng": -66.946448,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Gato Negro",
+          "transferencia": false,
+          "lat": 10.515672,
+          "lng": -66.939381,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Agua Salud",
+          "transferencia": false,
+          "lat": 10.513332,
+          "lng": -66.930762,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Caño Amarillo",
+          "transferencia": false,
+          "lat": 10.508755,
+          "lng": -66.923285,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Capitolio",
+          "transferencia": false,
+          "lat": 10.504897,
+          "lng": -66.917601,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "La Hoyada",
+          "transferencia": false,
+          "lat": 10.50337,
+          "lng": -66.910527,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Parque Carabobo",
+          "transferencia": false,
+          "lat": 10.502344,
+          "lng": -66.905442,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Bellas Artes",
+          "transferencia": false,
+          "lat": 10.501243,
+          "lng": -66.901116,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Colegio de Ingenieros",
+          "transferencia": false,
+          "lat": 10.501223,
+          "lng": -66.892496,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Plaza Venezuela",
+          "transferencia": false,
+          "lat": 10.4958,
+          "lng": -66.881448,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "stop"
+        },
+        {
+          "nombre": "Sabana Grande",
+          "transferencia": false,
+          "lat": 10.493839,
+          "lng": -66.876207,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Chacaíto",
+          "transferencia": false,
+          "lat": 10.490991,
+          "lng": -66.868354,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Chacao",
+          "transferencia": false,
+          "lat": 10.493031,
+          "lng": -66.854536,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Altamira",
+          "transferencia": false,
+          "lat": 10.495589,
+          "lng": -66.848859,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Miranda",
+          "transferencia": false,
+          "lat": 10.497338,
+          "lng": -66.841405,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Los Dos Caminos",
+          "transferencia": false,
+          "lat": 10.494184,
+          "lng": -66.832339,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Los Cortijos",
+          "transferencia": false,
+          "lat": 10.489565,
+          "lng": -66.82673,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "La California",
+          "transferencia": false,
+          "lat": 10.482001,
+          "lng": -66.818383,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Petare",
+          "transferencia": false,
+          "lat": 10.47871,
+          "lng": -66.807223,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Palo Verde",
+          "transferencia": false,
+          "lat": 10.478831,
+          "lng": -66.798483,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        }
+      ]
+    },
+    {
+      "linea": "2",
+      "nombre": "Línea 2",
+      "estaciones": [
+        {
+          "nombre": "El Silencio",
+          "transferencia": false,
+          "lat": 10.506035,
+          "lng": -66.918813,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Capuchinos",
+          "transferencia": false,
+          "lat": 10.498895,
+          "lng": -66.925358,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Maternidad",
+          "transferencia": false,
+          "lat": 10.495424,
+          "lng": -66.932674,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Artigas",
+          "transferencia": false,
+          "lat": 10.490976,
+          "lng": -66.941276,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "La Paz",
+          "transferencia": false,
+          "lat": 10.483701,
+          "lng": -66.948098,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "La Yaguara",
+          "transferencia": false,
+          "lat": 10.47686,
+          "lng": -66.959485,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Carapita",
+          "transferencia": false,
+          "lat": 10.470803,
+          "lng": -66.970959,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Antímano",
+          "transferencia": false,
+          "lat": null,
+          "lng": null,
+          "fuente_coords": "sin-coordenadas"
+        },
+        {
+          "nombre": "Mamera",
+          "transferencia": false,
+          "lat": null,
+          "lng": null,
+          "fuente_coords": "sin-coordenadas"
+        },
+        {
+          "nombre": "Caricuao",
+          "transferencia": false,
+          "lat": null,
+          "lng": null,
+          "fuente_coords": "sin-coordenadas"
+        },
+        {
+          "nombre": "Zoológico",
+          "transferencia": false,
+          "lat": null,
+          "lng": null,
+          "fuente_coords": "sin-coordenadas"
+        },
+        {
+          "nombre": "Ruiz Pineda",
+          "transferencia": false,
+          "lat": null,
+          "lng": null,
+          "fuente_coords": "sin-coordenadas"
+        },
+        {
+          "nombre": "Las Adjuntas",
+          "transferencia": false,
+          "lat": null,
+          "lng": null,
+          "fuente_coords": "sin-coordenadas"
+        }
+      ]
+    },
+    {
+      "linea": "3",
+      "nombre": "Línea 3",
+      "estaciones": [
+        {
+          "nombre": "Plaza Venezuela",
+          "transferencia": false,
+          "lat": 10.4958,
+          "lng": -66.881448,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "stop"
+        },
+        {
+          "nombre": "Ciudad Universitaria",
+          "transferencia": false,
+          "lat": 10.488064,
+          "lng": -66.889163,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Los Símbolos",
+          "transferencia": false,
+          "lat": 10.483779,
+          "lng": -66.89517,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "La Bandera",
+          "transferencia": false,
+          "lat": 10.479419,
+          "lng": -66.900889,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "El Valle",
+          "transferencia": false,
+          "lat": 10.468466,
+          "lng": -66.904964,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Los Jardines",
+          "transferencia": false,
+          "lat": 10.458957,
+          "lng": -66.91653,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Coche",
+          "transferencia": false,
+          "lat": 10.447824,
+          "lng": -66.923477,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Mercado",
+          "transferencia": false,
+          "lat": 10.440453,
+          "lng": -66.926071,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "La Rinconada",
+          "transferencia": false,
+          "lat": null,
+          "lng": null,
+          "fuente_coords": "sin-coordenadas"
+        }
+      ]
+    },
+    {
+      "linea": "4",
+      "nombre": "Línea 4",
+      "estaciones": [
+        {
+          "nombre": "Capuchinos",
+          "transferencia": false,
+          "lat": 10.498895,
+          "lng": -66.925358,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Teatros",
+          "transferencia": false,
+          "lat": 10.500989,
+          "lng": -66.916706,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Nuevo Circo",
+          "transferencia": false,
+          "lat": 10.499301,
+          "lng": -66.908725,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Parque Central",
+          "transferencia": false,
+          "lat": 10.497893,
+          "lng": -66.902085,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Zona Rental",
+          "transferencia": false,
+          "lat": 10.495107,
+          "lng": -66.882946,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        }
+      ]
+    },
+    {
+      "linea": "5",
+      "nombre": "Línea 5",
+      "estaciones": [
+        {
+          "nombre": "Zona Rental",
+          "transferencia": false,
+          "lat": 10.495107,
+          "lng": -66.882946,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Bello Monte",
+          "transferencia": false,
+          "lat": 10.487327,
+          "lng": -66.874869,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        }
+      ]
+    },
+    {
+      "linea": "7",
+      "nombre": "Línea 7 ( BusCaracas )",
+      "estaciones": [
+        {
+          "nombre": "Las Flores",
+          "transferencia": false,
+          "lat": null,
+          "lng": null,
+          "fuente_coords": "sin-coordenadas"
+        },
+        {
+          "nombre": "Panteón",
+          "transferencia": false,
+          "lat": 10.511199,
+          "lng": -66.901214,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "stop_position"
+        },
+        {
+          "nombre": "Socorro",
+          "transferencia": false,
+          "lat": 10.508571,
+          "lng": -66.908584,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "stop_position"
+        },
+        {
+          "nombre": "La Hoyada",
+          "transferencia": false,
+          "lat": 10.50337,
+          "lng": -66.910527,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "El Cristo",
+          "transferencia": false,
+          "lat": 10.497502,
+          "lng": -66.910649,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "stop_position"
+        },
+        {
+          "nombre": "Roca Tarpeya",
+          "transferencia": false,
+          "lat": 10.490695,
+          "lng": -66.911332,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "stop_position"
+        },
+        {
+          "nombre": "Presidente Medina",
+          "transferencia": false,
+          "lat": 10.486152,
+          "lng": -66.909595,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "stop_position"
+        },
+        {
+          "nombre": "INCES",
+          "transferencia": false,
+          "lat": null,
+          "lng": null,
+          "fuente_coords": "sin-coordenadas"
+        },
+        {
+          "nombre": "Roosevelt",
+          "transferencia": false,
+          "lat": 10.481205,
+          "lng": -66.90398,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "stop_position"
+        },
+        {
+          "nombre": "La Bandera",
+          "transferencia": false,
+          "lat": 10.479419,
+          "lng": -66.900889,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "station"
+        },
+        {
+          "nombre": "Los Ilustres",
+          "transferencia": false,
+          "lat": 10.475036,
+          "lng": -66.896216,
+          "fuente_coords": "osm-local",
+          "tipo_osm": "stop_position"
+        }
+      ]
+    }
+  ],
+  "resumen": {
+    "lineas": 6,
+    "estaciones": 62,
+    "con_coordenadas_osm_local": 53,
+    "sin_coordenadas": 9
+  }
+}

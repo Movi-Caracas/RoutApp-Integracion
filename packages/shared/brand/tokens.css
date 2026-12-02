@@ -1,59 +1,63 @@
 :root {
-  /* RutApp brand tokens - AZUL */
-  --rutapp-primary: #1D6FE8;
-  --rutapp-primary-700: #0B3D91;
-  --rutapp-primary-500: #3B82F6;
-  --rutapp-primary-100: #DBEAFE;
+  /* RoutApp brand tokens — Paleta azul limpia */
+  --routapp-navy: #031844;
+  --routapp-primary: #0A3D91;
+  --routapp-interactive: #2563EB;
+  --routapp-primary-500: #3B82F6;
+  --routapp-primary-100: #DBEAFE;
 
-  --rutapp-dark: #0B1A2E;
-  --rutapp-dark-soft: #162A45;
+  --routapp-surface: #FFFFFF;
+  --routapp-surface-alt: #F8FAFC;
+  --routapp-surface-muted: #EDF2F8;
 
-  --rutapp-accent: #60A5FA;
-  --rutapp-accent-soft: #EFF6FF;
+  --routapp-text: #0B1220;
+  --routapp-text-muted: #4A5E73;
+  --routapp-text-inverse: #FFFFFF;
 
-  --rutapp-surface: #FFFFFF;
-  --rutapp-surface-alt: #F4F7FB;
-  --rutapp-surface-muted: #EDF2F8;
+  --routapp-border: #DAE4EF;
+  --routapp-border-strong: #9FBCD6;
 
-  --rutapp-text: #0B1A2E;
-  --rutapp-text-muted: #4A5E73;
-  --rutapp-text-inverse: #FFFFFF;
+  --routapp-success: #10B981;
+  --routapp-warning: #F59E0B;
+  --routapp-danger: #DC2626;
+  --routapp-info: #2563EB;
 
-  --rutapp-border: #DAE4EF;
-  --rutapp-border-strong: #9FBCD6;
+  --routapp-radius-sm: 8px;
+  --routapp-radius-md: 14px;
+  --routapp-radius-lg: 22px;
+  --routapp-shadow: 0 12px 32px rgba(3, 24, 68, 0.12);
 
-  --rutapp-success: #10B981;
-  --rutapp-warning: #F59E0B;
-  --rutapp-danger: #DC2626;
-  --rutapp-info: #2563EB;
+  --routapp-font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --routapp-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
 
-  --rutapp-radius-sm: 8px;
-  --rutapp-radius-md: 14px;
-  --rutapp-radius-lg: 22px;
-  --rutapp-shadow: 0 10px 30px rgba(11, 26, 46, 0.12);
+  /* Compatibilidad con aliases previos (--rutapp-* y --color-*) */
+  --rutapp-primary: var(--routapp-interactive);
+  --rutapp-primary-700: var(--routapp-primary);
+  --rutapp-primary-500: var(--routapp-primary-500);
+  --rutapp-primary-100: var(--routapp-primary-100);
+  --rutapp-dark: var(--routapp-navy);
+  --rutapp-surface: var(--routapp-surface);
+  --rutapp-surface-alt: var(--routapp-surface-alt);
+  --rutapp-text: var(--routapp-text);
+  --rutapp-text-muted: var(--routapp-text-muted);
+  --rutapp-border: var(--routapp-border);
 
-  --rutapp-font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --rutapp-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --color-primary: var(--routapp-interactive);
+  --color-accent: var(--routapp-primary);
+  --color-bg: var(--routapp-surface-alt);
+  --color-surface: var(--routapp-surface);
+  --color-text: var(--routapp-text);
+  --color-muted: var(--routapp-text-muted);
+  --color-border: var(--routapp-border);
 }
 
 [data-theme="dark"] {
-  --rutapp-surface: #0F1E30;
-  --rutapp-surface-alt: #071423;
-  --rutapp-surface-muted: #13263B;
-  --rutapp-text: #E2EDF8;
-  --rutapp-text-muted: #8CA3BA;
-  --rutapp-border: #21405F;
-  --rutapp-border-strong: #355A80;
-  --rutapp-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
-}
-
-/* Semantic aliases for app consumption */
-:root {
-  --color-primary: var(--rutapp-primary);
-  --color-accent: var(--rutapp-accent);
-  --color-bg: var(--rutapp-surface-alt);
-  --color-surface: var(--rutapp-surface);
-  --color-text: var(--rutapp-text);
-  --color-muted: var(--rutapp-text-muted);
-  --color-border: var(--rutapp-border);
+  --routapp-surface: #0F1E30;
+  --routapp-surface-alt: #0B1220;
+  --routapp-surface-muted: #13263B;
+  --routapp-text: #E2EDF8;
+  --routapp-text-muted: #8CA3BA;
+  --routapp-border: #21405F;
+  --routapp-border-strong: #355A80;
+  --routapp-shadow: 0 14px 34px rgba(0, 0, 0, 0.48);
 }

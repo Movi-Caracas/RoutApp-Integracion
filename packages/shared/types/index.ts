@@ -1,11 +1,34 @@
 /**
- * Shared RutApp domain types.
- * Keep these interfaces transport-agnostic and reusable across Sistema, Totem and Gateway.
+ * Tipos compartidos de RoutApp (Parada Inteligente + Sistema + Gateway).
+ * Alineados con docs/integracion/01_CONTRATO_CONGELADO.md.
  */
 
-export type Surface = 'sistema' | 'totem';
+export type Surface = 'sistema' | 'parada';
+export type UserRole = 'pasajero' | 'conductor' | 'admin' | 'parada' | 'estudiante' | 'docente';
+export type RedirectTarget = '/parada' | '/sistema' | '/login';
 export type ChatSource = 'intent-local' | 'ollama-local' | 'ollama-cloud';
 export type OccupancyLevel = 'low' | 'medium' | 'high' | 'critical';
+
+export interface UserPublic {
+  id: string;
+  cedula: string;
+  correo: string;
+  nombres: string;
+  apellidos: string;
+  rol: UserRole;
+  es_parada: boolean;
+  kiosk_id: string | null;
+  kiosk_code?: string | null;
+  activo: boolean;
+}
+
+export interface AuthResponse {
+  ok?: boolean;
+  authenticated?: boolean;
+  user: UserPublic | null;
+  redirect_to: RedirectTarget;
+  error?: string;
+}
 
 export interface GeoPoint {
   lat: number;
@@ -29,7 +52,7 @@ export interface Route {
   code: string;
   name: string;
   color?: string;
-  mode?: 'bus' | 'metro' | 'metrobus' | 'walk' | 'mixed';
+  mode?: 'bus' | 'metro' | 'metrobus' | 'walk' | 'drive' | 'mixed';
   stopIds: string[];
   polyline?: GeoPoint[];
   frequencyMin?: number;
@@ -45,7 +68,7 @@ export interface Vehicle {
   heading?: number;
   speedKph?: number;
   occupancy?: OccupancyLevel;
-  updatedAt: string; // ISO 8601
+  updatedAt: string;
   source?: 'gps' | 'driver-kit' | 'simulated';
 }
 
@@ -57,8 +80,8 @@ export interface Occupancy {
   level: OccupancyLevel;
   passengers?: number;
   capacity?: number;
-  confidence?: number; // 0..1
-  observedAt: string; // ISO 8601
+  confidence?: number;
+  observedAt: string;
   source: 'camera' | 'sensor' | 'manual' | 'estimated';
 }
 
@@ -73,35 +96,32 @@ export interface Ad {
   active: boolean;
   priority?: number;
   surfaces?: Surface[];
-  startsAt?: string; // ISO 8601
-  endsAt?: string; // ISO 8601
+  startsAt?: string;
+  endsAt?: string;
 }
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
-  timestamp?: string; // ISO 8601
+  timestamp?: string;
 }
 
 export interface ChatRequest {
-  messages: ChatMessage[];
-  surface: Surface;
+  mensajes?: ChatMessage[];
+  messages?: ChatMessage[];
+  surface?: Surface;
+  modelo?: string;
   locale?: string;
-  sessionId?: string;
-  context?: Record<string, unknown>;
 }
 
 export interface ChatResponse {
-  message: ChatMessage;
-  source: ChatSource;
-  model?: string;
-  confidence?: number; // 0..1
-  suggestions?: string[];
-  metadata?: Record<string, unknown>;
+  respuesta: string;
+  modelo: string;
+  origen: ChatSource | string;
 }
 
 export interface ApiError {
-  code: string;
-  message: string;
+  code?: string;
+  error: string;
   details?: Record<string, unknown>;
 }

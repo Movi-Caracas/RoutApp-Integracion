@@ -1,0 +1,66 @@
+{
+  "fuente": "Referencia local - rutas MetroBús Caracas (verificar con operador)",
+  "generado_en": "2026-12-01",
+  "lineas": [
+    {
+      "linea": "MB1",
+      "nombre": "Ruta Chacao - Las Mercedes",
+      "estaciones": [
+        {"nombre": "Estación Chacao (Metro)"},
+        {"nombre": "Av. Francisco de Miranda"},
+        {"nombre": "Av. Principal de Las Mercedes"},
+        {"nombre": "Las Mercedes"}
+      ]
+    },
+    {
+      "linea": "MB2",
+      "nombre": "Ruta Altamira - Chacao",
+      "estaciones": [
+        {"nombre": "Estación Altamira (Metro)"},
+        {"nombre": "Plaza Altamira"},
+        {"nombre": "Av. Luis Roche"},
+        {"nombre": "Estación Chacao (Metro)"}
+      ]
+    },
+    {
+      "linea": "MB3",
+      "nombre": "Ruta Bello Monte - Chacaíto",
+      "estaciones": [
+        {"nombre": "Bello Monte"},
+        {"nombre": "Av. Principal de Bello Monte"},
+        {"nombre": "C.C. El Recreo"},
+        {"nombre": "Estación Chacaíto (Metro)"}
+      ]
+    },
+    {
+      "linea": "MB4",
+      "nombre": "Ruta La California - Petare",
+      "estaciones": [
+        {"nombre": "Estación La California (Metro)"},
+        {"nombre": "Av. Francisco de Miranda"},
+        {"nombre": "Petare"},
+        {"nombre": "Estación Petare (Metro)"}
+      ]
+    },
+    {
+      "linea": "MB5",
+      "nombre": "Ruta Los Dos Caminos - Los Cortijos",
+      "estaciones": [
+        {"nombre": "Estación Los Dos Caminos (Metro)"},
+        {"nombre": "Av. Rómulo Gallegos"},
+        {"nombre": "Los Cortijos"},
+        {"nombre": "Zona industrial"}
+      ]
+    },
+    {
+      "linea": "MB6",
+      "nombre": "Ruta Plaza Venezuela - UCV - Sabana Grande",
+      "estaciones": [
+        {"nombre": "Estación Plaza Venezuela (Metro)"},
+        {"nombre": "Ciudad Universitaria UCV"},
+        {"nombre": "Av. Las Acacias"},
+        {"nombre": "Sabana Grande"}
+      ]
+    }
+  ]
+}
