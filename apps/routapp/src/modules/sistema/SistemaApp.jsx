@@ -539,10 +539,10 @@ function roadStyle(role){const e=role.endsWith('e');const k=role[0];
 const isDark=()=>{const a=document.documentElement.getAttribute('data-theme');if(a)return a==='dark';return window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;};
 const BUS_SVG='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>';
 
-function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,onPick,meBus,center,zoom,privateMode,onMapClick,pin}){
+function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extraGeoRoute,onPick,meBus,center,zoom,privateMode,onMapClick,pin}){
   const clickRef=useRef(null);clickRef.current=onMapClick;const pinRef=useRef(null);
   const app=useApp();const kitId=kitProp||(app&&app.kitId);
-  const trainM=useRef({}),trafRef=useRef(null),incM=useRef({});const el=useRef(null),mapRef=useRef(null),busM=useRef({}),routeL=useRef({}),planL=useRef(null),followed=useRef(false);
+  const trainM=useRef({}),trafRef=useRef(null),incM=useRef({});const el=useRef(null),mapRef=useRef(null),busM=useRef({}),routeL=useRef({}),planL=useRef(null),extraL=useRef(null),followed=useRef(false);
   useEffect(()=>{
     const map=L.map(el.current,{zoomControl:false,minZoom:11,maxZoom:17,maxBounds:AREA_BOUNDS,maxBoundsViscosity:1,preferCanvas:false}).setView(center||CENTER,zoom||12);
     map.on('click',e=>{clickRef.current&&clickRef.current([e.latlng.lat,e.latlng.lng]);});
@@ -630,9 +630,22 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,onPic
   useEffect(()=>{el.current&&el.current.classList.toggle('private-mode',!!privateMode);},[privateMode]);
   useEffect(()=>{const map=mapRef.current;if(!map)return;if(pinRef.current){map.removeLayer(pinRef.current);pinRef.current=null;}if(pin)pinRef.current=L.marker(pin,{zIndexOffset:3000,icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,26],html:'<div class="pin d"></div>'})}).addTo(map);},[pin&&pin[0],pin&&pin[1]]);
   // filtro de ruta
-  useEffect(()=>{Object.entries(routeL.current).forEach(([id,{line}])=>{const dim=(routeFilter&&routeFilter!==id)||(plan&&!plan.rides.some(l=>l.route===id));const el2=line.getElement();if(el2)el2.classList.toggle('dim',!!dim);});
-    if(routeFilter&&mapRef.current&&!plan){mapRef.current.fitBounds(L.latLngBounds(RM[routeFilter].path),{padding:[30,30]});}
-  },[routeFilter,plan]);
+  useEffect(()=>{Object.entries(routeL.current).forEach(([id,{line}])=>{const dim=(routeFilter&&routeFilter!==id)||(extraGeoRoute&&extraGeoRoute.route_code!==id)||(plan&&!plan.rides.some(l=>l.route===id));const el2=line.getElement();if(el2)el2.classList.toggle('dim',!!dim);});
+    if(routeFilter&&mapRef.current&&!plan&&RM[routeFilter]){mapRef.current.fitBounds(L.latLngBounds(RM[routeFilter].path),{padding:[30,30]});}
+  },[routeFilter,extraGeoRoute,plan]);
+  // ruta GeoJSON extra de Supabase PostGIS (MB1..MB6, U1..U3, BRT1, etc.)
+  useEffect(()=>{const map=mapRef.current;if(!map)return;if(extraL.current){map.removeLayer(extraL.current);extraL.current=null;}
+    if(!extraGeoRoute||!extraGeoRoute.geojson||!Array.isArray(extraGeoRoute.geojson.coordinates)||!extraGeoRoute.geojson.coordinates.length)return;
+    const pts=extraGeoRoute.geojson.coordinates.map(([lng,lat])=>[lat,lng]);
+    const color=(extraGeoRoute.metadata&&extraGeoRoute.metadata.color)||'#2563EB';
+    const g=L.layerGroup().addTo(map);
+    L.polyline(pts,{pane:'routes',className:'rt-case',weight:12,interactive:false}).addTo(g);
+    L.polyline(pts,{pane:'routes',color,weight:7,opacity:1,lineCap:'round'}).bindTooltip(`${extraGeoRoute.route_code} · ${extraGeoRoute.name}`,{sticky:true,className:'stopname'}).addTo(g);
+    pts.forEach((p,idx)=>{if(idx===0||idx===pts.length-1)L.circleMarker(p,{pane:'nodes',radius:7,weight:3,color:'#fff',fillColor:color,fillOpacity:1}).addTo(g);});
+    extraL.current=g;
+    if(!plan)map.fitBounds(L.latLngBounds(pts),{padding:[36,36]});
+    return()=>{if(extraL.current&&mapRef.current){mapRef.current.removeLayer(extraL.current);extraL.current=null;}};
+  },[extraGeoRoute,plan]);
   // plan
   useEffect(()=>{const map=mapRef.current;if(!map)return;const g=planL.current;g.clearLayers();if(!plan)return;
     const all=[];
@@ -1159,6 +1172,213 @@ function SubHeader({title,sub,onBack,right}){
   </div>);
 }
 
+function normSearch(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();}
+function nearestNodeKey(lat,lng){let best='chacao',bestD=Infinity;for(const [k,n] of Object.entries(NODES)){const d=hav([lat,lng],n.ll);if(d<bestD){bestD=d;best=k;}}return best;}
+
+function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-2 pl-2.5',placeholder='Buscar rutas, paradas, Metro o lugares…'}){
+  const {setTab,setVoiceOpen,here,runPlan,setTrip,routeFilter,setRouteFilter,postgisRoutes,setExtraGeoRoute,setTermId,toast}=useApp();
+  const [query,setQuery]=useState('');
+  const [open,setOpen]=useState(false);
+  const [places,setPlaces]=useState([]);
+  const boxRef=useRef(null);
+
+  useEffect(()=>{
+    const onDoc=e=>{if(boxRef.current&&!boxRef.current.contains(e.target))setOpen(false);};
+    document.addEventListener('mousedown',onDoc);
+    return()=>document.removeEventListener('mousedown',onDoc);
+  },[]);
+
+  useEffect(()=>{
+    const q=query.trim();
+    if(q.length<2){setPlaces([]);return;}
+    const ctrl=new AbortController();
+    const t=setTimeout(()=>{
+      fetch(`/api/places?q=${encodeURIComponent(q)}&limit=5`,{credentials:'include',signal:ctrl.signal})
+        .then(r=>r.ok?r.json():null)
+        .then(d=>{if(d&&Array.isArray(d.lugares))setPlaces(d.lugares);})
+        .catch(()=>{});
+    },180);
+    return()=>{clearTimeout(t);ctrl.abort();};
+  },[query]);
+
+  const results=useMemo(()=>{
+    const q=normSearch(query);
+    // 1. Todas las rutas (locales + PostGIS Supabase deduplicadas)
+    const allRoutesMap=new Map();
+    ROUTES.forEach(r=>{
+      allRoutesMap.set(r.id,{
+        kind:'route',id:r.id,code:r.code,name:r.name,color:r.color,
+        sub:`${MODE_LABEL[r.mode]||r.mode} · ${r.P.length} paradas · ${r.op}`,
+        hay:normSearch(`${r.id} ${r.code} ${r.name} ${r.tag} ${r.op} ${r.mode} ${r.P.map(p=>p.n).join(' ')}`),
+        localRoute:r,geoRoute:null
+      });
+    });
+    (postgisRoutes||[]).forEach(gr=>{
+      const rc=gr.route_code||(gr.metadata&&gr.metadata.id)||gr.id;
+      const meta=gr.metadata||{};
+      if(allRoutesMap.has(rc)){
+        allRoutesMap.get(rc).geoRoute=gr;
+      }else{
+        const stopsTxt=Array.isArray(meta.stops)?meta.stops.join(' '):'';
+        allRoutesMap.set(rc,{
+          kind:'route',id:rc,code:meta.code||rc,name:gr.name,color:meta.color||'#2563EB',
+          sub:`${meta.tag||meta.mode||'GeoJSON'} · ${meta.stop_count||(meta.stops?meta.stops.length:0)} paradas · Supabase PostGIS`,
+          hay:normSearch(`${rc} ${meta.code||''} ${gr.name} ${meta.tag||''} ${meta.operator||''} ${meta.mode||''} ${stopsTxt}`),
+          localRoute:null,geoRoute:gr
+        });
+      }
+    });
+    const allRoutes=[...allRoutesMap.values()];
+    const matchedRoutes=q?allRoutes.filter(r=>r.hay.includes(q)).slice(0,8):allRoutes.slice(0,6);
+
+    // 2. Destinos y estaciones de Metro (NODES)
+    const matchedNodes=[];
+    if(q){
+      for(const [k,n] of Object.entries(NODES)){
+        const mName=MUNI[n.m]?MUNI[n.m].name:'';
+        const hay=normSearch(`${n.n} ${mName} ${(n.al||[]).join(' ')}`);
+        if(hay.includes(q)){
+          matchedNodes.push({kind:'node',id:k,name:n.n,sub:`${mName||'Caracas'}${k.startsWith('m_')?' · Estación Metro':''}`});
+        }
+        if(matchedNodes.length>=6)break;
+      }
+    }
+
+    // 3. Paradas específicas de las rutas
+    const matchedStops=[];
+    if(q&&q.length>=2){
+      const seen=new Set(matchedNodes.map(x=>normSearch(x.name)));
+      for(const r of ROUTES){
+        for(const p of r.P){
+          const pn=normSearch(p.n);
+          if(seen.has(pn))continue;
+          if(pn.includes(q)){
+            seen.add(pn);
+            matchedStops.push({kind:'stop',id:`${r.id}:${p.n}`,name:p.n,sub:`Parada · ${r.code} (${r.name})`,routeId:r.id,ll:p.ll,nodeKey:p.k||nearestNodeKey(p.ll[0],p.ll[1])});
+          }
+          if(matchedStops.length>=5)break;
+        }
+        if(matchedStops.length>=5)break;
+      }
+    }
+
+    // 4. Terminales
+    const matchedTerms=q?TERMINALS.filter(t=>normSearch(`${t.name} ${t.note||''}`).includes(q)).slice(0,3).map(t=>({kind:'terminal',id:t.id,name:t.name,sub:t.note||'Terminal terrestre'})):[];
+
+    // 5. Lugares/comercios del directorio OSM (/api/places)
+    const matchedPlaces=q.length>=2?places.map(pl=>({kind:'place',id:pl.id||pl.name,name:pl.name,sub:pl.address||'Lugar cercano en Caracas',lat:pl.lat,lng:pl.lng})):[];
+
+    return {routes:matchedRoutes,nodes:matchedNodes,stops:matchedStops,terms:matchedTerms,places:matchedPlaces};
+  },[query,postgisRoutes,places]);
+
+  const selectItem=item=>{
+    setOpen(false);
+    if(item.kind==='route'){
+      setTrip(null);
+      if(item.localRoute){
+        setExtraGeoRoute(null);
+        setRouteFilter(item.localRoute.id);
+      }else if(item.geoRoute){
+        setRouteFilter(null);
+        setExtraGeoRoute(item.geoRoute);
+      }
+      setTab('rutas');
+      toast(`Ruta seleccionada: ${item.code} · ${item.name}`);
+      return;
+    }
+    if(item.kind==='node'){
+      setRouteFilter(null);setExtraGeoRoute(null);
+      if(item.id===here){toast(`Ya estás ubicado en ${item.name}.`);setTab('rutas');return;}
+      runPlan(here,item.id);
+      setTab('rutas');
+      return;
+    }
+    if(item.kind==='stop'){
+      setExtraGeoRoute(null);
+      if(item.nodeKey&&item.nodeKey!==here){
+        runPlan(here,item.nodeKey);
+      }else{
+        setTrip(null);setRouteFilter(item.routeId);
+      }
+      setTab('rutas');
+      toast(`Parada: ${item.name}`);
+      return;
+    }
+    if(item.kind==='terminal'){
+      setTermId(item.id);
+      return;
+    }
+    if(item.kind==='place'){
+      const nk=nearestNodeKey(item.lat,item.lng);
+      setRouteFilter(null);setExtraGeoRoute(null);
+      if(nk!==here)runPlan(here,nk);
+      setTab('rutas');
+      toast(`Ruta hacia ${item.name} (parada cercana: ${NODES[nk].n})`);
+    }
+  };
+
+  const firstItem=results.routes[0]||results.nodes[0]||results.stops[0]||results.terms[0]||results.places[0]||null;
+  const totalCount=results.routes.length+results.nodes.length+results.stops.length+results.terms.length+results.places.length;
+
+  return(<div ref={boxRef} data-tour="search" className="relative flex-1 min-w-0">
+    <div className={className}>
+      <span className="w-9 h-9 rounded-full grid place-items-center text-white flex-none" style={{background:'var(--brand)'}}><Ic n="Search" s={17}/></span>
+      <input
+        type="search"
+        value={query}
+        onFocus={()=>setOpen(true)}
+        onChange={e=>{setQuery(e.target.value);setOpen(true);}}
+        onKeyDown={e=>{if(e.key==='Escape')setOpen(false);if(e.key==='Enter'&&firstItem){e.preventDefault();selectItem(firstItem);}}}
+        placeholder={placeholder}
+        aria-label="Buscar rutas, paradas, Metro o lugares en Caracas"
+        className="flex-1 min-w-0 bg-transparent border-0 outline-none text-[14px] font-semibold text-ink placeholder:text-muted"
+      />
+      {query&&<button type="button" onClick={()=>{setQuery('');setOpen(true);}} className="w-8 h-8 rounded-full grid place-items-center text-muted hover:text-ink" aria-label="Limpiar búsqueda"><Ic n="X" s={16}/></button>}
+      <button type="button" onClick={()=>setVoiceOpen(true)} className="w-10 h-10 rounded-full grid place-items-center text-ink flex-none" aria-label="Buscar por voz"><Ic n="Mic" s={20}/></button>
+    </div>
+    {open&&<div className="absolute left-0 right-0 top-full mt-2 z-[900] card shadow-soft p-2 max-h-[380px] overflow-y-auto grid gap-1.5" style={{background:'var(--card)',border:'1px solid var(--line)'}}>
+      {!totalCount&&<div className="p-3 text-[13px] text-muted text-center">No se encontraron rutas, paradas ni lugares para “{query}”.</div>}
+      {results.routes.length>0&&<>
+        <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">{query?'Rutas y corredores':'Rutas disponibles ('+(ROUTES.length+(postgisRoutes?postgisRoutes.filter(g=>!RM[g.route_code]).length:0))+')'}</div>
+        {results.routes.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-[var(--card2)] transition">
+          <span className="px-2 py-0.5 rounded-lg text-[11px] font-extrabold text-white flex-none" style={{background:item.color}}>{item.code}</span>
+          <span className="flex-1 min-w-0"><span className="block text-[13px] font-bold truncate">{item.name}</span><span className="block text-[11px] text-muted truncate">{item.sub}</span></span>
+          <Ic n="ChevronRight" s={15} className="text-muted flex-none"/>
+        </button>)}
+      </>}
+      {results.nodes.length>0&&<>
+        <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">Destinos y estaciones</div>
+        {results.nodes.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-[var(--card2)] transition">
+          <span className="w-7 h-7 rounded-lg grid place-items-center bg-[var(--brand-soft)] text-brand flex-none"><Ic n="MapPin" s={14}/></span>
+          <span className="flex-1 min-w-0"><span className="block text-[13px] font-bold truncate">{item.name}</span><span className="block text-[11px] text-muted truncate">{item.sub}</span></span>
+          <span className="text-[11px] font-bold text-brand flex-none">Ir</span>
+        </button>)}
+      </>}
+      {results.stops.length>0&&<>
+        <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">Paradas</div>
+        {results.stops.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-[var(--card2)] transition">
+          <span className="w-7 h-7 rounded-lg grid place-items-center bg-[var(--card2)] text-ink flex-none"><Ic n="Bus" s={14}/></span>
+          <span className="flex-1 min-w-0"><span className="block text-[13px] font-bold truncate">{item.name}</span><span className="block text-[11px] text-muted truncate">{item.sub}</span></span>
+        </button>)}
+      </>}
+      {results.terms.length>0&&<>
+        <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">Terminales</div>
+        {results.terms.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-[var(--card2)] transition">
+          <span className="w-7 h-7 rounded-lg grid place-items-center bg-[var(--card2)] text-ink flex-none"><Ic n="Building2" s={14}/></span>
+          <span className="flex-1 min-w-0"><span className="block text-[13px] font-bold truncate">{item.name}</span><span className="block text-[11px] text-muted truncate">{item.sub}</span></span>
+        </button>)}
+      </>}
+      {results.places.length>0&&<>
+        <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">Lugares en Caracas</div>
+        {results.places.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-[var(--card2)] transition">
+          <span className="w-7 h-7 rounded-lg grid place-items-center bg-[var(--card2)] text-brand flex-none"><Ic n="Navigation" s={14}/></span>
+          <span className="flex-1 min-w-0"><span className="block text-[13px] font-bold truncate">{item.name}</span><span className="block text-[11px] text-muted truncate">{item.sub}</span></span>
+        </button>)}
+      </>}
+    </div>}
+  </div>);
+}
+
 function HomeTab(){
   const {user,setTab,setPayOpen,setVoiceOpen,setWalletFocus,online,setEventsOpen,setTermId,setReportOpen,pubBuses,here,kitId}=useApp();
   const [sub,setSub]=useState(null);
@@ -1213,13 +1433,7 @@ function HomeTab(){
     </div>
 
     <div className="px-4 -mt-20 relative z-[2] grid gap-3.5">
-      <div data-tour="search" className="card shadow-soft flex items-center gap-2 p-2 pl-2.5">
-        <button onClick={()=>setTab('rutas')} className="flex items-center gap-2.5 flex-1 text-left min-w-0">
-          <span className="w-9 h-9 rounded-full grid place-items-center text-white flex-none" style={{background:'var(--brand)'}}><Ic n="Search" s={17}/></span>
-          <span className="text-muted font-semibold truncate">¿A dónde vamos?</span>
-        </button>
-        <button onClick={()=>setVoiceOpen(true)} className="w-10 h-10 rounded-full grid place-items-center text-ink" aria-label="Buscar por voz"><Ic n="Mic" s={20}/></button>
-      </div>
+      <GlobalSearchBar placeholder="¿A dónde vamos? Busca rutas, paradas o Metro…"/>
 
       <RideCard/>
 
@@ -1317,12 +1531,13 @@ function MetroLines(){
   </div>);
 }
 function RoutesTab(){
-  const {user,pubBuses,here,trip,setTrip,runPlan,setVoiceOpen,routeFilter,setRouteFilter,toast,setTermId}=useApp();
+  const {user,pubBuses,here,trip,setTrip,runPlan,setVoiceOpen,routeFilter,setRouteFilter,postgisRoutes,extraGeoRoute,setExtraGeoRoute,toast,setTermId}=useApp();
   const ep=effProfile(user);
   const [sec,setSec]=useState('plan');
   const [o,setO]=useState(trip?.o||here);const [d,setD]=useState(trip?.d||'mercedes');
   useEffect(()=>{if(trip){setO(trip.o);setD(trip.d);setSec('plan');}},[trip?.o,trip?.d]);
   const js=trip?.journeys||[];const sel=js[trip?.sel||0];
+  const extraCorridors=useMemo(()=>(postgisRoutes||[]).filter(g=>!RM[g.route_code]),[postgisRoutes]);
 
   return(<div className="px-4 pt-2 grid gap-3.5">
     <div className="flex items-center justify-between">
@@ -1332,7 +1547,7 @@ function RoutesTab(){
 
     <div role="tablist" aria-label="Subsección de rutas" className="pill-tabs mb-0">
       <button role="tab" aria-selected={sec==='plan'} onClick={()=>setSec('plan')}>Planificar</button>
-      <button role="tab" aria-selected={sec==='lineas'} onClick={()=>setSec('lineas')}>Líneas ({busRoutes().length})</button>
+      <button role="tab" aria-selected={sec==='lineas'} onClick={()=>setSec('lineas')}>Líneas ({busRoutes().length+extraCorridors.length})</button>
       <button role="tab" aria-selected={sec==='metro'} onClick={()=>setSec('metro')}>Metro</button>
     </div>
 
@@ -1341,8 +1556,18 @@ function RoutesTab(){
         <div className="flex-1 min-w-0 divide-y divide-[var(--line)]"><PlaceSelect id="pl-o" value={o} onChange={setO} label="Origen" icon="LocateFixed"/><PlaceSelect id="pl-d" value={d} onChange={setD} label="Destino" icon="MapPin"/></div>
         <button onClick={()=>{setO(d);setD(o);}} className="w-10 h-10 rounded-full border border-line grid place-items-center" aria-label="Intercambiar origen y destino"><Ic n="ArrowUpDown" s={17}/></button>
       </div>
-      <button className="btn-brand py-3 flex items-center justify-center gap-2" onClick={()=>{if(o===d){toast('El origen y el destino son el mismo punto.','bad');return;}setRouteFilter(null);runPlan(o,d);}}><Ic n="Navigation" s={17}/>Calcular ruta (RAPTOR local)</button>
-      <MapView buses={pubBuses} plan={sel||null} height={260} routeFilter={routeFilter} onPick={k=>setD(k)}/>
+      <button className="btn-brand py-3 flex items-center justify-center gap-2" onClick={()=>{if(o===d){toast('El origen y el destino son el mismo punto.','bad');return;}setRouteFilter(null);setExtraGeoRoute(null);runPlan(o,d);}}><Ic n="Navigation" s={17}/>Calcular ruta (RAPTOR local)</button>
+      <MapView buses={pubBuses} plan={sel||null} height={260} routeFilter={routeFilter} extraGeoRoute={extraGeoRoute} onPick={k=>setD(k)}/>
+      {extraGeoRoute&&<div className="card p-3.5 border-brand grid gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="px-2 py-0.5 rounded-lg text-[11px] font-extrabold text-white" style={{background:(extraGeoRoute.metadata&&extraGeoRoute.metadata.color)||'#2563EB'}}>{extraGeoRoute.route_code}</span>
+            <span className="font-bold text-[13.5px] truncate">{extraGeoRoute.name}</span>
+          </div>
+          <button type="button" onClick={()=>setExtraGeoRoute(null)} className="text-[12px] font-bold text-brand flex-none">Cerrar</button>
+        </div>
+        {extraGeoRoute.metadata&&Array.isArray(extraGeoRoute.metadata.stops)&&extraGeoRoute.metadata.stops.length>0&&<div className="text-[12px] text-muted">{extraGeoRoute.metadata.stops.join(' → ')}</div>}
+      </div>}
       {trip&&!js.length&&<p className="card p-3 text-[13px]">No hay una combinación de líneas que conecte estos puntos con las rutas cargadas en la demo.</p>}
       {sel&&<>
         <div className="lbl -mb-1.5">Ruta recomendada</div>
@@ -1355,12 +1580,18 @@ function RoutesTab(){
     </>}
 
     {sec==='lineas'&&<div className="grid gap-2.5">
-      <div className="flex items-center justify-between"><div className="lbl">Líneas de superficie operativas</div>{routeFilter&&<button className="text-[12px] font-bold text-brand" onClick={()=>setRouteFilter(null)}>Cerrar detalle</button>}</div>
-      {busRoutes().map(r=>{const bs=pubBuses.filter(b=>b.r===r.id);const open=routeFilter===r.id;return(<button key={r.id} onClick={()=>{setTrip(null);setRouteFilter(open?null:r.id);}} className={'card p-3.5 text-left '+(open?'border-brand':'')}>
+      <div className="flex items-center justify-between"><div className="lbl">Líneas de superficie operativas</div>{(routeFilter||extraGeoRoute)&&<button className="text-[12px] font-bold text-brand" onClick={()=>{setRouteFilter(null);setExtraGeoRoute(null);}}>Cerrar detalle</button>}</div>
+      {busRoutes().map(r=>{const bs=pubBuses.filter(b=>b.r===r.id);const open=routeFilter===r.id;return(<button key={r.id} onClick={()=>{setTrip(null);setExtraGeoRoute(null);setRouteFilter(open?null:r.id);}} className={'card p-3.5 text-left '+(open?'border-brand':'')}>
         <div className="flex items-center gap-2.5"><LineChip r={r}/><div className="flex-1 min-w-0"><div className="font-bold text-[13.5px] truncate">{r.name}</div><div className="text-[11.5px] text-muted truncate">{r.stops.map(k=>NODES[k].n.split(' / ')[0]).join(' → ')}</div></div><Ic n={open?'ChevronUp':'ChevronDown'} s={17} className="text-muted"/></div>
         <div className="flex gap-2 mt-2 flex-wrap">{bs.map(b=>{const oo=occ(b.pax,r.cap);return <span key={b.id} className={'chip soft-'+oo.k}><Ic n="Bus" s={12}/>{b.unit} · <span className="num">{b.pax}/{r.cap}</span></span>;})}<span className="text-[11px] text-muted self-center">{r.P.length} paradas</span></div>
         {open&&<span className="block mt-2.5 pt-2.5 border-t border-line">{r.P.map((pp,ix)=><span key={ix} className="flex items-center gap-2 text-[12px] py-0.5"><span className="w-2.5 h-2.5 rounded-full flex-none" style={{background:pp.k?r.color:'var(--card)',border:`2px solid ${r.color}`}}/><span className={pp.k?'font-bold':''}>{pp.n}</span></span>)}</span>}
       </button>);})}
+      {extraCorridors.length>0&&<>
+        <div className="lbl mt-2">Corredores Bus y Metrobús (PostGIS · {extraCorridors.length})</div>
+        {extraCorridors.map(gr=>{const meta=gr.metadata||{};const open=extraGeoRoute&&extraGeoRoute.route_code===gr.route_code;const stops=Array.isArray(meta.stops)?meta.stops:[];return(<button key={gr.route_code||gr.id} onClick={()=>{setTrip(null);setRouteFilter(null);setExtraGeoRoute(open?null:gr);if(!open)setSec('plan');}} className={'card p-3.5 text-left '+(open?'border-brand':'')}>
+          <div className="flex items-center gap-2.5"><span className="px-2 py-0.5 rounded-lg text-[11px] font-extrabold text-white flex-none" style={{background:meta.color||'#2563EB'}}>{gr.route_code}</span><div className="flex-1 min-w-0"><div className="font-bold text-[13.5px] truncate">{gr.name}</div><div className="text-[11.5px] text-muted truncate">{stops.join(' → ')||meta.operator||'Caracas'}</div></div><Ic n="Map" s={16} className="text-brand flex-none"/></div>
+        </button>);})}
+      </>}
     </div>}
 
     {sec==='metro'&&<div className="grid gap-3">
@@ -2226,7 +2457,7 @@ function DesktopDash(){
   return(<div className="dash">
     <section className="card glow dash-top">
       <div className="min-w-0"><h2 className="text-[22px] font-extrabold leading-tight">¡Hola, {user.name.split(' ')[0]}!</h2><p className="text-muted text-[13.5px]">¿A dónde te movemos hoy?</p></div>
-      <div data-tour="search" className="dash-search"><button onClick={()=>setTab('rutas')} className="flex items-center gap-2.5 flex-1 text-left min-w-0"><span className="w-9 h-9 rounded-full grid place-items-center text-white flex-none" style={{background:'var(--brand)'}}><Ic n="Search" s={17}/></span><span className="text-muted font-semibold truncate">Buscar destino en Caracas</span></button><button onClick={()=>setVoiceOpen(true)} className="w-10 h-10 rounded-full grid place-items-center" aria-label="Buscar por voz"><Ic n="Mic" s={20}/></button></div>
+      <GlobalSearchBar className="dash-search" placeholder="Buscar rutas (R1, L1, MB1…), paradas o lugares en Caracas"/>
       <div className="dash-quick">{quick.map(([i,l,fn,t,m])=><button key={l} data-tour={t} onClick={fn} className={'pill-btn'+(m?' main':'')}><Ic n={i} s={16}/>{l}</button>)}</div>
     </section>
     <div className="dash-grid">
@@ -2284,6 +2515,16 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
   const [here,setHere]=useState('pzvzla');
   const [trip,setTrip]=useState(null);
   const [routeFilter,setRouteFilter]=useState(null);
+  const [postgisRoutes,setPostgisRoutes]=useState([]);
+  const [extraGeoRoute,setExtraGeoRoute]=useState(null);
+  useEffect(()=>{
+    let alive=true;
+    fetch('/api/routes',{credentials:'include'})
+      .then(r=>r.ok?r.json():null)
+      .then(d=>{if(alive&&d&&Array.isArray(d.routes))setPostgisRoutes(d.routes);})
+      .catch(()=>{});
+    return()=>{alive=false;};
+  },[]);
   const [voiceResult,setVoiceResult]=useState(null);
   const [speakOn,setSpeakOn]=useState(true);
   const [token,setTokenS]=useState(null);
@@ -2495,7 +2736,7 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
 
   useEffect(()=>{document.documentElement.classList.toggle('is-native',mobile);return()=>{document.documentElement.classList.remove('is-native');};},[mobile]);
   useEffect(()=>{if(mobile&&(view==='split'||view==='panel'))setView('pasajero');},[mobile,view]);
-  const ctx={wxV,eventsOpen,setEventsOpen,termId,setTermId,reportOpen,setReportOpen,submitReport,votes,vote,sosOpen,setSosOpen,sos,sendSOS,ackSOS,sosHelp,closeSOS,incV,autoInc,setAutoInc,reportIncident,simulateMetroInc,toggleRain,resolveInc,ride,rideOpen,setRideOpen,requestStop,cancelStop,setRideDest,endRide,clockV,setClock,camLog,light,setLight,simulateObject,simulateGroup,mobile,prio:prio&&!prio.dismissed?prio:null,requestPriority,cancelPriority,resolvePriority,dismissPriority,compliance,simulateBoard,session,view,setView,online,toggleOnline,user,setUser,driver,tab,setTab,payOpen,setPayOpen,voiceOpen,setVoiceOpen,walletFocus,setWalletFocus,here,setHere,trip,setTrip,runPlan,routeFilter,setRouteFilter,voiceResult,voiceQuery,speakOn,setSpeakOn,token,genToken,usedTokens,lastReceipt,buses,pubBuses,pubTs,kitId,setKitId,adjustPax,peak,setPeakMode,valid,validate,batch,syncBatch:()=>syncBatch(false),syncing,settled,wimHist,toast,loginPassenger,loginDriver,registerPassenger,logout};
+  const ctx={wxV,eventsOpen,setEventsOpen,termId,setTermId,reportOpen,setReportOpen,submitReport,votes,vote,sosOpen,setSosOpen,sos,sendSOS,ackSOS,sosHelp,closeSOS,incV,autoInc,setAutoInc,reportIncident,simulateMetroInc,toggleRain,resolveInc,ride,rideOpen,setRideOpen,requestStop,cancelStop,setRideDest,endRide,clockV,setClock,camLog,light,setLight,simulateObject,simulateGroup,mobile,prio:prio&&!prio.dismissed?prio:null,requestPriority,cancelPriority,resolvePriority,dismissPriority,compliance,simulateBoard,session,view,setView,online,toggleOnline,user,setUser,driver,tab,setTab,payOpen,setPayOpen,voiceOpen,setVoiceOpen,walletFocus,setWalletFocus,here,setHere,trip,setTrip,runPlan,routeFilter,setRouteFilter,postgisRoutes,extraGeoRoute,setExtraGeoRoute,voiceResult,voiceQuery,speakOn,setSpeakOn,token,genToken,usedTokens,lastReceipt,buses,pubBuses,pubTs,kitId,setKitId,adjustPax,peak,setPeakMode,valid,validate,batch,syncBatch:()=>syncBatch(false),syncing,settled,wimHist,toast,loginPassenger,loginDriver,registerPassenger,logout};
 
   if(mobile)return(<AppCtx.Provider value={ctx}>
     {!session?<Login mobile/>:view==='conductor'?<MobileKit/>:<PassengerApp native/>}

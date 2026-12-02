@@ -50,9 +50,31 @@ function sendHealth(_req, res) {
 app.get('/health', sendHealth);
 app.get('/api/health', sendHealth);
 
-// Rutas Sistema / MoviCaracas
+// Rutas Sistema / MoviCaracas (con soporte opcional ?q= para buscador unificado)
+function normalizeSearch(s) {
+  return String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+function filterRoutesByQuery(routes, qRaw) {
+  const q = normalizeSearch(qRaw);
+  if (!q) return routes;
+  return routes.filter((r) => {
+    const meta = r.metadata || {};
+    const stopsText = Array.isArray(meta.stops) ? meta.stops.join(' ') : '';
+    const hay = normalizeSearch(
+      `${r.route_code || ''} ${r.name || ''} ${meta.code || ''} ${meta.tag || ''} ${meta.mode || ''} ${meta.operator || ''} ${stopsText}`
+    );
+    return hay.includes(q);
+  });
+}
+
 app.get('/api/routes', async (req, res) => {
   try {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     const bboxParam =
       typeof req.query.bbox === 'string'
         ? req.query.bbox.split(',').map(Number)
@@ -66,7 +88,9 @@ app.get('/api/routes', async (req, res) => {
 
     const cacheKey = `routes:${bboxParam.map((n) => n.toFixed(3)).join(':')}`;
     const cached = await cacheGet(cacheKey);
-    if (cached) return res.json({ source: 'redis-cache', routes: cached });
+    if (cached) {
+      return res.json({ source: 'redis-cache', routes: filterRoutesByQuery(cached, q) });
+    }
 
     const dbRes = await queryRoutesByBbox(bboxParam);
     if (dbRes.offline) {
@@ -78,8 +102,9 @@ app.get('/api/routes', async (req, res) => {
         .json({ error: dbRes.error, offline: Boolean(dbRes.offline) });
     }
 
-    await cacheSet(cacheKey, dbRes.data || [], 60);
-    return res.json({ source: 'supabase-postgis', routes: dbRes.data || [] });
+    const list = dbRes.data || [];
+    await cacheSet(cacheKey, list, 60);
+    return res.json({ source: 'supabase-postgis', routes: filterRoutesByQuery(list, q) });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
