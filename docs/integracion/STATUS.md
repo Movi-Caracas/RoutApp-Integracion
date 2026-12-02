@@ -19,5 +19,5 @@
 - [x] Merge `feat/pc2-modulo-parada` → `main`
 - [x] Merge `feat/pc2-modulo-sistema` → `main`
 - [x] `npm run build:app` sin errores en Windows
-- [ ] `npm run verify` (`scripts/verify_integration.mjs`) 100% verde
+- [x] `npm run verify` (`scripts/verify_integration.mjs`) 100% verde
 - [ ] Prueba visual: Login → `parada@routapp.ve` (`/parada`) y `pasajero@routapp.ve` (`/sistema`) + Logout
