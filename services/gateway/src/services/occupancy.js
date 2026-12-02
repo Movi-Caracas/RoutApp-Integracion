@@ -3,6 +3,7 @@
  * Migrado de movi-unc-piloto/backend/app/services/occupancy.py a Node ESM.
  */
 import crypto from 'node:crypto';
+import { supabaseRequest } from '../lib/supabase.js';
 
 export const ESTADOS_VIAJE = Object.freeze({
   ABORDO_SIN_DESTINO: 'ABORDO_SIN_DESTINO',
@@ -11,9 +12,11 @@ export const ESTADOS_VIAJE = Object.freeze({
 });
 
 export const PRIORITY_PROFILES = new Set(['ESTUDIANTE', 'ADULTO_MAYOR', 'DISCAPACIDAD']);
+export const VALID_PROFILES = new Set(['GENERAL', 'ESTUDIANTE', 'ADULTO_MAYOR', 'DISCAPACIDAD']);
 export const GEOFENCE_RADIUS_M = 35.0;
 export const STOP_SPEED_KMH = 3.0;
 export const STOP_DWELL_MS = 4000;
+export const DUPLICATE_BOARDING_WINDOW_MS = 60_000;
 
 export function haversineMeters(lat1, lng1, lat2, lng2) {
   const R = 6371000;
@@ -32,12 +35,19 @@ export function computePublicStatus(aforo, capacity) {
 }
 
 export class TransactionalOccupancyService {
-  constructor({ cachePublisher = null } = {}) {
+  constructor({
+    cachePublisher = null,
+    persistToSupabase = true,
+    duplicateWindowMs = DUPLICATE_BOARDING_WINDOW_MS
+  } = {}) {
     this.units = new Map();
     this.stops = new Map();
     this.trips = new Map();
     this.dwellByUnit = new Map();
+    this.recentBoardings = new Map();
     this.cachePublisher = cachePublisher;
+    this.persistToSupabase = Boolean(persistToSupabase);
+    this.duplicateWindowMs = Math.max(0, Number(duplicateWindowMs) || DUPLICATE_BOARDING_WINDOW_MS);
   }
 
   registerUnit(unit) {
@@ -106,15 +116,170 @@ export class TransactionalOccupancyService {
     }
   }
 
+  async _persistOcupacion(snap) {
+    if (!this.persistToSupabase) return;
+    try {
+      await Promise.all([
+        supabaseRequest('/rest/v1/ocupacion_unidad?on_conflict=unidad_id', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: {
+            unidad_id: snap.unidad_id,
+            aforo_actual: snap.aforo_actual,
+            puestos_disponibles: snap.puestos_disponibles,
+            cupos_prioritarios_ocupados: snap.cupos_prioritarios_ocupados,
+            estado_publico: snap.estado_publico,
+            updated_at: snap.updated_at
+          }
+        }),
+        supabaseRequest(`/rest/v1/gps_live_units?unit_id=eq.${encodeURIComponent(snap.unidad_id)}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: {
+            occupancy_aboard: snap.aforo_actual,
+            occupancy_capacity: snap.capacidad_total,
+            updated_at: snap.updated_at
+          }
+        })
+      ]);
+    } catch {
+      // Modo offline/demo o error transitorio de red: no interrumpir aforo local
+    }
+  }
+
+  async _persistTripInsert(trip) {
+    if (!this.persistToSupabase) return;
+    try {
+      await supabaseRequest('/rest/v1/viaje_pasajero_activo', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: {
+          id: trip.id,
+          unidad_id: trip.unidad_id,
+          ruta_id: String(trip.ruta_id || 'R1').slice(0, 64),
+          pasajero_id: String(trip.pasajero_id || 'anon').slice(0, 64),
+          perfil_tarifario: String(trip.perfil_tarifario || 'GENERAL').slice(0, 32),
+          metodo_validacion: String(trip.metodo_validacion || 'QR_DINAMICO').slice(0, 16),
+          parada_abordaje_id: trip.parada_abordaje_id ? String(trip.parada_abordaje_id).slice(0, 64) : null,
+          parada_destino_id: trip.parada_destino_id ? String(trip.parada_destino_id).slice(0, 64) : null,
+          estado_viaje: trip.estado_viaje,
+          timestamp_abordaje: trip.timestamp_abordaje,
+          timestamp_solicitud_parada: trip.timestamp_solicitud_parada,
+          timestamp_descenso: trip.timestamp_descenso
+        }
+      });
+    } catch {
+      // No romper modo offline/demo
+    }
+  }
+
+  async _persistTripPatch(tripId, patch) {
+    if (!this.persistToSupabase) return;
+    try {
+      await supabaseRequest(`/rest/v1/viaje_pasajero_activo?id=eq.${encodeURIComponent(tripId)}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: patch
+      });
+    } catch {
+      // No romper modo offline/demo
+    }
+  }
+
+  async _persistTripsClosedByIds(ids, nowIso) {
+    if (!this.persistToSupabase || !ids.length) return;
+    try {
+      const encodedIds = ids.map((id) => encodeURIComponent(id)).join(',');
+      await supabaseRequest(`/rest/v1/viaje_pasajero_activo?id=in.(${encodedIds})`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: {
+          estado_viaje: ESTADOS_VIAJE.DESCENSO_CONFIRMADO,
+          timestamp_descenso: nowIso
+        }
+      });
+    } catch {
+      // No romper modo offline/demo
+    }
+  }
+
+  async _persistTripsClosedByUnit(unidadId, nowIso) {
+    if (!this.persistToSupabase) return;
+    try {
+      await supabaseRequest(
+        `/rest/v1/viaje_pasajero_activo?unidad_id=eq.${encodeURIComponent(unidadId)}&estado_viaje=neq.${ESTADOS_VIAJE.DESCENSO_CONFIRMADO}`,
+        {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: {
+            estado_viaje: ESTADOS_VIAJE.DESCENSO_CONFIRMADO,
+            timestamp_descenso: nowIso
+          }
+        }
+      );
+    } catch {
+      // No romper modo offline/demo
+    }
+  }
+
+  async getSnapshotWithFallback(unidadId) {
+    const snap = this.snapshot(unidadId);
+    if (snap.aforo_actual === 0 && this.persistToSupabase) {
+      try {
+        const res = await supabaseRequest(
+          `/rest/v1/ocupacion_unidad?unidad_id=eq.${encodeURIComponent(unidadId)}&select=*&limit=1`
+        );
+        if (res.ok && Array.isArray(res.data) && res.data[0]) {
+          const row = res.data[0];
+          const aforo = Number(row.aforo_actual ?? snap.aforo_actual);
+          const disponibles = Number(row.puestos_disponibles ?? Math.max(snap.capacidad_total - aforo, 0));
+          const prio = Number(row.cupos_prioritarios_ocupados ?? snap.cupos_prioritarios_ocupados);
+          return {
+            ...snap,
+            aforo_actual: aforo,
+            puestos_disponibles: disponibles,
+            cupos_prioritarios_ocupados: prio,
+            estado_publico: row.estado_publico || computePublicStatus(aforo, snap.capacidad_total),
+            updated_at: row.updated_at || snap.updated_at,
+            source: 'supabase'
+          };
+        }
+      } catch {
+        // Fallback silencioso a snapshot en memoria
+      }
+    }
+    return snap;
+  }
+
   async abordar(req) {
-    if (!this.units.has(req.unidad_id)) throw new Error(`Unidad desconocida: ${req.unidad_id}`);
-    const now = new Date().toISOString();
+    const unit = this.units.get(req.unidad_id);
+    if (!unit) throw new Error(`Unidad desconocida: ${req.unidad_id}`);
+
+    const pasajeroId = String(req.pasajero_id || 'anon').trim() || 'anon';
+    const nowMs = Date.now();
+    if (pasajeroId !== 'anon' && this.duplicateWindowMs > 0) {
+      const dedupeKey = `${req.unidad_id}::${pasajeroId}`;
+      const lastBoardingMs = this.recentBoardings.get(dedupeKey);
+      if (lastBoardingMs !== undefined && nowMs - lastBoardingMs < this.duplicateWindowMs) {
+        const err = new Error('Pasajero ya validado recientemente en esta unidad.');
+        err.code = 'DUPLICATE_BOARDING';
+        err.status = 409;
+        err.ocupacion = this.snapshot(req.unidad_id);
+        throw err;
+      }
+      this.recentBoardings.set(dedupeKey, nowMs);
+    }
+
+    const rawProfile = String(req.perfil_tarifario || 'GENERAL').trim().toUpperCase();
+    const perfilTarifario = VALID_PROFILES.has(rawProfile) ? rawProfile : 'GENERAL';
+
+    const now = new Date(nowMs).toISOString();
     const trip = {
       id: crypto.randomUUID(),
       unidad_id: req.unidad_id,
-      ruta_id: req.ruta_id || '',
-      pasajero_id: req.pasajero_id || 'anon',
-      perfil_tarifario: String(req.perfil_tarifario || 'GENERAL').toUpperCase(),
+      ruta_id: req.ruta_id || unit.ruta_id || 'R1',
+      pasajero_id: pasajeroId,
+      perfil_tarifario: perfilTarifario,
       metodo_validacion: req.metodo_validacion || 'QR_DINAMICO',
       parada_abordaje_id: req.parada_abordaje_id || null,
       parada_destino_id: req.parada_destino_id || null,
@@ -125,7 +290,11 @@ export class TransactionalOccupancyService {
     };
     this.trips.set(trip.id, trip);
     const snap = this.snapshot(req.unidad_id);
-    await this._cacheSnapshot(snap);
+    await Promise.all([
+      this._cacheSnapshot(snap),
+      this._persistTripInsert(trip),
+      this._persistOcupacion(snap)
+    ]);
     return { trip, snapshot: snap };
   }
 
@@ -143,7 +312,15 @@ export class TransactionalOccupancyService {
     trip.estado_viaje = ESTADOS_VIAJE.PARADA_SOLICITADA;
     trip.timestamp_solicitud_parada = new Date().toISOString();
     const snap = this.snapshot(req.unidad_id);
-    await this._cacheSnapshot(snap);
+    await Promise.all([
+      this._cacheSnapshot(snap),
+      this._persistTripPatch(trip.id, {
+        parada_destino_id: trip.parada_destino_id,
+        estado_viaje: trip.estado_viaje,
+        timestamp_solicitud_parada: trip.timestamp_solicitud_parada
+      }),
+      this._persistOcupacion(snap)
+    ]);
     return { trip, snapshot: snap };
   }
 
@@ -162,12 +339,12 @@ export class TransactionalOccupancyService {
     }
 
     const confirmedIds = [];
+    const nowIso = new Date(nowMs).toISOString();
     const dwell = this.dwellByUnit.get(unidadId) || { parada_id: null, started_at: null };
     if (nearest && Number(req.velocidad_kmh || 0) <= STOP_SPEED_KMH) {
       if (dwell.parada_id !== nearest.parada_id || dwell.started_at === null) {
         this.dwellByUnit.set(unidadId, { parada_id: nearest.parada_id, started_at: nowMs });
       } else if (nowMs - dwell.started_at >= STOP_DWELL_MS) {
-        const nowIso = new Date(nowMs).toISOString();
         for (const t of this._activeTrips(unidadId)) {
           if (
             (t.estado_viaje === ESTADOS_VIAJE.PARADA_SOLICITADA && t.parada_destino_id === nearest.parada_id) ||
@@ -184,7 +361,13 @@ export class TransactionalOccupancyService {
     }
 
     const snap = this.snapshot(unidadId);
-    if (confirmedIds.length) await this._cacheSnapshot(snap);
+    if (confirmedIds.length) {
+      await Promise.all([
+        this._cacheSnapshot(snap),
+        this._persistTripsClosedByIds(confirmedIds, nowIso),
+        this._persistOcupacion(snap)
+      ]);
+    }
     return { confirmedIds, snapshot: snap };
   }
 
@@ -204,12 +387,18 @@ export class TransactionalOccupancyService {
       candidates = candidates.slice(0, Math.max(0, Number(req.cantidad) || 0));
     }
     const nowIso = new Date().toISOString();
+    const closedIds = [];
     for (const t of candidates) {
       t.estado_viaje = ESTADOS_VIAJE.DESCENSO_CONFIRMADO;
       t.timestamp_descenso = nowIso;
+      closedIds.push(t.id);
     }
     const snap = this.snapshot(unidadId);
-    await this._cacheSnapshot(snap);
+    await Promise.all([
+      this._cacheSnapshot(snap),
+      this._persistTripsClosedByIds(closedIds, nowIso),
+      this._persistOcupacion(snap)
+    ]);
     return { count: candidates.length, snapshot: snap };
   }
 
@@ -222,8 +411,17 @@ export class TransactionalOccupancyService {
       t.timestamp_descenso = nowIso;
     }
     this.dwellByUnit.delete(unidadId);
+    for (const key of this.recentBoardings.keys()) {
+      if (key.startsWith(`${unidadId}::`)) {
+        this.recentBoardings.delete(key);
+      }
+    }
     const snap = this.snapshot(unidadId);
-    await this._cacheSnapshot(snap);
+    await Promise.all([
+      this._cacheSnapshot(snap),
+      this._persistTripsClosedByUnit(unidadId, nowIso),
+      this._persistOcupacion(snap)
+    ]);
     return { closed: active.length, snapshot: snap };
   }
 }
@@ -237,7 +435,40 @@ export function createDefaultOccupancyService(options = {}) {
     capacidad_total: 32,
     puestos_sentados: 32,
     cupo_prioritario: 6,
-    ruta_id: 'R-IVIC-01'
+    ruta_id: 'R1'
+  });
+  svc.registerUnit({
+    unidad_id: 'R1-07',
+    placa: 'CAR-007',
+    tipologia: 'ENCAVA_ENT610',
+    capacidad_total: 42,
+    puestos_sentados: 32,
+    cupo_prioritario: 4,
+    ruta_id: 'R1'
+  });
+  svc.registerStop({
+    parada_id: 'R1-P01',
+    ruta_id: 'R1',
+    nombre: 'Plaza Venezuela',
+    lat: 10.4963,
+    lng: -66.8851,
+    es_terminal: true
+  });
+  svc.registerStop({
+    parada_id: 'R1-P02',
+    ruta_id: 'R1',
+    nombre: 'Chacaíto',
+    lat: 10.4910,
+    lng: -66.8692,
+    es_terminal: false
+  });
+  svc.registerStop({
+    parada_id: 'R1-P03',
+    ruta_id: 'R1',
+    nombre: 'Altamira',
+    lat: 10.4961,
+    lng: -66.8490,
+    es_terminal: true
   });
   return svc;
 }

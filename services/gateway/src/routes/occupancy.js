@@ -14,7 +14,15 @@ export function createOccupancyRouter(service = createDefaultOccupancyService({ 
       const { trip, snapshot } = await service.abordar(req.body || {});
       return res.status(201).json({ viaje_id: trip.id, estado_viaje: trip.estado_viaje, ocupacion: snapshot });
     } catch (err) {
-      return res.status(404).json({ error: err.message });
+      if (err.code === 'DUPLICATE_BOARDING') {
+        return res.status(409).json({
+          error: err.message,
+          code: 'DUPLICATE_BOARDING',
+          ocupacion: err.ocupacion
+        });
+      }
+      const status = err.status || 404;
+      return res.status(status).json({ error: err.message });
     }
   });
 
@@ -55,9 +63,12 @@ export function createOccupancyRouter(service = createDefaultOccupancyService({ 
     }
   });
 
-  router.get('/unidades/:unidadId/aforo', (req, res) => {
+  router.get('/unidades/:unidadId/aforo', async (req, res) => {
     try {
-      return res.json(service.snapshot(req.params.unidadId));
+      const snap = typeof service.getSnapshotWithFallback === 'function'
+        ? await service.getSnapshotWithFallback(req.params.unidadId)
+        : service.snapshot(req.params.unidadId);
+      return res.json(snap);
     } catch (err) {
       return res.status(404).json({ error: err.message });
     }

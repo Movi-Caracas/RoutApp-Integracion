@@ -33,3 +33,26 @@ VALUES
 -- Nota: las cuentas de usuario demo con password_hash PBKDF2/scrypt se crean
 -- vía POST /api/auth/register o se habilitan automáticamente en memoria cuando
 -- ROUTAPP_DEMO_AUTH=true en services/gateway/.env (ver docs/integracion/01_CONTRATO_CONGELADO.md).
+
+-- ============================================================================
+-- Unidades de prueba, ocupación inicial y paradas de ruta R1 (Integración GPS/QR)
+-- ============================================================================
+
+INSERT INTO public.unidades (unidad_id, placa, tipologia, capacidad_total, puestos_sentados, cupo_prioritario, ruta_id, en_servicio)
+VALUES
+  ('U-01', 'UNC-101', 'ENCAVA_ENT610', 32, 32, 6, 'R1', true),
+  ('R1-07', 'CAR-007', 'ENCAVA_ENT610', 42, 32, 4, 'R1', true)
+ON CONFLICT (unidad_id) DO NOTHING;
+
+INSERT INTO public.ocupacion_unidad (unidad_id, aforo_actual, puestos_disponibles, cupos_prioritarios_ocupados, estado_publico)
+VALUES
+  ('U-01', 0, 32, 0, 'AFORO_BAJO'),
+  ('R1-07', 0, 42, 0, 'AFORO_BAJO')
+ON CONFLICT (unidad_id) DO NOTHING;
+
+INSERT INTO public.paradas_ruta (parada_id, ruta_id, orden, nombre, es_terminal, ubicacion)
+VALUES
+  ('R1-P01', 'R1', 1, 'Plaza Venezuela', true, ST_SetSRID(ST_MakePoint(-66.8851, 10.4963), 4326)::geography),
+  ('R1-P02', 'R1', 2, 'Chacaíto', false, ST_SetSRID(ST_MakePoint(-66.8692, 10.4910), 4326)::geography),
+  ('R1-P03', 'R1', 3, 'Altamira', true, ST_SetSRID(ST_MakePoint(-66.8490, 10.4961), 4326)::geography)
+ON CONFLICT (parada_id) DO NOTHING;

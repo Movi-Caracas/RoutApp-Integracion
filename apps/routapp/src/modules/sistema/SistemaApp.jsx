@@ -1,5 +1,8 @@
 // ============ RoutApp · datos, simulación y ruteo ============
 import React from 'react';
+import GpsBlePanel from './components/GpsBlePanel.jsx';
+import QrHidValidator from './components/QrHidValidator.jsx';
+import { useLiveGps } from './hooks/useLiveGps.js';
 const {useState,useEffect,useRef,useMemo,useCallback,useContext,createContext,useId}=React;
 const LR=window.LucideReact||{};
 function Ic({n,s=18,className='',sw=2}){const C=LR[n]||LR.Circle;return C?<C size={s} strokeWidth={sw} className={className} aria-hidden="true"/>:<span style={{display:'inline-block',width:s,height:s}}/>;}
@@ -461,11 +464,36 @@ function parseTrip(text,here){
   return{o:a.k,d:b.k};
 }
 
-// ---- Token QR offline firmado ----
+// ---- Token QR offline firmado (MUNC2 HMAC-SHA256 con fallback MC1) ----
 function fnv(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193);}return (h>>>0).toString(16).toUpperCase().padStart(8,'0');}
 const EDGE_KEY='MC-EDGE-2026-K1';
-function makeToken(user,ctr){const exp=Date.now()+30000;const id='TK'+uid();const payload=['MC1',user.wallet,ctr,exp,user.profile,id].join('|');const sig=fnv(payload+EDGE_KEY);return{id,ctr,exp,created:Date.now(),payload,sig,data:'MOVI:'+btoa(payload)+'.'+sig,status:'active'};}
-const verifyToken=tk=>fnv(tk.payload+EDGE_KEY)===tk.sig;
+function makeToken(user,ctr){
+  const exp=Date.now()+30000;
+  const id='TK'+uid();
+  const qrApi=typeof window!=='undefined'&&window.MoviLegacy&&window.MoviLegacy.qr;
+  if(qrApi&&typeof qrApi.makeToken==='function'){
+    const nameParts=String((user&&user.name)||'').trim().split(/\s+/).filter(Boolean);
+    const nombres=(user&&user.nombres)||nameParts[0]||'Pasajero';
+    const apellidos=(user&&user.apellidos)||nameParts.slice(1).join(' ')||'';
+    const cedula=String((user&&user.cedula)||'').replace(/\D/g,'')||String((user&&user.wallet)||'').replace(/\D/g,'')||'20111222';
+    const rol=(user&&(user.profile||user.rol))||'pasajero';
+    const data=qrApi.makeToken({cedula,nombres,apellidos,rol});
+    const parts=data.split('.');
+    const credentialId=typeof qrApi.credentialId==='function'?qrApi.credentialId({cedula}):('UNC-'+uid());
+    return{id,credentialId,format:'MUNC2',ctr,exp,created:Date.now(),payload:parts[1]||'',sig:parts[2]||'',data,status:'active'};
+  }
+  const payload=['MC1',user.wallet,ctr,exp,user.profile,id].join('|');
+  const sig=fnv(payload+EDGE_KEY);
+  return{id,credentialId:null,format:'MC1',ctr,exp,created:Date.now(),payload,sig,data:'MOVI:'+btoa(payload)+'.'+sig,status:'active'};
+}
+function verifyToken(tk){
+  if(!tk)return false;
+  if(tk.format==='MUNC2'||(typeof tk.data==='string'&&tk.data.startsWith('MUNC2.'))){
+    const qrApi=typeof window!=='undefined'&&window.MoviLegacy&&window.MoviLegacy.qr;
+    if(qrApi&&typeof qrApi.readToken==='function')return !!qrApi.readToken(tk.data).ok;
+  }
+  return fnv(tk.payload+EDGE_KEY)===tk.sig;
+}
 
 // ---- Sonido y voz ----
 let AC=null;
@@ -539,10 +567,14 @@ function roadStyle(role){const e=role.endsWith('e');const k=role[0];
 const isDark=()=>{const a=document.documentElement.getAttribute('data-theme');if(a)return a==='dark';return window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;};
 const BUS_SVG='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>';
 
-function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extraGeoRoute,onPick,meBus,center,zoom,privateMode,onMapClick,pin}){
+function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extraGeoRoute,onPick,meBus,center,zoom,privateMode,onMapClick,pin,liveUnits:liveUnitsProp}){
   const clickRef=useRef(null);clickRef.current=onMapClick;const pinRef=useRef(null);
   const app=useApp();const kitId=kitProp||(app&&app.kitId);
-  const trainM=useRef({}),trafRef=useRef(null),incM=useRef({});const el=useRef(null),mapRef=useRef(null),busM=useRef({}),routeL=useRef({}),planL=useRef(null),extraL=useRef(null),followed=useRef(false);
+  const liveUnits=liveUnitsProp||(app&&app.liveUnits)||[];
+  const onlyLive=!!(app&&app.onlyLiveGps);
+  const setOnlyLive=app&&app.setOnlyLiveGps;
+  const liveCenterReq=app&&app.liveCenterReq;
+  const trainM=useRef({}),trafRef=useRef(null),incM=useRef({});const el=useRef(null),mapRef=useRef(null),busM=useRef({}),liveBusM=useRef({}),routeL=useRef({}),planL=useRef(null),extraL=useRef(null),followed=useRef(false);
   useEffect(()=>{
     const map=L.map(el.current,{zoomControl:false,minZoom:11,maxZoom:17,maxBounds:AREA_BOUNDS,maxBoundsViscosity:1,preferCanvas:false}).setView(center||CENTER,zoom||12);
     map.on('click',e=>{clickRef.current&&clickRef.current([e.latlng.lat,e.latlng.lng]);});
@@ -600,9 +632,9 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
     const syncPar=()=>{if(map.getZoom()>=13){if(!map.hasLayer(parL))parL.addTo(map);}else if(map.hasLayer(parL))map.removeLayer(parL);};map.on('zoomend',syncPar);syncPar();
     mapRef.current=map;syncStreets();
     const ro=new ResizeObserver(()=>map.invalidateSize());ro.observe(el.current);
-    return()=>{trainM.current={};incM.current={};trafRef.current=null;ro.disconnect();mo.disconnect();if(mq&&mq.removeEventListener)mq.removeEventListener('change',restyle);map.remove();mapRef.current=null;busM.current={};};
+    return()=>{trainM.current={};incM.current={};trafRef.current=null;ro.disconnect();mo.disconnect();if(mq&&mq.removeEventListener)mq.removeEventListener('change',restyle);map.remove();mapRef.current=null;busM.current={};liveBusM.current={};};
   },[]);
-  // buses
+  // buses simulados
   useEffect(()=>{const map=mapRef.current;if(!map)return;
     // tráfico e incidentes
     if(trafRef.current)trafRef.current.segs.forEach(sg=>{const cc=sg.r.cong?sg.r.cong[sg.k]:0.3;const col=congColor(cc);if(sg.col!==col){sg.pl.setStyle({color:col});sg.col=col;}});
@@ -612,6 +644,11 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
       L.marker(inc.ll,{zIndexOffset:2500,keyboard:false,icon:L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:`<div class="incm${inc.confirmed===false?' pending':''}" style="--ic:${T.color}">${inc.confirmed===false?'?':'!'}</div>`})}).bindTooltip(tip,{className:'stopname',direction:'top',offset:[0,-12]}).addTo(lyr);
       lyr.addTo(map);incM.current[key]=lyr;});
     Object.keys(incM.current).forEach(id=>{if(!liveI[id]){map.removeLayer(incM.current[id]);delete incM.current[id];}});
+    if(onlyLive){
+      Object.keys(trainM.current).forEach(id=>{map.removeLayer(trainM.current[id]);delete trainM.current[id];});
+      Object.keys(busM.current).forEach(id=>{map.removeLayer(busM.current[id]);delete busM.current[id];});
+      return;
+    }
     // trenes del Metro según horario
     const live={};metroRoutes().forEach(r=>metroTrains(r).forEach(t=>{live[t.id]=1;const pos=posAt(r,t.s);let tm=trainM.current[t.id];
       if(!tm){tm=L.marker(pos,{keyboard:false,zIndexOffset:300,icon:L.divIcon({className:'',iconSize:[20,20],iconAnchor:[10,10],html:`<div class="train" style="--rc:${r.color}">M</div>`})});tm.bindTooltip('',{className:'stopname',direction:'top',offset:[0,-10]});tm.addTo(map);trainM.current[t.id]=tm;}else tm.setLatLng(pos);
@@ -625,7 +662,52 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
       m.setTooltipContent(`${r.code} · Unidad ${b.unit} — ${b.pax}/${r.cap} pax · ${occ(b.pax,r.cap).label} · preferenciales libres ${seating(b,r).prefFree}/${r.pref}`);
     });
     if(focusBus){const b=buses.find(x=>x.id===focusBus);if(b){const r=RM[b.r];const p=posAt(r,sOf(b,r));if(!followed.current){map.setView(p,15);followed.current=true;}else{const bb=map.getBounds().pad(-0.3);if(!bb.contains(p))map.panTo(p,{animate:true,duration:0.8});}}}
-  },[buses,kitId,focusBus,meBus]);
+  },[buses,kitId,focusBus,meBus,onlyLive]);
+  // capa dedicada de unidades GPS reales (GET /api/gps/live)
+  useEffect(()=>{const map=mapRef.current;if(!map)return;
+    const seen={};
+    (liveUnits||[]).forEach(u=>{
+      const lat=Number(u&&u.lat),lon=Number(u&&u.lon);
+      if(!u||!u.unit_id||!Number.isFinite(lat)||!Number.isFinite(lon))return;
+      seen[u.unit_id]=1;
+      const stale=!!u.stale;
+      const speedKmh=Number.isFinite(Number(u.speed_kmh))?Math.round(Number(u.speed_kmh)):0;
+      const accTxt=u.accuracy_m!=null&&Number.isFinite(Number(u.accuracy_m))?`±${Math.round(Number(u.accuracy_m))} m`:'±— m';
+      const occTxt=u.occupancy_aboard!=null?`${u.occupancy_aboard}/${u.occupancy_capacity||32} pax`:`—/${u.occupancy_capacity||32} pax`;
+      const ageSec=Number.isFinite(Number(u.age_sec))?Math.max(0,Math.round(Number(u.age_sec))):0;
+      const srcLab=u.src==='ble_bus_gps'?'BUS_GPS BLE':(u.src||'GPS real');
+      const badgeColor=stale?'#D97706':'#059669';
+      const ringColor=stale?'rgba(217,119,6,.35)':'rgba(16,185,129,.42)';
+      const iconKey=`${u.unit_id}|${stale?'S':'A'}`;
+      const makeIcon=()=>L.divIcon({
+        className:'',
+        iconSize:[34,34],
+        iconAnchor:[17,17],
+        html:`<div style="position:relative;width:34px;height:34px;display:grid;place-items:center;"><span style="position:absolute;inset:-6px;border-radius:9999px;background:${ringColor};animation:moviLivePulse 1.8s ease-out infinite;"></span><span style="position:relative;z-index:2;width:30px;height:30px;border-radius:9999px;background:${badgeColor};border:3px solid #2563EB;color:#fff;display:grid;place-items:center;box-shadow:0 3px 12px rgba(0,0,0,.35);">${BUS_SVG}</span><span style="position:absolute;top:-22px;left:50%;transform:translateX(-50%);white-space:nowrap;background:${badgeColor};color:#fff;font-weight:800;font-size:10px;padding:2px 7px;border-radius:9999px;border:1.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.28);letter-spacing:.02em;">${stale?'SIN SEÑAL':'EN VIVO'} · ${u.unit_id}</span></div>`
+      });
+      let m=liveBusM.current[u.unit_id];
+      if(!m){
+        m=L.marker([lat,lon],{icon:makeIcon(),zIndexOffset:3500,keyboard:false});
+        m._lk=iconKey;
+        m.bindTooltip('',{className:'stopname',direction:'top',offset:[0,-24]});
+        m.addTo(map);
+        liveBusM.current[u.unit_id]=m;
+      } else {
+        m.setLatLng([lat,lon]);
+        if(m._lk!==iconKey){m.setIcon(makeIcon());m._lk=iconKey;m.setZIndexOffset(3500);}
+      }
+      m.setTooltipContent(`<b>EN VIVO · ${u.unit_id}</b>${u.route_name?' · '+u.route_name:''}<br>${speedKmh} km/h · precisión ${accTxt} · aforo ${occTxt}<br><span style="font-weight:600;color:var(--muted)">${srcLab} · hace ${ageSec}s</span>`);
+    });
+    Object.keys(liveBusM.current).forEach(id=>{if(!seen[id]){map.removeLayer(liveBusM.current[id]);delete liveBusM.current[id];}});
+  },[liveUnits]);
+  const primaryLive=useMemo(()=>(liveUnits||[]).find(u=>u.unit_id==='U-01')||(liveUnits||[])[0]||null,[liveUnits]);
+  const centerOnLive=useCallback(()=>{
+    const map=mapRef.current;
+    if(!map||!primaryLive)return;
+    const lat=Number(primaryLive.lat),lon=Number(primaryLive.lon);
+    if(Number.isFinite(lat)&&Number.isFinite(lon))map.setView([lat,lon],16,{animate:true});
+  },[primaryLive]);
+  useEffect(()=>{if(liveCenterReq&&liveCenterReq.ts&&primaryLive)centerOnLive();},[liveCenterReq&&liveCenterReq.ts]);
   useEffect(()=>{followed.current=false;},[focusBus]);
   useEffect(()=>{el.current&&el.current.classList.toggle('private-mode',!!privateMode);},[privateMode]);
   useEffect(()=>{const map=mapRef.current;if(!map)return;if(pinRef.current){map.removeLayer(pinRef.current);pinRef.current=null;}if(pin)pinRef.current=L.marker(pin,{zIndexOffset:3000,icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,26],html:'<div class="pin d"></div>'})}).addTo(map);},[pin&&pin[0],pin&&pin[1]]);
@@ -662,7 +744,24 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
     L.marker(d,{icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,26],html:'<div class="pin d"></div>'}),zIndexOffset:2000}).addTo(g);
     map.fitBounds(L.latLngBounds([...all,o,d]),{padding:[34,34],maxZoom:14});
   },[plan]);
-  return <div className="mapbox" style={{height}}><div ref={el} style={{position:'absolute',inset:0}}/></div>;
+  return (<div className="mapbox" style={{height}}>
+    <style>{`@keyframes moviLivePulse{0%{transform:scale(.85);opacity:.85;}70%{transform:scale(1.55);opacity:0;}100%{transform:scale(1.55);opacity:0;}}`}</style>
+    <div ref={el} style={{position:'absolute',inset:0}}/>
+    <div style={{position:'absolute',top:8,right:8,zIndex:800,display:'flex',flexWrap:'wrap',gap:6,justifyContent:'flex-end',maxWidth:'calc(100% - 104px)',pointerEvents:'none'}}>
+      <span className={'chip '+(primaryLive?(primaryLive.stale?'soft-warn':'soft-ok'):'bg-card border border-line text-muted')} style={{pointerEvents:'auto',boxShadow:'0 2px 8px rgba(0,0,0,.15)',fontSize:11}}>
+        <Ic n="Radio" s={12}/>
+        {primaryLive
+          ?`GPS en vivo: ${primaryLive.unit_id} ${primaryLive.stale?'sin señal reciente':'activa'} (hace ${Math.max(0,Math.round(primaryLive.age_sec||0))}s)`
+          :'Esperando señal GPS de unidad…'}
+      </span>
+      {primaryLive&&<button type="button" onClick={centerOnLive} className="chip text-white" style={{pointerEvents:'auto',background:'#059669',boxShadow:'0 2px 8px rgba(0,0,0,.18)',fontSize:11,cursor:'pointer'}}>
+        <Ic n="Crosshair" s={12}/>Centrar en unidad en vivo ({primaryLive.unit_id})
+      </button>}
+      {setOnlyLive&&<button type="button" onClick={()=>setOnlyLive(v=>!v)} aria-pressed={onlyLive} className={'chip '+(onlyLive?'text-white':'bg-card border border-line text-ink')} style={{pointerEvents:'auto',background:onlyLive?'#2563EB':undefined,boxShadow:'0 2px 8px rgba(0,0,0,.15)',fontSize:11,cursor:'pointer'}}>
+        <Ic n="Eye" s={12}/>{onlyLive?'Solo GPS real: ON':'Solo GPS real'}
+      </button>}
+    </div>
+  </div>);
 }
 
 // ---------------- Encabezado ----------------
@@ -1380,8 +1479,9 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
 }
 
 function HomeTab(){
-  const {user,setTab,setPayOpen,setVoiceOpen,setWalletFocus,online,setEventsOpen,setTermId,setReportOpen,pubBuses,here,kitId}=useApp();
+  const {user,setTab,setPayOpen,setVoiceOpen,setWalletFocus,online,setEventsOpen,setTermId,setReportOpen,pubBuses,here,kitId,liveUnits,focusLiveUnit}=useApp();
   const [sub,setSub]=useState(null);
+  const primaryLive=(liveUnits||[]).find(u=>u.unit_id==='U-01')||(liveUnits||[])[0]||null;
   const ep=effProfile(user);
   const kit=pubBuses.find(b=>b.id===kitId);
   const kr=kit?RM[kit.r]:null;
@@ -1436,6 +1536,30 @@ function HomeTab(){
       <GlobalSearchBar placeholder="¿A dónde vamos? Busca rutas, paradas o Metro…"/>
 
       <RideCard/>
+
+      <section className="card p-3.5 flex flex-wrap items-center justify-between gap-2.5" style={primaryLive&&!primaryLive.stale?{borderColor:'#059669'}:undefined}>
+        <div className="min-w-0 flex-1">
+          <div className="lbl flex items-center gap-1.5">
+            <Ic n="Radio" s={12} className={primaryLive&&!primaryLive.stale?'text-ok':'text-muted'}/>
+            {primaryLive
+              ?`GPS en vivo: ${primaryLive.unit_id} ${primaryLive.stale?'sin señal reciente':'activa'} (hace ${Math.max(0,Math.round(primaryLive.age_sec||0))}s)`
+              :'Esperando señal GPS de unidad…'}
+          </div>
+          <div className="text-[12px] text-muted truncate mt-0.5">
+            {primaryLive
+              ?`${Math.round(Number(primaryLive.speed_kmh||0))} km/h · aforo ${primaryLive.occupancy_aboard!=null?primaryLive.occupancy_aboard:'—'}/${primaryLive.occupancy_capacity||32} · ${primaryLive.src==='ble_bus_gps'?'BUS_GPS BLE':'GPS real'}`
+              :'Cuando la unidad U-01 transmita por BUS_GPS BLE aparecerá aquí en vivo.'}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={()=>{setTab('rutas');if(focusLiveUnit)focusLiveUnit(primaryLive?primaryLive.unit_id:'U-01');}}
+          className="chip text-white flex-none"
+          style={{background:primaryLive?'#059669':'var(--brand)',cursor:'pointer'}}
+        >
+          <Ic n="Crosshair" s={13}/>Centrar en unidad en vivo ({primaryLive?primaryLive.unit_id:'U-01'})
+        </button>
+      </section>
 
       <section data-tour="wallet" className="card glow p-4 flex items-center justify-between gap-3">
         <div className="min-w-0">
@@ -1613,9 +1737,21 @@ function Countdown({exp,total=30}){const [now,setNow]=useState(Date.now());useEf
     <div className="text-left"><div className="font-bold text-[13.5px]">El código vence en {Math.ceil(left)} s</div><div className="text-[11.5px] text-muted">Un solo uso · firmado sin conexión</div></div></div>);}
 
 function PaySheet(){
-  const {user,token,genToken,setPayOpen,buses,kitId,lastReceipt,online}=useApp();
+  const {user,token,genToken,setPayOpen,buses,kitId,lastReceipt,online,toast}=useApp();
+  const [copied,setCopied]=useState(false);
   const kit=buses.find(b=>b.id===kitId);const r=RM[kit.r];const ep=effProfile(user);const fare=FARES[r.mode][ep];
   const rc=token&&token.status==='used'?lastReceipt:null;
+  const copyMunc2=async()=>{
+    if(!token||!token.data)return;
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(token.data);
+      setCopied(true);
+      if(toast)toast('Token MUNC2 copiado al portapapeles','ok');
+      setTimeout(()=>setCopied(false),2200);
+    }catch(_){
+      if(toast)toast('No se pudo copiar automáticamente','bad');
+    }
+  };
   return(<div className="sheet-bg" onClick={e=>{if(e.target===e.currentTarget)setPayOpen(false);}}><div className="sheet" role="dialog" aria-label="Pagar pasaje">
     <div className="grab"/>
     <div className="flex items-center justify-between mb-3"><h3 className="text-[18px] font-extrabold">{rc?'Comprobante de pasaje':'Pagar pasaje'}</h3><button onClick={()=>setPayOpen(false)} className="w-9 h-9 rounded-full bg-card2 border border-line grid place-items-center" aria-label="Cerrar"><Ic n="X" s={17}/></button></div>
@@ -1627,13 +1763,24 @@ function PaySheet(){
       {token&&token.status==='expired'&&<p className="text-[13px] font-semibold" style={{color:'var(--bad)'}}>El código superó los 30 s sin ser leído. Genera uno nuevo.</p>}
       {user.balance<fare&&<p className="text-[13px] font-semibold" style={{color:'var(--bad)'}}>Saldo insuficiente ({fmtBs(user.balance)}). Recarga por Pago Móvil.</p>}
       <button className="btn-brand py-3.5 flex items-center justify-center gap-2" onClick={genToken} disabled={user.balance<fare}><Ic n="QrCode" s={18}/>{token?'Generar nuevo código':'Generar código QR'}</button>
-      <p className="text-[11.5px] text-muted">{online?'':'Sin conexión: '}El token se cifra en el teléfono y el validador lo verifica sin internet.</p>
+      <p className="text-[11.5px] text-muted">{online?'':'Sin conexión: '}El token MUNC2 se firma con HMAC-SHA256 en el teléfono y el lector físico HID lo verifica sin internet.</p>
     </div>
     :token.status==='active'?<div className="text-center grid gap-3">
       <div className="qrbox"><QRImage data={token.data}/></div>
       <Countdown exp={token.exp}/>
-      <div className="rounded-xl bg-card2 border border-line px-3 py-2 text-left"><div className="lbl">Token</div><div className="mono text-[11px] break-all">{token.id} · ctr {token.ctr} · firma {token.sig}</div></div>
-      <p className="text-[12.5px] text-muted">Muestra este código al validador de la unidad. En la vista Kit Bus pulsa “Escanear QR activo”.</p>
+      <div className="rounded-xl bg-card2 border border-line px-3 py-2 text-left grid gap-1">
+        <div className="flex items-center justify-between gap-2">
+          <div className="lbl">Credencial {token.format==='MUNC2'?'MUNC2 · HMAC-SHA256':'Token offline'}</div>
+          {token.format==='MUNC2'&&<span className="chip soft-ok" style={{padding:'1px 7px',fontSize:10.5}}>Compatible lector HID</span>}
+        </div>
+        <div className="mono text-[11.5px] font-bold break-all">{token.credentialId||token.id}</div>
+        <div className="mono text-[10.5px] text-muted break-all">ctr {token.ctr} · firma {String(token.sig||'').slice(0,16)}</div>
+      </div>
+      <button type="button" onClick={copyMunc2} className="btn-ghost py-2.5 px-3 flex items-center justify-center gap-2 text-[12.5px] font-bold">
+        <Ic n={copied?'CheckCircle2':'Copy'} s={15}/>
+        {copied?'Token MUNC2 copiado':'Copiar token MUNC2 (prueba)'}
+      </button>
+      <p className="text-[12px] text-muted">Muestra este QR al lector físico HID de la unidad (o pulsa “Escanear QR activo” en Kit Bus).</p>
     </div>
     :<Receipt rc={rc} token={token}/>}
   </div></div>);
@@ -2220,15 +2367,26 @@ function BatchPanel(){
 }
 
 function BusKit(){
-  const {buses,kitId,batch,prio}=useApp();
-  const [sec,setSec]=useState('wim');
+  const {buses,kitId,batch,prio,refreshLiveGps,toast}=useApp();
+  const [sec,setSec]=useState('mapa');
   useEffect(()=>{const h=e=>{if(e&&e.detail)setSec(e.detail);};window.addEventListener('movi:drv-tab',h);return()=>window.removeEventListener('movi:drv-tab',h);},[]);
+  const b=buses.find(x=>x.id===kitId)||buses[0];
+  const currentRoute=(b&&b.r)||'R1';
   const pend=batch.filter(t=>!t.synced).length;
+  const handleQrHidValidated=useCallback((res)=>{
+    if(res&&res.ok){
+      const who=(res.payload&&res.payload.n)||'Pasajero';
+      if(toast)toast(`QR HID aprobado: ${who}${res.offline?' (offline)':''}`,'ok');
+      if(refreshLiveGps)refreshLiveGps();
+    }else if(res&&res.status==='duplicate'){
+      if(toast)toast('PASE YA VALIDADO RECIENTEMENTE','bad');
+    }
+  },[refreshLiveGps,toast]);
   const tabs=[
+    ['mapa','Ruta y GPS (BLE)','Navigation'],
+    ['val','Validador QR HID / NFC','ScanLine'],
     ['wim','Conteo 3D (Aforo)','Camera'],
-    ['val','Validador QR / NFC','ScanLine'],
-    ['lote','Lote y Liquidación','Database'],
-    ['mapa','Ruta y GPS','Navigation']
+    ['lote','Lote y Liquidación','Database']
   ];
   return(<div className="kit grid gap-4">
     <UnitBar/>
@@ -2242,14 +2400,23 @@ function BusKit(){
         {k==='val'&&prio&&prio.status==='pending'&&<span className="w-2.5 h-2.5 rounded-full" style={{background:'var(--bad)'}}/>}
       </button>)}
     </div>
+    {sec!=='mapa'&&<div className="card p-3 flex flex-wrap items-center justify-between gap-2" style={{borderColor:'var(--brand)'}}>
+      <div className="text-[12.5px] font-bold flex items-center gap-2"><Ic n="Bluetooth" s={16} className="text-brand"/>Hardware en unidad U-01: conecta el localizador BLE <span className="mono">BUS_GPS</span></div>
+      <button type="button" onClick={()=>setSec('mapa')} className="btn-brand px-3 py-1.5 text-[12px] flex items-center gap-1.5"><Ic n="Navigation" s={14}/>Abrir GPS BLE</button>
+    </div>}
     <SectionHint k={'drv_'+sec}/>
     {sec==='wim'&&<CamPanel/>}
-    {sec==='val'&&<div className="kit-grid two"><ValidatorPanel/><SocialPanel/></div>}
+    {sec==='val'&&<div className="grid gap-4">
+      <QrHidValidator unitId="U-01" routeId={currentRoute} onValidated={handleQrHidValidated}/>
+      <div className="kit-grid two"><ValidatorPanel/><SocialPanel/></div>
+    </div>}
     {sec==='lote'&&<BatchPanel/>}
-    {sec==='mapa'&&<div className="grid gap-4"><RouteStrip/><TrafficPanel/>
-      <section data-tour="drv-map" className="card p-4 md:p-5 grid gap-3 content-start min-w-0"><div><div className="lbl">Telemetría GPS</div><h3 className="font-extrabold text-[17px] flex items-center gap-2"><Ic n="Navigation" s={18} className="text-brand"/>Posición de la unidad</h3></div>
+    {sec==='mapa'&&<div className="grid gap-4">
+      <GpsBlePanel unitId="U-01" routeName={currentRoute} onLiveFix={refreshLiveGps}/>
+      <section data-tour="drv-map" className="card p-4 md:p-5 grid gap-3 content-start min-w-0"><div><div className="lbl">Telemetría GPS en vivo</div><h3 className="font-extrabold text-[17px] flex items-center gap-2"><Ic n="Navigation" s={18} className="text-brand"/>Posición real y flota</h3></div>
         <MapView buses={buses} height={360} focusBus={kitId} kitId={kitId}/>
-        <p className="text-[11.5px] text-muted">El color del bus es el semáforo de ocupación que recibe la app del pasajero.</p></section>
+        <p className="text-[11.5px] text-muted">El marcador EN VIVO · U-01 muestra las coordenadas reales recibidas del localizador BUS_GPS BLE.</p></section>
+      <RouteStrip/><TrafficPanel/>
     </div>}
   </div>);
 }
@@ -2257,11 +2424,20 @@ function BusKit(){
 
 // ============ Conductor / Kit Bus en móvil (aspecto de app nativa) ============
 function MobileKit(){
-  const {buses,kitId,setKitId,setView,online,toggleOnline,prio,batch,driver}=useApp();
-  const [sec,setSec]=useState('wim');
+  const {buses,kitId,setKitId,setView,online,toggleOnline,prio,batch,driver,refreshLiveGps,toast}=useApp();
+  const [sec,setSec]=useState('mapa');
   useEffect(()=>{const h=e=>{if(e&&e.detail)setSec(e.detail);};window.addEventListener('movi:drv-tab',h);return()=>window.removeEventListener('movi:drv-tab',h);},[]);
-  const b=buses.find(x=>x.id===kitId);const r=RM[b.r];const pend=batch.filter(t=>!t.synced).length;
-  const tabs=[['wim','Conteo 3D','Camera'],['val','Validador','ScanLine'],['lote','Lote','Database'],['mapa','Mapa','Navigation']];
+  const b=buses.find(x=>x.id===kitId)||buses[0];const r=RM[b.r];const currentRoute=b.r||'R1';const pend=batch.filter(t=>!t.synced).length;
+  const handleQrHidValidated=useCallback((res)=>{
+    if(res&&res.ok){
+      const who=(res.payload&&res.payload.n)||'Pasajero';
+      if(toast)toast(`QR HID aprobado: ${who}${res.offline?' (offline)':''}`,'ok');
+      if(refreshLiveGps)refreshLiveGps();
+    }else if(res&&res.status==='duplicate'){
+      if(toast)toast('PASE YA VALIDADO RECIENTEMENTE','bad');
+    }
+  },[refreshLiveGps,toast]);
+  const tabs=[['mapa','GPS BLE','Navigation'],['val','Validador','ScanLine'],['wim','Conteo 3D','Camera'],['lote','Lote','Database']];
   return(<div className="native-app">
     <header data-tour="drv-unit" className="native-top">
       <span className="w-10 h-10 rounded-xl grid place-items-center text-white flex-none" style={{background:r.color}}><Ic n="Bus" s={20}/></span>
@@ -2275,13 +2451,20 @@ function MobileKit(){
       <SOSBanner/>
       <PriorityBanner/>
       <StopRequestBanner/>
+      {sec!=='mapa'&&<div className="card p-2.5 flex items-center justify-between gap-2" style={{borderColor:'var(--brand)'}}>
+        <span className="text-[12px] font-bold flex items-center gap-1.5"><Ic n="Bluetooth" s={14} className="text-brand"/>Conectar GPS BLE (BUS_GPS)</span>
+        <button type="button" onClick={()=>setSec('mapa')} className="btn-brand px-2.5 py-1 text-[11.5px]">Ir a GPS</button>
+      </div>}
       {sec==='wim'&&<CamPanel/>}
-      {sec==='val'&&<><ValidatorPanel/><SocialPanel/></>}
+      {sec==='val'&&<><QrHidValidator unitId="U-01" routeId={currentRoute} onValidated={handleQrHidValidated}/><ValidatorPanel/><SocialPanel/></>}
       {sec==='lote'&&<BatchPanel/>}
-      {sec==='mapa'&&<div data-tour="drv-map" className="grid gap-3"><RouteStrip/><TrafficPanel/>
+      {sec==='mapa'&&<div data-tour="drv-map" className="grid gap-3">
+        <GpsBlePanel unitId="U-01" routeName={currentRoute} onLiveFix={refreshLiveGps}/>
+        <MapView buses={buses} height="320px" focusBus={kitId} kitId={kitId}/>
+        <RouteStrip/><TrafficPanel/>
         <label htmlFor="kit-sel-m" className="card p-3 flex items-center gap-2 text-[12.5px] font-semibold text-muted">Unidad del kit
           <select id="kit-sel-m" value={kitId} onChange={e=>setKitId(e.target.value)} className="flex-1 min-w-0 px-2.5 py-2 rounded-xl border border-line bg-card2 text-ink font-semibold">{busRoutes().map(rr=><optgroup key={rr.id} label={rr.code+' · '+rr.name}>{buses.filter(x=>x.r===rr.id).map(x=><option key={x.id} value={x.id}>{rr.code} · Unidad {x.unit}</option>)}</optgroup>)}</select></label>
-        <MapView buses={buses} height="calc(100dvh - 300px)" focusBus={kitId} kitId={kitId}/></div>}
+      </div>}
     </div>
     <nav className="bnav native-nav" aria-label="Secciones del kit">{tabs.map(([kk,l,i])=><button key={kk} data-tour={'drv-tab-'+kk} onClick={()=>setSec(kk)} aria-current={sec===kk?'page':undefined} className="relative"><Ic n={i} s={21} sw={sec===kk?2.4:2}/>{l}{kk==='lote'&&pend>0&&<span className="absolute top-0.5 right-[22%] min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold grid place-items-center text-white" style={{background:'var(--orange)'}}>{pend>99?'99+':pend}</span>}{kk==='val'&&prio&&prio.status==='pending'&&<span className="absolute top-1 right-[28%] w-2.5 h-2.5 rounded-full" style={{background:'var(--bad)'}}/>}</button>)}</nav>
   </div>);
@@ -2495,7 +2678,7 @@ function resolveUnifiedAuth(authUser,isMobile){
   return{
     session:{role:isDriver?'conductor':rol==='admin'?'admin':'pasajero',correo:authUser.correo},
     view:isDriver?'conductor':(isMobile?'pasajero':'panel'),
-    user:{...DEMO_PAX[0],id:authUser.id||'auth',name:fullName,cedula:authUser.cedula?'V-'+authUser.cedula:DEMO_PAX[0].cedula,email:authUser.correo,profile,verif:'ok'},
+    user:{...DEMO_PAX[0],id:authUser.id||'auth',name:fullName,nombres:authUser.nombres||'',apellidos:authUser.apellidos||'',rol,cedula:authUser.cedula?'V-'+authUser.cedula:DEMO_PAX[0].cedula,email:authUser.correo,profile,verif:'ok'},
     driver:{name:fullName,cedula:authUser.cedula?'V-'+authUser.cedula:DEMO_DRIVER.cedula,turno:DEMO_DRIVER.turno}
   };
 }
@@ -2503,6 +2686,10 @@ function resolveUnifiedAuth(authUser,isMobile){
 export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
   const mobile=useMedia('(max-width: 640px)');
   const initialAuth=useMemo(()=>resolveUnifiedAuth(authUser,mobile),[authUser,mobile]);
+  const { liveUnits, lastSyncAt: gpsLastSyncAt, error: gpsError, refresh: refreshLiveGps } = useLiveGps({ enabled: true, intervalMs: 2500 });
+  const [onlyLiveGps,setOnlyLiveGps]=useState(false);
+  const [liveCenterReq,setLiveCenterReq]=useState(null);
+  const focusLiveUnit=useCallback((unitId='U-01')=>{setLiveCenterReq({unitId,ts:Date.now()});},[]);
   const [session,setSession]=useState(()=>initialAuth?initialAuth.session:null);
   const [view,setView]=useState(()=>initialAuth?initialAuth.view:'split');
   const [online,setOnline]=useState(true);
@@ -2736,7 +2923,7 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
 
   useEffect(()=>{document.documentElement.classList.toggle('is-native',mobile);return()=>{document.documentElement.classList.remove('is-native');};},[mobile]);
   useEffect(()=>{if(mobile&&(view==='split'||view==='panel'))setView('pasajero');},[mobile,view]);
-  const ctx={wxV,eventsOpen,setEventsOpen,termId,setTermId,reportOpen,setReportOpen,submitReport,votes,vote,sosOpen,setSosOpen,sos,sendSOS,ackSOS,sosHelp,closeSOS,incV,autoInc,setAutoInc,reportIncident,simulateMetroInc,toggleRain,resolveInc,ride,rideOpen,setRideOpen,requestStop,cancelStop,setRideDest,endRide,clockV,setClock,camLog,light,setLight,simulateObject,simulateGroup,mobile,prio:prio&&!prio.dismissed?prio:null,requestPriority,cancelPriority,resolvePriority,dismissPriority,compliance,simulateBoard,session,view,setView,online,toggleOnline,user,setUser,driver,tab,setTab,payOpen,setPayOpen,voiceOpen,setVoiceOpen,walletFocus,setWalletFocus,here,setHere,trip,setTrip,runPlan,routeFilter,setRouteFilter,postgisRoutes,extraGeoRoute,setExtraGeoRoute,voiceResult,voiceQuery,speakOn,setSpeakOn,token,genToken,usedTokens,lastReceipt,buses,pubBuses,pubTs,kitId,setKitId,adjustPax,peak,setPeakMode,valid,validate,batch,syncBatch:()=>syncBatch(false),syncing,settled,wimHist,toast,loginPassenger,loginDriver,registerPassenger,logout};
+  const ctx={wxV,eventsOpen,setEventsOpen,termId,setTermId,reportOpen,setReportOpen,submitReport,votes,vote,sosOpen,setSosOpen,sos,sendSOS,ackSOS,sosHelp,closeSOS,incV,autoInc,setAutoInc,reportIncident,simulateMetroInc,toggleRain,resolveInc,ride,rideOpen,setRideOpen,requestStop,cancelStop,setRideDest,endRide,clockV,setClock,camLog,light,setLight,simulateObject,simulateGroup,mobile,prio:prio&&!prio.dismissed?prio:null,requestPriority,cancelPriority,resolvePriority,dismissPriority,compliance,simulateBoard,session,view,setView,online,toggleOnline,user,setUser,driver,tab,setTab,payOpen,setPayOpen,voiceOpen,setVoiceOpen,walletFocus,setWalletFocus,here,setHere,trip,setTrip,runPlan,routeFilter,setRouteFilter,postgisRoutes,extraGeoRoute,setExtraGeoRoute,voiceResult,voiceQuery,speakOn,setSpeakOn,token,genToken,usedTokens,lastReceipt,buses,pubBuses,pubTs,kitId,setKitId,adjustPax,peak,setPeakMode,valid,validate,batch,syncBatch:()=>syncBatch(false),syncing,settled,wimHist,toast,loginPassenger,loginDriver,registerPassenger,logout,liveUnits,gpsLastSyncAt,gpsError,refreshLiveGps,onlyLiveGps,setOnlyLiveGps,liveCenterReq,focusLiveUnit};
 
   if(mobile)return(<AppCtx.Provider value={ctx}>
     {!session?<Login mobile/>:view==='conductor'?<MobileKit/>:<PassengerApp native/>}

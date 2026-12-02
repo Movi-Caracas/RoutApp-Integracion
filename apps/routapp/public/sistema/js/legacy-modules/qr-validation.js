@@ -221,13 +221,14 @@
   function createHidBuffer() {
     let value = '';
     let last = 0;
+    const PREFIXES = ['MUNC1.', 'MUNC2.', 'munc1.', 'munc2.'];
     return {
       reset() {
         value = '';
         last = 0;
       },
       active() {
-        return /^MUNC[12]\./.test(value);
+        return /^MUNC[12]\./i.test(value);
       },
       key(key, now = Date.now()) {
         if (now - last > 1500) value = '';
@@ -235,18 +236,48 @@
         if (key === 'Enter') {
           const out = value;
           value = '';
-          return /^MUNC[12]\./.test(out) ? out : null;
+          return /^MUNC[12]\./i.test(out) ? out : null;
         }
         if (typeof key === 'string' && key.length === 1) {
           value += key;
-          if (value.length <= 6 && !['MUNC1.', 'MUNC2.'].some((p) => p.startsWith(value))) {
-            value = key === 'M' ? 'M' : '';
+          if (value.length <= 6 && !PREFIXES.some((p) => p.startsWith(value))) {
+            value = (key === 'M' || key === 'm') ? key : '';
           }
           if (value.length > 2048) value = '';
         }
         return null;
       }
     };
+  }
+
+  function _readTokenStrict(text, { ts = Date.now(), key }) {
+    if (String(text || '').length > 2048) {
+      return { ok: false, code: 'formato', msg: 'Código demasiado largo.' };
+    }
+    const parts = String(text || '').trim().split('.');
+    if (parts.length !== 3 || !['MUNC2', 'MUNC1'].includes(parts[0])) {
+      return { ok: false, code: 'formato', msg: 'El código no corresponde a un pase Movi UNC.' };
+    }
+    const sig = b64u(hmac(key, parts[1]).slice(0, parts[0] === 'MUNC2' ? 16 : 9));
+    if (sig !== parts[2]) {
+      return { ok: false, code: 'firma', msg: 'La firma del pase no es válida.' };
+    }
+    let p;
+    try {
+      p = JSON.parse(new TextDecoder().decode(unb64u(parts[1])));
+    } catch (_) {
+      return { ok: false, code: 'formato', msg: 'No se pudo interpretar el pase.' };
+    }
+    if (!p || typeof p.i !== 'string' || p.i.length > 100) {
+      return { ok: false, code: 'formato', msg: 'Identificador de pase no válido.' };
+    }
+    if (parts[0] === 'MUNC1' && (!Number.isFinite(p.t) || Math.abs(qrWindow(ts) - p.t) > 2)) {
+      return { ok: false, code: 'vencido', p, msg: 'Pase anterior vencido. Abre tu nuevo QR personal.' };
+    }
+    if (parts[0] === 'MUNC2' && (p.v !== 2 || !/^UNC-[A-Za-z0-9_-]{16}$/.test(p.i))) {
+      return { ok: false, code: 'formato', p, msg: 'Formato de pase MUNC2 inválido.' };
+    }
+    return { ok: true, version: parts[0], payload: p };
   }
 
   const MoviQR = {
@@ -265,6 +296,16 @@
     normalizePadron,
     toCSV,
     createHidBuffer,
+
+    normalizeRawScan(raw) {
+      let s = String(raw || '').replace(/[\r\n\t]+/g, '').trim();
+      if (!s) return '';
+      if (/^munc[12]\./.test(s)) {
+        s = s.replace(/[a-zA-Z]/g, (ch) => (ch === ch.toUpperCase() ? ch.toLowerCase() : ch.toUpperCase()));
+      }
+      s = s.replace(/'/g, '-').replace(/[¿?]/g, '_').replace(/´/g, '-');
+      return s;
+    },
 
     credentialId(u) {
       return 'UNC-' + b64u(sha256(utf8('UNC|' + normCed(u && u.cedula))).slice(0, 12));
@@ -287,44 +328,41 @@
 
     readToken(text, { ts = Date.now(), secretKey } = {}) {
       const key = secretKey || this.secretKey;
-      if (String(text || '').length > 2048) {
-        return { ok: false, code: 'formato', msg: 'Código demasiado largo.' };
+      const rawTrimmed = String(text || '').trim();
+      const first = _readTokenStrict(rawTrimmed, { ts, key });
+      if (first.ok) return first;
+
+      const normalized = this.normalizeRawScan(text);
+      if (normalized && normalized !== rawTrimmed) {
+        const second = _readTokenStrict(normalized, { ts, key });
+        if (second.ok) {
+          return Object.assign({}, second, {
+            normalized: true,
+            rawNormalized: normalized
+          });
+        }
       }
-      const parts = String(text || '').trim().split('.');
-      if (parts.length !== 3 || !['MUNC2', 'MUNC1'].includes(parts[0])) {
-        return { ok: false, code: 'formato', msg: 'El código no corresponde a un pase Movi UNC.' };
-      }
-      const sig = b64u(hmac(key, parts[1]).slice(0, parts[0] === 'MUNC2' ? 16 : 9));
-      if (sig !== parts[2]) {
-        return { ok: false, code: 'firma', msg: 'La firma del pase no es válida.' };
-      }
-      let p;
-      try {
-        p = JSON.parse(new TextDecoder().decode(unb64u(parts[1])));
-      } catch (_) {
-        return { ok: false, code: 'formato', msg: 'No se pudo interpretar el pase.' };
-      }
-      if (!p || typeof p.i !== 'string' || p.i.length > 100) {
-        return { ok: false, code: 'formato', msg: 'Identificador de pase no válido.' };
-      }
-      if (parts[0] === 'MUNC1' && (!Number.isFinite(p.t) || Math.abs(qrWindow(ts) - p.t) > 2)) {
-        return { ok: false, code: 'vencido', p, msg: 'Pase anterior vencido. Abre tu nuevo QR personal.' };
-      }
-      if (parts[0] === 'MUNC2' && (p.v !== 2 || !/^UNC-[A-Za-z0-9_-]{16}$/.test(p.i))) {
-        return { ok: false, code: 'formato', p, msg: 'Formato de pase MUNC2 inválido.' };
-      }
-      return { ok: true, version: parts[0], payload: p };
+      return first;
     },
 
-    attachHidScanner({ onScan, target } = {}) {
+    attachHidScanner({ onScan, target, allowFocusedInputId } = {}) {
       const doc = target || (typeof document !== 'undefined' ? document : null);
       if (!doc || typeof doc.addEventListener !== 'function') return () => {};
       const buf = createHidBuffer();
+      const allowedIds = Array.isArray(allowFocusedInputId)
+        ? allowFocusedInputId.filter(Boolean)
+        : (typeof allowFocusedInputId === 'string' && allowFocusedInputId ? [allowFocusedInputId] : []);
       const handler = (ev) => {
         const tag = ev.target && ev.target.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        const targetId = ev.target && ev.target.id;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+          if (!targetId || !allowedIds.includes(targetId)) return;
+        }
         const scanned = buf.key(ev.key);
         if (scanned) {
+          if (targetId && allowedIds.includes(targetId) && typeof ev.preventDefault === 'function') {
+            ev.preventDefault();
+          }
           const parsed = this.readToken(scanned);
           if (typeof onScan === 'function') onScan(parsed, scanned);
           try {

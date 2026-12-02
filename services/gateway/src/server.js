@@ -10,7 +10,10 @@ import { processGeoJSONUpload } from './worker.js';
 import { orchestrateTask } from './agents/orchestrator/index.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createOccupancyRouter } from './routes/occupancy.js';
+import { createGpsRouter, recordGpsFix } from './routes/gps.js';
 import { createAiRouter } from './routes/ai.js';
+import { createConsolidatedRoutesRouter, loadConsolidatedDataset } from './routes/consolidated.js';
+import { createDefaultOccupancyService } from './services/occupancy.js';
 
 const app = express();
 const PORT = Number(process.env.PORT || 8000);
@@ -94,7 +97,26 @@ app.get('/api/routes', async (req, res) => {
 
     const dbRes = await queryRoutesByBbox(bboxParam);
     if (dbRes.offline) {
-      return res.json({ source: 'demo-local', routes: [], bbox: bboxParam });
+      const ds = loadConsolidatedDataset();
+      const fallbackRoutes = ds.routes.map((r) => ({
+        route_code: r.route_code,
+        name: r.name,
+        metadata: {
+          code: r.ref || r.route_code,
+          operator: r.operadora,
+          parroquia: r.parroquia,
+          sentido: r.sentido,
+          mode: r.modo,
+          color: r.color,
+          stops: r.paradas_texto
+        },
+        geojson: r.geojson
+      }));
+      return res.json({
+        source: 'consolidated-local',
+        routes: filterRoutesByQuery(fallbackRoutes, q),
+        bbox: bboxParam
+      });
     }
     if (!dbRes.ok) {
       return res
@@ -121,29 +143,100 @@ app.post('/api/geojson/upload', async (req, res) => {
   }
 });
 
+const occupancyService = createDefaultOccupancyService({ cachePublisher: cacheSet });
+
 app.post('/api/telemetry/batch', async (req, res) => {
   const records = Array.isArray(req.body?.records) ? req.body.records : [];
   if (!records.length) {
     return res.status(400).json({ error: 'Se requiere records[] no vacío.' });
   }
 
-  const dbRes = await supabaseRequest('/rest/v1/user_telemetry', {
-    method: 'POST',
-    body: records
+  const cleanRows = records.map((r) => {
+    const parsedTime = r?.recorded_at ? Date.parse(r.recorded_at) : NaN;
+    return {
+      unit_id: r?.unit_id ? String(r.unit_id) : null,
+      event_type: String(r?.event_type || 'telemetry'),
+      payload: r?.payload && typeof r.payload === 'object' ? r.payload : {},
+      recorded_at: Number.isFinite(parsedTime) ? new Date(parsedTime).toISOString() : new Date().toISOString()
+    };
   });
+
+  // Extraer registros gps_fix válidos ordenados cronológicamente; el más reciente por unidad actualiza gps_live_units
+  const gpsFixes = cleanRows
+    .filter((row) => row.event_type === 'gps_fix')
+    .map((row) => {
+      const p = row.payload || {};
+      const unitId = (row.unit_id || (typeof p.unit_id === 'string' ? p.unit_id : '') || '').trim();
+      const lat = Number(p.lat);
+      const lon = Number(p.lon !== undefined ? p.lon : p.lng);
+      if (!unitId || !Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+        return null;
+      }
+      return {
+        unit_id: unitId,
+        lat,
+        lon,
+        speed_ms: p.speed_ms,
+        speed_kmh: p.speed_kmh,
+        heading: p.heading,
+        accuracy_m: p.accuracy_m,
+        src: p.src || 'ble_bus_gps',
+        route_name: p.route_name ?? null,
+        recorded_at: row.recorded_at
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => Date.parse(a.recorded_at) - Date.parse(b.recorded_at));
+
+  // Identificar el índice más reciente por unit_id para actualizar gps_live_units una vez por unidad
+  const latestIndexByUnit = new Map();
+  gpsFixes.forEach((fix, idx) => {
+    latestIndexByUnit.set(fix.unit_id, idx);
+  });
+
+  let gpsSynced = 0;
+  for (let i = 0; i < gpsFixes.length; i += 1) {
+    const fix = gpsFixes[i];
+    const isLatest = latestIndexByUnit.get(fix.unit_id) === i;
+    try {
+      await recordGpsFix(fix, { occupancyService, updateLive: isLatest });
+      gpsSynced += 1;
+    } catch {
+      // Continuar procesando el resto del lote
+    }
+  }
+
+  let dbRes;
+  try {
+    dbRes = await supabaseRequest('/rest/v1/user_telemetry', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: cleanRows
+    });
+  } catch (err) {
+    return res.status(202).json({
+      inserted: cleanRows.length,
+      gps_synced: gpsSynced,
+      source: 'demo-local',
+      warning: err.message
+    });
+  }
+
   if (dbRes.offline) {
-    return res.status(202).json({ inserted: records.length, source: 'demo-local' });
+    return res.status(202).json({ inserted: cleanRows.length, gps_synced: gpsSynced, source: 'demo-local' });
   }
   if (!dbRes.ok) {
     return res
       .status(dbRes.status)
       .json({ error: dbRes.error, offline: Boolean(dbRes.offline) });
   }
-  return res.status(201).json({ inserted: records.length });
+  return res.status(201).json({ inserted: cleanRows.length, gps_synced: gpsSynced });
 });
 
+app.use('/api', createConsolidatedRoutesRouter());
 app.use('/api/auth', createAuthRouter());
-app.use('/api/v1', createOccupancyRouter());
+app.use('/api/gps', createGpsRouter({ occupancyService }));
+app.use('/api/v1', createOccupancyRouter(occupancyService));
 app.use('/api/ai', createAiRouter());
 
 app.post('/api/orchestrator', async (req, res) => {

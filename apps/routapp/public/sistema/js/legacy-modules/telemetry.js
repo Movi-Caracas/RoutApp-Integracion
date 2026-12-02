@@ -82,6 +82,49 @@
     };
   }
 
+  function encodeBusGpsPacket({ flag = 2, lat = 0, lon = 0, speedKmh = 0, heading = 0, seq = 0 } = {}) {
+    const bytes = new Uint8Array(15);
+    const view = new DataView(bytes.buffer);
+    const safeFlag = (Number(flag) || 0) & 0xff;
+    const latI = Math.round((Number.isFinite(Number(lat)) ? Number(lat) : 0) * 1e7);
+    const lonI = Math.round((Number.isFinite(Number(lon)) ? Number(lon) : 0) * 1e7);
+    const velU = Math.min(65535, Math.round(Math.max(0, Number.isFinite(Number(speedKmh)) ? Number(speedKmh) : 0) * 10));
+    const normHeading = ((((Number.isFinite(Number(heading)) ? Number(heading) : 0) % 360) + 360) % 360);
+    const rumboU = Math.min(65535, Math.round(normHeading * 10));
+    const safeSeq = (Number(seq) || 0) & 0xff;
+
+    view.setUint8(0, safeFlag);
+    view.setInt32(1, latI, true);
+    view.setInt32(5, lonI, true);
+    view.setUint16(9, velU, true);
+    view.setUint16(11, rumboU, true);
+    view.setUint8(13, safeSeq);
+    bytes[14] = crc8Dallas(bytes.subarray(0, 14));
+    return bytes;
+  }
+
+  function resolveApiUrl(path, apiBaseUrl) {
+    const base = typeof apiBaseUrl === 'string'
+      ? apiBaseUrl
+      : (global.MoviLegacy && global.MoviLegacy.api && typeof global.MoviLegacy.api.baseUrl === 'string'
+        ? global.MoviLegacy.api.baseUrl
+        : '');
+    const cleanBase = base.replace(/\/+$/, '');
+    return cleanBase ? `${cleanBase}${path}` : path;
+  }
+
+  function sanitizeBatchRecord(item) {
+    const rec = {
+      unit_id: item.unit_id,
+      event_type: item.event_type,
+      payload: item.payload,
+      recorded_at: item.recorded_at
+    };
+    if (item.user_id !== undefined) rec.user_id = item.user_id;
+    if (item.route_id !== undefined) rec.route_id = item.route_id;
+    return rec;
+  }
+
   function emitWindowEvent(name, detail) {
     try {
       if (typeof global.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
@@ -90,12 +133,25 @@
     } catch (_) {}
   }
 
+  const MAX_OFFLINE_QUEUE = 500;
+  const LIVE_UPLOAD_THROTTLE_MS = 1500;
+
   const _ble = {
     connected: false,
     connecting: false,
     deviceName: '',
     estado: 'Desconectado',
     seq: null,
+    unitId: 'U-01',
+    routeName: 'R1',
+    packetsRx: 0,
+    packetsUploaded: 0,
+    crcErrors: 0,
+    lastFix: null,
+    lastUploadOk: null,
+    lastUploadAt: null,
+    lastUploadError: null,
+    lastPacketHex: '',
     device: null,
     characteristic: null,
     handler: null,
@@ -104,6 +160,25 @@
   };
 
   let _autoFlushTimer = null;
+  let _lastLiveTriggerAt = 0;
+
+  function toHexString(input) {
+    try {
+      let bytes;
+      if (input instanceof DataView) {
+        bytes = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+      } else if (input instanceof Uint8Array) {
+        bytes = input;
+      } else if (ArrayBuffer.isView(input)) {
+        bytes = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+      } else {
+        return '';
+      }
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+    } catch (_) {
+      return '';
+    }
+  }
 
   const MoviTelemetry = {
     BUS_GPS_BLE_NAME,
@@ -111,18 +186,118 @@
     BUS_GPS_TX_CHAR_UUID,
     BUS_GPS_FLAGS,
     crc8Dallas,
+    encodeBusGpsPacket,
     decodeBusGpsPacket,
 
     queue: [],
     liveUnits: Object.create(null),
 
     enqueue(eventRecord) {
-      this.queue.push({ ...eventRecord, queuedAt: new Date().toISOString() });
+      if (this.queue.length >= MAX_OFFLINE_QUEUE) {
+        this.queue.shift();
+      }
+      this.queue.push({ ...eventRecord });
       return this.queue.length;
+    },
+
+    async sendLiveFix(record, apiBaseUrl) {
+      if (!record || !record.unit_id || !Number.isFinite(record.lat) || !Number.isFinite(record.lon)) {
+        return { ok: false, error: 'INVALID_RECORD' };
+      }
+
+      const payload = {
+        unit_id: String(record.unit_id),
+        lat: record.lat,
+        lon: record.lon,
+        speed_ms: Number.isFinite(record.speed_ms) ? record.speed_ms : 0,
+        speed_kmh: Number.isFinite(record.speed_kmh) ? record.speed_kmh : 0,
+        heading: Number.isFinite(record.heading) ? record.heading : 0,
+        accuracy_m: Number.isFinite(record.accuracy_m) ? record.accuracy_m : null,
+        src: record.src || 'ble_bus_gps',
+        hardware: record.hardware || 'BUS_GPS',
+        route_name: record.route_name || null,
+        seq: Number.isFinite(record.seq) ? record.seq : null,
+        recorded_at: record.recorded_at || new Date().toISOString()
+      };
+
+      if (typeof fetch !== 'function') {
+        this.enqueue({
+          unit_id: payload.unit_id,
+          event_type: 'gps_fix',
+          payload,
+          recorded_at: payload.recorded_at
+        });
+        _ble.lastUploadOk = false;
+        _ble.lastUploadError = 'FETCH_UNAVAILABLE';
+        this._emitBleState();
+        emitWindowEvent('movi:gps-upload', {
+          ok: false,
+          mode: 'local-demo',
+          unit_id: payload.unit_id,
+          record: payload,
+          error: 'FETCH_UNAVAILABLE',
+          queueSize: this.queue.length,
+          at: Date.now()
+        });
+        return { ok: false, mode: 'local-demo', error: 'FETCH_UNAVAILABLE' };
+      }
+
+      const url = resolveApiUrl('/api/gps/fix', apiBaseUrl);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json().catch(() => ({ ok: true }));
+        const now = Date.now();
+        _ble.packetsUploaded += 1;
+        _ble.lastUploadOk = true;
+        _ble.lastUploadAt = now;
+        _ble.lastUploadError = null;
+        this._emitBleState();
+        emitWindowEvent('movi:gps-upload', {
+          ok: true,
+          mode: 'live',
+          unit_id: payload.unit_id,
+          record: payload,
+          response: data,
+          queueSize: this.queue.length,
+          at: now
+        });
+        return { ok: true, data };
+      } catch (err) {
+        const errMsg = (err && err.message) ? err.message : 'NETWORK_ERROR';
+        this.enqueue({
+          unit_id: payload.unit_id,
+          event_type: 'gps_fix',
+          payload,
+          recorded_at: payload.recorded_at
+        });
+        _ble.lastUploadOk = false;
+        _ble.lastUploadError = errMsg;
+        this._emitBleState();
+        emitWindowEvent('movi:gps-upload', {
+          ok: false,
+          mode: 'live',
+          unit_id: payload.unit_id,
+          record: payload,
+          error: errMsg,
+          queueSize: this.queue.length,
+          at: Date.now()
+        });
+        return { ok: false, error: errMsg };
+      }
     },
 
     pushLivePosition(unitId, fix) {
       if (!unitId || !fix || !Number.isFinite(fix.lat) || !Number.isFinite(fix.lon)) return null;
+      if (fix.lat < -90 || fix.lat > 90 || fix.lon < -180 || fix.lon > 180) return null;
+
       const record = {
         unit_id: String(unitId),
         lat: fix.lat,
@@ -130,19 +305,32 @@
         speed_ms: Number.isFinite(fix.speed) ? fix.speed : (Number.isFinite(fix.speedKmh) ? fix.speedKmh / 3.6 : 0),
         speed_kmh: Number.isFinite(fix.speedKmh) ? fix.speedKmh : (Number.isFinite(fix.speed) ? fix.speed * 3.6 : 0),
         heading: Number.isFinite(fix.heading) ? fix.heading : 0,
-        accuracy_m: Number.isFinite(fix.acc) ? fix.acc : null,
+        accuracy_m: Number.isFinite(fix.acc) ? fix.acc : (Number.isFinite(fix.accuracy_m) ? fix.accuracy_m : null),
         src: fix.src || 'gps',
         hardware: fix.hardware || null,
+        route_name: fix.routeName || fix.route_name || null,
+        seq: Number.isFinite(fix.seq) ? fix.seq : null,
         recorded_at: new Date(fix.ts || Date.now()).toISOString()
       };
+
       this.liveUnits[record.unit_id] = record;
-      this.enqueue({
-        unit_id: record.unit_id,
-        event_type: 'gps_fix',
-        payload: record,
-        recorded_at: record.recorded_at
-      });
+      _ble.lastFix = record;
       emitWindowEvent('movi:gps-fix', record);
+
+      const now = Date.now();
+      const shouldSendLive = fix.autoSend !== false && (_lastLiveTriggerAt === 0 || (now - _lastLiveTriggerAt) >= LIVE_UPLOAD_THROTTLE_MS);
+      if (shouldSendLive) {
+        _lastLiveTriggerAt = now;
+        this.sendLiveFix(record).catch(() => {});
+      } else {
+        this.enqueue({
+          unit_id: record.unit_id,
+          event_type: 'gps_fix',
+          payload: record,
+          recorded_at: record.recorded_at
+        });
+        this._emitBleState();
+      }
       return record;
     },
 
@@ -153,27 +341,67 @@
     async flushBatch(apiBaseUrl) {
       if (!this.queue.length) return { flushed: 0 };
       const batch = this.queue.splice(0, this.queue.length);
-      const base = apiBaseUrl || (global.MoviLegacy && global.MoviLegacy.api && global.MoviLegacy.api.baseUrl) || '';
-      if (!base) return { flushed: batch.length, mode: 'local-demo', batch };
-      const res = await fetch(`${base.replace(/\/+$/, '')}/api/telemetry/batch`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ records: batch })
-      });
-      if (!res.ok) {
-        this.queue.unshift(...batch);
-        throw new Error(`Telemetry sync failed: ${res.status}`);
+      if (typeof fetch !== 'function') {
+        return { flushed: batch.length, mode: 'local-demo', batch: batch.map(sanitizeBatchRecord) };
       }
-      return res.json();
+
+      const records = batch.map(sanitizeBatchRecord);
+      const url = resolveApiUrl('/api/telemetry/batch', apiBaseUrl);
+
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ records })
+        });
+        if (!res.ok) {
+          throw new Error(`Telemetry sync failed: ${res.status}`);
+        }
+        const data = await res.json().catch(() => ({ ok: true, flushed: records.length }));
+        const now = Date.now();
+        _ble.packetsUploaded += records.length;
+        _ble.lastUploadOk = true;
+        _ble.lastUploadAt = now;
+        _ble.lastUploadError = null;
+        this._emitBleState();
+        emitWindowEvent('movi:gps-upload', {
+          ok: true,
+          mode: 'batch',
+          count: records.length,
+          response: data,
+          queueSize: this.queue.length,
+          at: now
+        });
+        return data;
+      } catch (err) {
+        this.queue.unshift(...batch);
+        const errMsg = (err && err.message) ? err.message : 'BATCH_SYNC_FAILED';
+        _ble.lastUploadOk = false;
+        _ble.lastUploadError = errMsg;
+        this._emitBleState();
+        emitWindowEvent('movi:gps-upload', {
+          ok: false,
+          mode: 'batch',
+          count: batch.length,
+          error: errMsg,
+          queueSize: this.queue.length,
+          at: Date.now()
+        });
+        throw err;
+      }
     },
 
-    startAutoFlush(intervalMs = 15000, apiBaseUrl = '') {
+    startAutoFlush(intervalMs = 15000, apiBaseUrl) {
       this.stopAutoFlush();
       _autoFlushTimer = setInterval(() => {
         if (this.queue.length) {
           this.flushBatch(apiBaseUrl).catch(() => {});
         }
       }, Math.max(2000, Number(intervalMs) || 15000));
+      if (_autoFlushTimer && typeof _autoFlushTimer.unref === 'function') {
+        _autoFlushTimer.unref();
+      }
       return _autoFlushTimer;
     },
 
@@ -191,7 +419,18 @@
         connecting: _ble.connecting,
         deviceName: _ble.deviceName,
         estado: _ble.estado,
-        seq: _ble.seq
+        seq: _ble.seq,
+        unitId: _ble.unitId,
+        routeName: _ble.routeName,
+        packetsRx: _ble.packetsRx,
+        packetsUploaded: _ble.packetsUploaded,
+        crcErrors: _ble.crcErrors,
+        lastFix: _ble.lastFix,
+        lastUploadOk: _ble.lastUploadOk,
+        lastUploadAt: _ble.lastUploadAt,
+        lastUploadError: _ble.lastUploadError,
+        lastPacketHex: _ble.lastPacketHex,
+        queueSize: this.queue.length
       };
     },
 
@@ -212,6 +451,56 @@
         try { fn(snap); } catch (_) {}
       });
       emitWindowEvent('movi:ble-state', snap);
+    },
+
+    _handleBusGpsPacket(packetBytes, { unitId = 'U-01', routeName = 'R1', onFix = null, src = 'ble_bus_gps', hardware = 'BUS_GPS' } = {}) {
+      _ble.lastPacketHex = toHexString(packetBytes);
+      const parsed = decodeBusGpsPacket(packetBytes);
+      if (!parsed.ok) {
+        _ble.crcErrors += 1;
+        this._emitBleState();
+        return { ok: false, parsed, record: null };
+      }
+
+      _ble.packetsRx += 1;
+      _ble.unitId = String(unitId || 'U-01');
+      _ble.routeName = routeName || 'R1';
+      _ble.estado = parsed.estado;
+      _ble.seq = parsed.seq;
+
+      if (!parsed.tieneFix || parsed.lat === null || parsed.lon === null) {
+        this._emitBleState();
+        return { ok: true, parsed, record: null };
+      }
+
+      const record = this.pushLivePosition(unitId, {
+        lat: parsed.lat,
+        lon: parsed.lon,
+        heading: parsed.heading,
+        speed: parsed.speed,
+        speedKmh: parsed.speedKmh,
+        acc: parsed.acc,
+        seq: parsed.seq,
+        routeName,
+        ts: Date.now(),
+        src,
+        hardware
+      });
+      this._emitBleState();
+      if (typeof onFix === 'function' && record) {
+        try { onFix(record); } catch (_) {}
+      }
+      return { ok: true, parsed, record };
+    },
+
+    injectSimulatedBlePacket(packetBytes, { unitId = 'U-01', routeName = 'R1', onFix = null } = {}) {
+      return this._handleBusGpsPacket(packetBytes, {
+        unitId,
+        routeName,
+        onFix,
+        src: 'ble_bus_gps',
+        hardware: 'BUS_GPS'
+      });
     },
 
     async disconnectBusGpsBle() {
@@ -240,12 +529,14 @@
       }
     },
 
-    async connectBusGpsBle({ unitId = 'U-01', onFix = null } = {}) {
+    async connectBusGpsBle({ unitId = 'U-01', routeName = 'R1', onFix = null } = {}) {
       if (typeof navigator === 'undefined' || !navigator.bluetooth) {
         return { ok: false, error: 'WEB_BLUETOOTH_UNSUPPORTED' };
       }
       if (_ble.connecting) return { ok: false, error: 'ALREADY_CONNECTING' };
       _ble.connecting = true;
+      _ble.unitId = String(unitId || 'U-01');
+      _ble.routeName = routeName || 'R1';
       _ble.estado = 'Buscando BUS_GPS...';
       this._emitBleState();
 
@@ -259,24 +550,13 @@
         const characteristic = await service.getCharacteristic(BUS_GPS_TX_CHAR_UUID);
 
         const onPacket = (event) => {
-          const parsed = decodeBusGpsPacket(event.target.value);
-          if (!parsed.ok) return;
-          _ble.estado = parsed.estado;
-          _ble.seq = parsed.seq;
-          this._emitBleState();
-          if (!parsed.tieneFix || parsed.lat === null || parsed.lon === null) return;
-          const record = this.pushLivePosition(unitId, {
-            lat: parsed.lat,
-            lon: parsed.lon,
-            heading: parsed.heading,
-            speed: parsed.speed,
-            speedKmh: parsed.speedKmh,
-            acc: parsed.acc,
-            ts: Date.now(),
-            src: 'gps',
+          this._handleBusGpsPacket(event.target.value, {
+            unitId: _ble.unitId,
+            routeName: _ble.routeName,
+            onFix,
+            src: 'ble_bus_gps',
             hardware: 'BUS_GPS'
           });
-          if (typeof onFix === 'function' && record) onFix(record);
         };
 
         const onDisconnect = () => {
@@ -298,6 +578,7 @@
         _ble.connecting = false;
         _ble.deviceName = device.name || BUS_GPS_BLE_NAME;
         _ble.estado = 'Conectado · esperando fix';
+        this.startAutoFlush(10000);
         this._emitBleState();
         return { ok: true, state: this.getBusGpsBleState() };
       } catch (err) {
@@ -317,9 +598,10 @@
         if (!el) return;
         const action = el.getAttribute('data-legacy-ble');
         const unitId = el.getAttribute('data-unit-id') || 'U-01';
+        const routeName = el.getAttribute('data-route-name') || 'R1';
         if (action === 'toggle') {
           if (this.isBusGpsBleConnected()) this.disconnectBusGpsBle();
-          else this.connectBusGpsBle({ unitId });
+          else this.connectBusGpsBle({ unitId, routeName });
         }
       });
     }
