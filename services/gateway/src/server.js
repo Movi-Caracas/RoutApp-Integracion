@@ -14,7 +14,7 @@ import { createAiRouter } from './routes/ai.js';
 
 const app = express();
 const PORT = Number(process.env.PORT || 8000);
-const HOST = process.env.HOST || '127.0.0.1';
+const HOST = process.env.HOST || (process.env.RAILWAY_ENVIRONMENT || process.env.PORT ? '0.0.0.0' : '127.0.0.1');
 const DEFAULT_BBOX = [-67.163238, 10.3403965, -66.6922249, 10.5677411];
 const ALLOWED_ORIGINS = String(
   process.env.FRONTEND_URL || 'http://127.0.0.1:5173,http://localhost:5173'

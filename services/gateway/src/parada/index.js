@@ -16,10 +16,11 @@ const GATEWAY_ROOT = path.resolve(__dirname, '..', '..');
 const REPO_ROOT = path.resolve(GATEWAY_ROOT, '..', '..');
 
 function resolveFirstExisting(candidates) {
-  for (const c of candidates) {
-    if (c && fs.existsSync(c)) return c;
+  const valid = candidates.filter(Boolean);
+  for (const c of valid) {
+    if (fs.existsSync(c)) return c;
   }
-  return candidates[0];
+  return valid[0] || null;
 }
 
 function readJsonCached(cacheMap, filePath) {
@@ -44,6 +45,9 @@ export function resolveAdVideosDir(customDir) {
 
 export function createAdVideosHandler({ adVideosDir } = {}) {
   const dir = resolveAdVideosDir(adVideosDir);
+  if (!dir || !fs.existsSync(dir)) {
+    return (_req, _res, next) => next();
+  }
   return express.static(dir, { dotfiles: 'deny', index: false });
 }
 
@@ -195,6 +199,7 @@ export function createParadaRouter({ dataDir, adVideosDir } = {}) {
   });
 
   router.get('/ad-videos/:file', (req, res) => {
+    if (!resolvedVideosDir) return res.status(404).json({ error: 'Video no encontrado.' });
     const name = path.basename(String(req.params.file || ''));
     if (!name || !/\.mp4$/i.test(name)) {
       return res.status(400).json({ error: 'Archivo de video inválido.' });
