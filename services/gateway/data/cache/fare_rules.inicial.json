@@ -1,0 +1,53 @@
+[
+    {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "profile_code": "general",
+        "zone_origin": "caracas",
+        "zone_destination": "chacao",
+        "formula_key": "lineal",
+        "params": {
+            "base_amount": 1.00,
+            "per_km_amount": 0.25,
+            "currency": "USD",
+            "minimum_amount": 1.00,
+            "discount_percent": 0,
+            "round_to": 0.05
+        },
+        "version": 1,
+        "active": true
+    },
+    {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "profile_code": "estudiante",
+        "zone_origin": "caracas",
+        "zone_destination": "chacao",
+        "formula_key": "lineal",
+        "params": {
+            "base_amount": 1.00,
+            "per_km_amount": 0.25,
+            "currency": "USD",
+            "minimum_amount": 0.50,
+            "discount_percent": 50,
+            "round_to": 0.05
+        },
+        "version": 1,
+        "active": true
+    },
+    {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "profile_code": "adulto_mayor",
+        "zone_origin": "caracas",
+        "zone_destination": "chacao",
+        "formula_key": "lineal",
+        "params": {
+            "base_amount": 1.00,
+            "per_km_amount": 0.25,
+            "currency": "USD",
+            "minimum_amount": 0.60,
+            "discount_percent": 40,
+            "round_to": 0.05
+        },
+        "version": 1,
+        "active": true
+    }
+]

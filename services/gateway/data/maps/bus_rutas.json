@@ -1,0 +1,57 @@
+{
+  "fuente": "Referencia local - BusCaracas/BRT (Wikipedia) y corredores urbanos",
+  "generado_en": "2026-12-01",
+  "lineas": [
+    {
+      "linea": "BRT1",
+      "nombre": "BusCaracas - Línea 7 / BRT (Las Flores - Los Ilustres)",
+      "fuente": "https://es.wikipedia.org/wiki/BusCaracas",
+      "estaciones": [
+        {"nombre": "Las Flores"},
+        {"nombre": "Panteón"},
+        {"nombre": "Socorro"},
+        {"nombre": "La Hoyada"},
+        {"nombre": "El Cristo"},
+        {"nombre": "Roca Tarpeya"},
+        {"nombre": "Presidente Medina"},
+        {"nombre": "INCES"},
+        {"nombre": "Roosevelt"},
+        {"nombre": "La Bandera"},
+        {"nombre": "Los Ilustres"}
+      ]
+    },
+    {
+      "linea": "U1",
+      "nombre": "Corredor Av. Francisco de Miranda (Este-Oeste)",
+      "estaciones": [
+        {"nombre": "Chacao"},
+        {"nombre": "Altamira"},
+        {"nombre": "Los Palos Grandes"},
+        {"nombre": "La California"},
+        {"nombre": "Petare"}
+      ]
+    },
+    {
+      "linea": "U2",
+      "nombre": "Corredor Av. Libertador / Av. Bolívar",
+      "estaciones": [
+        {"nombre": "La Hoyada"},
+        {"nombre": "Bellas Artes"},
+        {"nombre": "Plaza Venezuela"},
+        {"nombre": "Chacaíto"},
+        {"nombre": "Chacao"}
+      ]
+    },
+    {
+      "linea": "U3",
+      "nombre": "Corredor Autopista Valle-Coche",
+      "estaciones": [
+        {"nombre": "Plaza Venezuela"},
+        {"nombre": "La Bandera"},
+        {"nombre": "Los Símbolos"},
+        {"nombre": "El Valle"},
+        {"nombre": "Coche"}
+      ]
+    }
+  ]
+}

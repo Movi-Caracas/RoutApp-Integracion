@@ -1,0 +1,26 @@
+{
+  "Orchestrator": {
+    "role": "Cerebro central, enrutador de tareas, validador de respuestas y gestor de memoria/contexto.",
+    "skills": ["route_task_to_agent", "get_session_context", "validate_output_schema", "handle_fallback_error"]
+  },
+  "GeoAgent": {
+    "role": "Agente Geoespacial y de Rutas",
+    "skills": ["query_postgis_routes", "parse_and_validate_geojson", "calculate_route_metrics", "simplify_geometry"]
+  },
+  "DataAgent": {
+    "role": "Agente de Datos e Infraestructura (Supabase & Redis)",
+    "skills": ["read_supabase_table", "write_batch_records", "cache_get_or_set"]
+  },
+  "UXAgent": {
+    "role": "Agente de Atención y Navegación al Usuario",
+    "skills": ["format_route_instructions", "generate_traffic_alert", "answer_user_faq"]
+  },
+  "QA_MonitorAgent": {
+    "role": "Agente de Monitoreo y Calidad de Datos",
+    "skills": ["detect_anomalous_coordinates", "check_api_latency", "flag_spam_reports"]
+  },
+  "DevAgent": {
+    "role": "Agente DevOps / Asistente de Código",
+    "skills": ["generate_sql_migration", "run_api_health_tests"]
+  }
+}
