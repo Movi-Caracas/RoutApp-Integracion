@@ -1,16 +1,102 @@
 /**
- * Utilidades de autenticación PBKDF2-SHA256 y sesiones HTTP-only para Movi-Caracas.
- * Migrado de movi-unc-piloto/functions/_lib/auth.js hacia el API Gateway Express (Node 18+).
+ * Utilidades de autenticación PBKDF2-SHA256, sesiones HTTP-only y modo demo local
+ * para RoutApp Gateway (discriminación por perfil es_parada).
  */
 import { webcrypto } from 'node:crypto';
 import { supabaseRequest } from './supabase.js';
 
 const cryptoImpl = globalThis.crypto || webcrypto;
 
-export const SESSION_COOKIE = 'movi_session';
+export const SESSION_COOKIE = 'routapp_session';
+export const LEGACY_SESSION_COOKIE = 'movi_session';
 export const SESSION_TTL_SEC = 60 * 60 * 24 * 7; // 7 días
 const PBKDF2_ITERATIONS = 100000;
-const PUBLIC_ROLES = new Set(['estudiante', 'docente', 'passenger', 'pasajero']);
+const PUBLIC_ROLES = new Set(['estudiante', 'docente', 'passenger', 'pasajero', 'conductor']);
+
+// Almacén en memoria para modo demo/offline (cuando Supabase no está configurado)
+const demoUsers = new Map([
+  [
+    'parada@routapp.ve',
+    {
+      id: '00000000-0000-4000-8000-000000000001',
+      cedula: '00000001',
+      correo: 'parada@routapp.ve',
+      nombres: 'Parada Inteligente',
+      apellidos: 'Chacao 01',
+      rol: 'parada',
+      es_parada: true,
+      kiosk_id: '10000000-0000-4000-8000-000000000001',
+      kiosk_code: 'CCS-CHACAO-01',
+      activo: true,
+      plainPassword: 'Parada2026!'
+    }
+  ],
+  [
+    'pasajero@routapp.ve',
+    {
+      id: '00000000-0000-4000-8000-000000000002',
+      cedula: '20111222',
+      correo: 'pasajero@routapp.ve',
+      nombres: 'María',
+      apellidos: 'González',
+      rol: 'pasajero',
+      es_parada: false,
+      kiosk_id: null,
+      kiosk_code: null,
+      activo: true,
+      plainPassword: 'RoutApp2026!'
+    }
+  ],
+  [
+    'conductor@routapp.ve',
+    {
+      id: '00000000-0000-4000-8000-000000000003',
+      cedula: '18333444',
+      correo: 'conductor@routapp.ve',
+      nombres: 'Carlos',
+      apellidos: 'Pérez',
+      rol: 'conductor',
+      es_parada: false,
+      kiosk_id: null,
+      kiosk_code: null,
+      activo: true,
+      plainPassword: 'RoutApp2026!'
+    }
+  ],
+  [
+    'admin@routapp.ve',
+    {
+      id: '00000000-0000-4000-8000-000000000004',
+      cedula: '15555666',
+      correo: 'admin@routapp.ve',
+      nombres: 'Admin',
+      apellidos: 'RoutApp',
+      rol: 'admin',
+      es_parada: false,
+      kiosk_id: null,
+      kiosk_code: null,
+      activo: true,
+      plainPassword: 'Admin2026!'
+    }
+  ]
+]);
+
+// tokenHash -> { sessionId, userId, expiresAtMs }
+const demoSessions = new Map();
+
+export function isSupabaseConfigured() {
+  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+}
+
+export function isDemoAuthEnabled() {
+  if (String(process.env.ROUTAPP_DEMO_AUTH || '').toLowerCase() === 'false') return false;
+  return !isSupabaseConfigured() || String(process.env.ROUTAPP_DEMO_AUTH || '').toLowerCase() === 'true';
+}
+
+export function resolveRedirectTarget(user) {
+  if (!user) return '/login';
+  return user.es_parada ? '/parada' : '/sistema';
+}
 
 function b64uEncode(bytes) {
   return Buffer.from(bytes).toString('base64url');
@@ -94,7 +180,7 @@ export function parseCookieHeader(rawHeader) {
   return out;
 }
 
-export function sessionCookieHeader(token, isHttps = true) {
+export function sessionCookieHeader(token, isHttps = false) {
   const flags = [
     `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
     'Path=/',
@@ -106,7 +192,7 @@ export function sessionCookieHeader(token, isHttps = true) {
   return flags.join('; ');
 }
 
-export function clearSessionCookieHeader(isHttps = true) {
+export function clearSessionCookieHeader(isHttps = false) {
   const flags = [`${SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
   if (isHttps) flags.push('Secure');
   return flags.join('; ');
@@ -114,23 +200,93 @@ export function clearSessionCookieHeader(isHttps = true) {
 
 export function sanitizeUser(row) {
   if (!row) return null;
+  const esParada = Boolean(row.es_parada || row.rol === 'parada');
+  const kioskCode = row.kiosk_code || row.kiosks?.code || null;
   return {
     id: row.id,
-    cedula: row.cedula,
+    cedula: row.cedula || '',
     correo: row.correo,
-    nombres: row.nombres,
-    apellidos: row.apellidos,
-    rol: row.rol,
-    carrera: row.carrera || '',
-    semestre: row.semestre || '',
-    telefono: row.telefono || '',
-    activo: Boolean(row.activo)
+    nombres: row.nombres || '',
+    apellidos: row.apellidos || '',
+    rol: row.rol || (esParada ? 'parada' : 'pasajero'),
+    es_parada: esParada,
+    kiosk_id: row.kiosk_id || null,
+    kiosk_code: kioskCode,
+    activo: row.activo !== false
   };
 }
 
 export function normalizePublicRole(rol) {
-  const r = String(rol || 'estudiante').trim().toLowerCase();
-  return PUBLIC_ROLES.has(r) ? r : 'estudiante';
+  const r = String(rol || 'pasajero').trim().toLowerCase();
+  if (r === 'passenger') return 'pasajero';
+  return PUBLIC_ROLES.has(r) ? r : 'pasajero';
+}
+
+export function findDemoUserByEmail(correo) {
+  return demoUsers.get(String(correo || '').trim().toLowerCase()) || null;
+}
+
+export function findDemoUserById(id) {
+  for (const u of demoUsers.values()) {
+    if (u.id === id) return u;
+  }
+  return null;
+}
+
+export async function createDemoUser({ cedula, correo, nombres, apellidos, rol, password }) {
+  const email = String(correo || '').trim().toLowerCase();
+  if (demoUsers.has(email)) {
+    const err = new Error('DUPLICATE');
+    err.code = 'DUPLICATE';
+    throw err;
+  }
+  for (const existing of demoUsers.values()) {
+    if (existing.cedula === cedula) {
+      const err = new Error('DUPLICATE');
+      err.code = 'DUPLICATE';
+      throw err;
+    }
+  }
+  const passwordHash = await hashPassword(password);
+  const user = {
+    id: cryptoImpl.randomUUID(),
+    cedula,
+    correo: email,
+    nombres,
+    apellidos,
+    rol,
+    es_parada: false, // Registro público siempre es_parada=false
+    kiosk_id: null,
+    kiosk_code: null,
+    activo: true,
+    password_hash: passwordHash
+  };
+  demoUsers.set(email, user);
+  return user;
+}
+
+export async function verifyDemoPassword(password, demoUser) {
+  if (demoUser.password_hash) {
+    return verifyPassword(password, demoUser.password_hash);
+  }
+  return String(password || '') === String(demoUser.plainPassword || '');
+}
+
+export async function createDemoSession(userId) {
+  const token = generateSessionToken();
+  const tokenHash = await sha256Hex(token);
+  demoSessions.set(tokenHash, {
+    sessionId: cryptoImpl.randomUUID(),
+    userId,
+    expiresAtMs: Date.now() + SESSION_TTL_SEC * 1000
+  });
+  return token;
+}
+
+export async function revokeDemoSession(token) {
+  if (!token) return;
+  const tokenHash = await sha256Hex(token);
+  demoSessions.delete(tokenHash);
 }
 
 export async function createServerSession(userId) {
@@ -148,16 +304,31 @@ export async function createServerSession(userId) {
 
 export async function getAuthenticatedUser(cookieHeader) {
   const cookies = parseCookieHeader(cookieHeader);
-  const token = cookies[SESSION_COOKIE];
+  const token = cookies[SESSION_COOKIE] || cookies[LEGACY_SESSION_COOKIE];
   if (!token) return null;
   const tokenHash = await sha256Hex(token);
+
+  // 1) Verificar primero sesión demo en memoria si está activa
+  const mem = demoSessions.get(tokenHash);
+  if (mem) {
+    if (mem.expiresAtMs <= Date.now()) {
+      demoSessions.delete(tokenHash);
+      return null;
+    }
+    const demoUser = findDemoUserById(mem.userId);
+    if (!demoUser || !demoUser.activo) return null;
+    return { sessionId: mem.sessionId, tokenHash, user: sanitizeUser(demoUser), source: 'demo' };
+  }
+
+  // 2) Verificar sesión en Supabase
+  if (!isSupabaseConfigured()) return null;
   const nowIso = new Date().toISOString();
   const res = await supabaseRequest(
-    `/rest/v1/movi_sessions?token_hash=eq.${encodeURIComponent(tokenHash)}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(nowIso)}&select=id,user_id,expires_at,movi_users(id,cedula,correo,nombres,apellidos,rol,carrera,semestre,telefono,activo)&limit=1`
+    `/rest/v1/movi_sessions?token_hash=eq.${encodeURIComponent(tokenHash)}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(nowIso)}&select=id,user_id,expires_at,movi_users(id,cedula,correo,nombres,apellidos,rol,es_parada,kiosk_id,activo,kiosks(code))&limit=1`
   );
   if (!res.ok || !Array.isArray(res.data) || !res.data.length) return null;
   const session = res.data[0];
   const user = session.movi_users;
   if (!user || !user.activo) return null;
-  return { sessionId: session.id, tokenHash, user: sanitizeUser(user) };
+  return { sessionId: session.id, tokenHash, user: sanitizeUser(user), source: 'supabase' };
 }

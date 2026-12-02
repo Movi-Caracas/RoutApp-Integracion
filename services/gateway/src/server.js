@@ -1,37 +1,67 @@
 /**
- * API Gateway de Movi-Caracas para Railway.
- * Gestiona caché Redis, consultas espaciales PostGIS (bbox), ingesta GeoJSON
- * y despacho hacia la IA Orquestadora.
+ * API Gateway Unificado de RoutApp.
+ * Unifica Auth (es_parada), Sistema (MoviCaracas) y Parada Inteligente (PI-INNOVA).
  */
 import express from 'express';
 import cors from 'cors';
 import { cacheGet, cacheSet } from './lib/redis.js';
 import { queryRoutesByBbox, supabaseRequest } from './lib/supabase.js';
 import { processGeoJSONUpload } from './worker.js';
-import { orchestrateTask } from '../../agents/orchestrator/index.js';
+import { orchestrateTask } from './agents/orchestrator/index.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createOccupancyRouter } from './routes/occupancy.js';
 import { createAiRouter } from './routes/ai.js';
 
 const app = express();
-const PORT = Number(process.env.PORT || 3000);
+const PORT = Number(process.env.PORT || 8000);
+const HOST = process.env.HOST || '127.0.0.1';
 const DEFAULT_BBOX = [-67.163238, 10.3403965, -66.6922249, 10.5677411];
+const ALLOWED_ORIGINS = String(
+  process.env.FRONTEND_URL || 'http://127.0.0.1:5173,http://localhost:5173'
+)
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 
-app.use(cors({ origin: process.env.FRONTEND_URL || '*' }));
+app.use(
+  cors({
+    origin(origin, cb) {
+      if (!origin || ALLOWED_ORIGINS.includes('*') || ALLOWED_ORIGINS.includes(origin)) {
+        return cb(null, true);
+      }
+      return cb(null, false);
+    },
+    credentials: true
+  })
+);
 app.use(express.json({ limit: '5mb' }));
 
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'movicaracas-api', timestamp: new Date().toISOString() });
-});
+// Health unificado
+function sendHealth(_req, res) {
+  res.json({
+    ok: true,
+    status: 'ok',
+    service: 'routapp-gateway',
+    surfaces: ['sistema', 'parada'],
+    timestamp: new Date().toISOString()
+  });
+}
 
+app.get('/health', sendHealth);
+app.get('/api/health', sendHealth);
+
+// Rutas Sistema / MoviCaracas
 app.get('/api/routes', async (req, res) => {
   try {
-    const bboxParam = typeof req.query.bbox === 'string'
-      ? req.query.bbox.split(',').map(Number)
-      : DEFAULT_BBOX;
+    const bboxParam =
+      typeof req.query.bbox === 'string'
+        ? req.query.bbox.split(',').map(Number)
+        : DEFAULT_BBOX;
 
     if (bboxParam.length !== 4 || bboxParam.some(Number.isNaN)) {
-      return res.status(400).json({ error: 'Parámetro bbox inválido. Usa minLon,minLat,maxLon,maxLat.' });
+      return res
+        .status(400)
+        .json({ error: 'Parámetro bbox inválido. Usa minLon,minLat,maxLon,maxLat.' });
     }
 
     const cacheKey = `routes:${bboxParam.map((n) => n.toFixed(3)).join(':')}`;
@@ -39,8 +69,13 @@ app.get('/api/routes', async (req, res) => {
     if (cached) return res.json({ source: 'redis-cache', routes: cached });
 
     const dbRes = await queryRoutesByBbox(bboxParam);
+    if (dbRes.offline) {
+      return res.json({ source: 'demo-local', routes: [], bbox: bboxParam });
+    }
     if (!dbRes.ok) {
-      return res.status(dbRes.status).json({ error: dbRes.error, offline: Boolean(dbRes.offline) });
+      return res
+        .status(dbRes.status)
+        .json({ error: dbRes.error, offline: Boolean(dbRes.offline) });
     }
 
     await cacheSet(cacheKey, dbRes.data || [], 60);
@@ -63,11 +98,21 @@ app.post('/api/geojson/upload', async (req, res) => {
 
 app.post('/api/telemetry/batch', async (req, res) => {
   const records = Array.isArray(req.body?.records) ? req.body.records : [];
-  if (!records.length) return res.status(400).json({ error: 'Se requiere records[] no vacío.' });
+  if (!records.length) {
+    return res.status(400).json({ error: 'Se requiere records[] no vacío.' });
+  }
 
-  const dbRes = await supabaseRequest('/rest/v1/user_telemetry', { method: 'POST', body: records });
+  const dbRes = await supabaseRequest('/rest/v1/user_telemetry', {
+    method: 'POST',
+    body: records
+  });
+  if (dbRes.offline) {
+    return res.status(202).json({ inserted: records.length, source: 'demo-local' });
+  }
   if (!dbRes.ok) {
-    return res.status(dbRes.status).json({ error: dbRes.error, offline: Boolean(dbRes.offline) });
+    return res
+      .status(dbRes.status)
+      .json({ error: dbRes.error, offline: Boolean(dbRes.offline) });
   }
   return res.status(201).json({ inserted: records.length });
 });
@@ -85,6 +130,29 @@ app.post('/api/orchestrator', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`[api] Movi-Caracas Gateway escuchando en puerto ${PORT}`);
+// Montaje dinámico del módulo de Parada Inteligente (Agente A3)
+let paradaLoaded = false;
+try {
+  const mod = await import('./parada/index.js');
+  if (typeof mod.createParadaRouter === 'function') {
+    const parada = mod.createParadaRouter();
+    app.use('/api', parada);
+    if (typeof mod.createAdVideosHandler === 'function') {
+      app.use('/ad-videos', mod.createAdVideosHandler());
+    }
+    paradaLoaded = true;
+    console.log('[routapp-gateway] Módulo Parada Inteligente montado en /api');
+  }
+} catch (err) {
+  if (err && err.code !== 'ERR_MODULE_NOT_FOUND') {
+    console.warn('[routapp-gateway] Error cargando módulo Parada:', err.message);
+  } else {
+    console.log('[routapp-gateway] Módulo Parada (A3) aún no presente; continuando solo con Core.');
+  }
+}
+
+export { app, paradaLoaded };
+
+app.listen(PORT, HOST, () => {
+  console.log(`[routapp-gateway] Escuchando en http://${HOST}:${PORT}`);
 });

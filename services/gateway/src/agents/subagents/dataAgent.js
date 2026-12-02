@@ -1,8 +1,8 @@
 /**
  * Subagente 2: DataAgent — Operaciones CRUD de alto volumen en Supabase y caché Redis.
  */
-import { cacheGet, cacheSet } from '../../backend/src/lib/redis.js';
-import { supabaseRequest } from '../../backend/src/lib/supabase.js';
+import { cacheGet, cacheSet } from '../../lib/redis.js';
+import { supabaseRequest } from '../../lib/supabase.js';
 
 export const DataAgent = {
   async read_supabase_table({ table, query_params = 'select=*&limit=50' }) {

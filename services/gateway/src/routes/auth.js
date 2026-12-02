@@ -1,19 +1,28 @@
 /**
- * Rutas Express de autenticación de usuarios (/api/auth/*).
- * Migrado de movi-unc-piloto/functions/api/auth/{login,register,me,logout}.js.
+ * Rutas Express de autenticación unificada de RoutApp (/api/auth/*).
+ * Devuelve user.es_parada y redirect_to ("/parada" | "/sistema" | "/login").
  */
 import express from 'express';
 import {
+  LEGACY_SESSION_COOKIE,
   SESSION_COOKIE,
   clearSessionCookieHeader,
+  createDemoSession,
+  createDemoUser,
   createServerSession,
+  findDemoUserByEmail,
   getAuthenticatedUser,
   hashPassword,
+  isDemoAuthEnabled,
+  isSupabaseConfigured,
   normalizePublicRole,
   parseCookieHeader,
+  resolveRedirectTarget,
+  revokeDemoSession,
   sanitizeUser,
   sessionCookieHeader,
   sha256Hex,
+  verifyDemoPassword,
   verifyPassword
 } from '../lib/auth.js';
 import { supabaseRequest } from '../lib/supabase.js';
@@ -24,8 +33,14 @@ export function createAuthRouter() {
   router.get('/me', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const auth = await getAuthenticatedUser(req.headers.cookie);
-    if (!auth) return res.status(200).json({ authenticated: false, user: null });
-    return res.status(200).json({ authenticated: true, user: auth.user });
+    if (!auth) {
+      return res.status(200).json({ authenticated: false, user: null, redirect_to: '/login' });
+    }
+    return res.status(200).json({
+      authenticated: true,
+      user: auth.user,
+      redirect_to: resolveRedirectTarget(auth.user)
+    });
   });
 
   router.post('/register', async (req, res) => {
@@ -53,6 +68,32 @@ export function createAuthRouter() {
       return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres.' });
     }
 
+    const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+
+    // Modo demo/local si Supabase no está configurado
+    if (!isSupabaseConfigured()) {
+      if (!isDemoAuthEnabled()) {
+        return res.status(503).json({ error: 'Servidor de autenticación no configurado.' });
+      }
+      try {
+        const created = await createDemoUser({ cedula, correo, nombres, apellidos, rol, password });
+        const token = await createDemoSession(created.id);
+        const userPublic = sanitizeUser(created);
+        res.setHeader('Set-Cookie', sessionCookieHeader(token, isHttps));
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(201).json({
+          ok: true,
+          user: userPublic,
+          redirect_to: resolveRedirectTarget(userPublic)
+        });
+      } catch (err) {
+        if (err && err.code === 'DUPLICATE') {
+          return res.status(409).json({ error: 'Ya existe una cuenta registrada con ese correo o cédula.' });
+        }
+        return res.status(500).json({ error: 'No se pudo completar el registro.' });
+      }
+    }
+
     const passwordHash = await hashPassword(password);
     const insertRes = await supabaseRequest('/rest/v1/movi_users', {
       method: 'POST',
@@ -63,6 +104,7 @@ export function createAuthRouter() {
         nombres,
         apellidos,
         rol,
+        es_parada: false, // Registro público siempre crea cuentas de sistema
         carrera,
         semestre,
         telefono,
@@ -84,11 +126,15 @@ export function createAuthRouter() {
 
     const created = Array.isArray(insertRes.data) ? insertRes.data[0] : insertRes.data;
     const token = await createServerSession(created.id);
-    const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+    const userPublic = sanitizeUser(created);
 
     res.setHeader('Set-Cookie', sessionCookieHeader(token, isHttps));
     res.setHeader('Cache-Control', 'no-store');
-    return res.status(201).json({ ok: true, user: sanitizeUser(created) });
+    return res.status(201).json({
+      ok: true,
+      user: userPublic,
+      redirect_to: resolveRedirectTarget(userPublic)
+    });
   });
 
   router.post('/login', async (req, res) => {
@@ -99,42 +145,79 @@ export function createAuthRouter() {
       return res.status(400).json({ error: 'Completa correo y contraseña.' });
     }
 
-    const dbRes = await supabaseRequest(
-      `/rest/v1/movi_users?correo=eq.${encodeURIComponent(correo)}&select=id,cedula,correo,nombres,apellidos,rol,carrera,semestre,telefono,activo,password_hash&limit=1`
-    );
-    if (dbRes.offline) {
+    const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+
+    // 1) Intentar Supabase si está configurado
+    if (isSupabaseConfigured()) {
+      const dbRes = await supabaseRequest(
+        `/rest/v1/movi_users?correo=eq.${encodeURIComponent(correo)}&select=id,cedula,correo,nombres,apellidos,rol,es_parada,kiosk_id,activo,password_hash,kiosks(code)&limit=1`
+      );
+      if (dbRes.ok && Array.isArray(dbRes.data) && dbRes.data.length) {
+        const user = dbRes.data[0];
+        const valid = await verifyPassword(password, user.password_hash);
+        if (!valid) {
+          return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
+        }
+        if (!user.activo) {
+          return res.status(403).json({ error: 'Tu cuenta se encuentra inactiva.' });
+        }
+        const token = await createServerSession(user.id);
+        const userPublic = sanitizeUser(user);
+        res.setHeader('Set-Cookie', sessionCookieHeader(token, isHttps));
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(200).json({
+          ok: true,
+          user: userPublic,
+          redirect_to: resolveRedirectTarget(userPublic)
+        });
+      }
+      if (!isDemoAuthEnabled()) {
+        if (dbRes.offline) {
+          return res.status(503).json({ error: 'Servidor de autenticación no configurado.' });
+        }
+        return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
+      }
+    }
+
+    // 2) Fallback demo/local
+    if (!isDemoAuthEnabled()) {
       return res.status(503).json({ error: 'Servidor de autenticación no configurado.' });
     }
-    if (!dbRes.ok || !Array.isArray(dbRes.data) || !dbRes.data.length) {
+    const demoUser = findDemoUserByEmail(correo);
+    if (!demoUser) {
       return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
     }
-
-    const user = dbRes.data[0];
-    const valid = await verifyPassword(password, user.password_hash);
-    if (!valid) {
+    const validDemo = await verifyDemoPassword(password, demoUser);
+    if (!validDemo) {
       return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
     }
-    if (!user.activo) {
+    if (!demoUser.activo) {
       return res.status(403).json({ error: 'Tu cuenta se encuentra inactiva.' });
     }
-
-    const token = await createServerSession(user.id);
-    const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+    const token = await createDemoSession(demoUser.id);
+    const userPublic = sanitizeUser(demoUser);
     res.setHeader('Set-Cookie', sessionCookieHeader(token, isHttps));
     res.setHeader('Cache-Control', 'no-store');
-    return res.status(200).json({ ok: true, user: sanitizeUser(user) });
+    return res.status(200).json({
+      ok: true,
+      user: userPublic,
+      redirect_to: resolveRedirectTarget(userPublic)
+    });
   });
 
   router.post('/logout', async (req, res) => {
     const cookies = parseCookieHeader(req.headers.cookie);
-    const token = cookies[SESSION_COOKIE];
+    const token = cookies[SESSION_COOKIE] || cookies[LEGACY_SESSION_COOKIE];
     if (token) {
-      const tokenHash = await sha256Hex(token);
-      await supabaseRequest(`/rest/v1/movi_sessions?token_hash=eq.${encodeURIComponent(tokenHash)}`, {
-        method: 'PATCH',
-        headers: { Prefer: 'return=minimal' },
-        body: { revoked_at: new Date().toISOString() }
-      }).catch(() => {});
+      await revokeDemoSession(token);
+      if (isSupabaseConfigured()) {
+        const tokenHash = await sha256Hex(token);
+        await supabaseRequest(`/rest/v1/movi_sessions?token_hash=eq.${encodeURIComponent(tokenHash)}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: { revoked_at: new Date().toISOString() }
+        }).catch(() => {});
+      }
     }
     const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
     res.setHeader('Set-Cookie', clearSessionCookieHeader(isHttps));
