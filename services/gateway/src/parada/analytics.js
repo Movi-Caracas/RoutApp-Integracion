@@ -599,7 +599,7 @@ function buildRealtime(allEvents, ventanaMinutos, catalogMap) {
 }
 
 function buildCalidadDatos(events, diasConDatos) {
-  const tipos = Array.from(new Set(events.map((e) => e.tipo).filter(Boolean))).sort();
+  const tipos = Array.from(new Set(events.map((e) => e.tipo).filter(Boolean))).sort((a, b) => a.localeCompare(b));
   return {
     eventos_totales: events.length,
     eventos_validos: events.length,

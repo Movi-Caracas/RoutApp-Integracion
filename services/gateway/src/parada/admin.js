@@ -21,7 +21,10 @@ function timingSafeStringEqual(a, b) {
 }
 
 function decodeBase32(input) {
-  const clean = String(input || '').toUpperCase().replace(/[\s-]+/g, '').replace(/=+$/g, '');
+  const raw = String(input || '').toUpperCase().replace(/[\s-]+/g, '');
+  let end = raw.length;
+  while (end > 0 && raw[end - 1] === '=') end -= 1;
+  const clean = raw.slice(0, end);
   if (!clean) return null;
   let bits = 0;
   let value = 0;
