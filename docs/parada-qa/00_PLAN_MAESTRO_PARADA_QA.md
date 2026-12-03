@@ -52,11 +52,15 @@
 
 ## 4. Cómo aplicar el Pipeline SambaNova en los Agentes 1, 2 y 3
 
-Antes de modificar archivos complejos de código, los agentes que usen el pipeline deben seguir `.agents/rules/sambanova-pipeline.md`:
-1. Comprobar `http://localhost:4000/health` (o levantar `litellm --config .sambanova-eval/litellm_config.yaml --port 4000`).
-2. Copiar el archivo objetivo a `.sambanova-eval/target_code.txt`.
-3. Ejecutar `npx promptfoo@latest eval -c .sambanova-eval/promptfooconfig.yaml -o .sambanova-eval/results.json`.
-4. Seleccionar la propuesta ganadora (`pass: true`, cumpliendo las 5 métricas: formato limpio, integridad, manejo de errores, funciones ≤30 líneas, cero dependencias fantasma) y aplicarla al archivo original.
+Antes de modificar archivos complejos de código, los agentes que usen el pipeline deben seguir `.agents/rules/sambanova-pipeline.md` y `.agents/rules/opencode-startup.md`:
+1. Comprobar `http://localhost:4000/health/liveliness` (o levantar `.\start-opencode.ps1` / `litellm --config .sambanova-eval/litellm_config.yaml --port 4000`).
+2. Para **evitar colisiones en paralelo**, cada agente usa sus propios archivos temporales (`a1`, `a2`, `a3`):
+   - Copiar el archivo objetivo a `.sambanova-eval/target_code_a<N>.txt`.
+   - Ejecutar `promptfoo` pasando su brief y salida propios:
+     ```powershell
+     npx promptfoo@latest eval -c .sambanova-eval/promptfooconfig.yaml --var brief=file://../docs/parada-qa/AGENTE_<N>_....md --var codigo=file://target_code_a<N>.txt -o .sambanova-eval/results_a<N>.json
+     ```
+3. Seleccionar la propuesta ganadora (`pass: true`, cumpliendo las 5 métricas: formato limpio, integridad, manejo de errores, funciones ≤30 líneas, cero dependencias fantasma) y aplicarla al archivo original.
 
 ---
 

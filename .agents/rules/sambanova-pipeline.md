@@ -78,10 +78,11 @@ tests:
 
 ## 3. Protocolo de Ejecución del Agente (Paso a Paso)
 Cada vez que te solicite arreglar un archivo usando SambaNova:
-1. **Verificar servidor:** Comprueba si el proxy de LiteLLM responde en `http://localhost:4000/health`. Si no está activo, levántalo en segundo plano ejecutando:
-   `litellm --config .sambanova-eval/litellm_config.yaml --port 4000 &`
-2. **Preparar entrada:** Copia el contenido del archivo con errores que te indique dentro de `.sambanova-eval/target_code.txt`.
+1. **Verificar servidor:** Comprueba si el proxy de LiteLLM responde en `http://localhost:4000/health/liveliness`. Si no está activo, levántalo en segundo plano ejecutando:
+   `litellm --config .sambanova-eval/litellm_config.yaml --port 4000`
+2. **Preparar entrada (aislada si hay agentes en paralelo):** Copia el contenido del archivo a modificar en `.sambanova-eval/target_code.txt` (o `target_code_<agente>.txt` si corren varios agentes en paralelo) y asegúrate de apuntar `brief` al brief de la tarea actual.
 3. **Ejecutar carrera en paralelo:** Corre en la terminal:
    `npx promptfoo@latest eval -c .sambanova-eval/promptfooconfig.yaml -o .sambanova-eval/results.json`
-4. **Seleccionar ganador:** Lee `.sambanova-eval/results.json`, filtra las respuestas que aprobaron (`pass: true`) todas las aserciones y elige la solución más limpia y completa. Si alguna instancia falló por límite de cuota gratuita (HTTP 429), descártala y toma la mejor de las restantes.
+   *(En ejecución multi-agente paralela, evita colisiones usando `-o .sambanova-eval/results_<agente>.json` y `--var brief=file://../<ruta-brief> --var codigo=file://target_code_<agente>.txt`.)*
+4. **Seleccionar ganador:** Lee el archivo `results*.json`, filtra las respuestas que aprobaron (`pass: true`) todas las aserciones y elige la solución más limpia y completa. Si alguna instancia falló por límite de cuota gratuita (HTTP 429), descártala y toma la mejor de las restantes.
 5. **Aplicar y verificar:** Aplica el código ganador en el archivo original del proyecto, ejecuta los tests o linters locales para confirmar que compila y muéstrame un resumen breve de qué instancia ganó y por qué.

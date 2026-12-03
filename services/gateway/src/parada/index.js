@@ -9,7 +9,10 @@ import { fileURLToPath } from 'node:url';
 import { DESTINOS, TOTEM_ORIGEN, loadRoadGraph } from './routing.js';
 import { loadPlacesDirectory, queryPlaces } from './places.js';
 import { checkOllamaHealth, handleParadaChat, resolveOllamaServerConfig } from './chat.js';
+import crypto from 'node:crypto';
 import { ParadaAnalytics } from './analytics.js';
+import { createParadaAdminRouter } from './admin.js';
+import { getAuthenticatedUser } from '../lib/auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GATEWAY_ROOT = path.resolve(__dirname, '..', '..');
@@ -21,6 +24,24 @@ function resolveFirstExisting(candidates) {
     if (fs.existsSync(c)) return c;
   }
   return valid[0] || null;
+}
+
+async function buildTrackedEvent(req) {
+  const body = req.body && typeof req.body === 'object' ? { ...req.body } : {};
+  if (!body.usuario) {
+    try {
+      const auth = await getAuthenticatedUser(req.headers?.cookie);
+      if (auth?.user?.id) {
+        body.usuario = auth.user.id;
+      } else {
+        const raw = `${req.ip || ''}|${req.headers?.['user-agent'] || ''}`;
+        body.usuario = `guest-${crypto.createHash('sha256').update(raw).digest('base64url').slice(0, 16)}`;
+      }
+    } catch {
+      body.usuario = 'anonimo';
+    }
+  }
+  return body;
 }
 
 function readJsonCached(cacheMap, filePath) {
@@ -75,7 +96,7 @@ export function createParadaRouter({ dataDir, adVideosDir } = {}) {
   const graph = loadedMap ? loadedMap.graph : null;
   const rawMap = loadedMap ? loadedMap.raw : null;
   const lugares = loadPlacesDirectory(placesFile);
-  const analytics = new ParadaAnalytics(analyticsFile);
+  const analytics = new ParadaAnalytics(analyticsFile, { adsFile });
 
   const readDolar = () => {
     if (!fs.existsSync(dolarFile)) return null;
@@ -222,14 +243,21 @@ export function createParadaRouter({ dataDir, adVideosDir } = {}) {
     res.status(204).end();
   });
 
-  router.post('/analitica/evento', (req, res) => {
-    const saved = analytics.record(req.body);
-    res.status(201).json({ ok: true, evento: saved });
+  router.post('/analitica/evento', async (req, res) => {
+    try {
+      const payload = await buildTrackedEvent(req);
+      const saved = analytics.record(payload);
+      return res.status(201).json({ ok: true, evento: saved });
+    } catch {
+      return res.status(400).json({ error: 'Evento analítico inválido.' });
+    }
   });
 
   router.get('/analitica/resumen', (_req, res) => {
     res.json(analytics.summary());
   });
+
+  router.use('/admin', createParadaAdminRouter({ analytics }));
 
   return router;
 }

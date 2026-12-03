@@ -1582,8 +1582,54 @@ function debeEscucharTrasRespuesta(texto: string, contexto = false): boolean {
   return contexto || esperaRespuestaTexto(texto);
 }
 
-export function LauraChat({ lang, userName, a11y, onA11yChange, onLangChange, ocultaPorAnuncio = false, sobreAnuncio = false }: { lang: Lang; userName?: string; a11y?: { lenguaSenas?: boolean; altoContraste?: boolean; narracion?: boolean; alertasVisuales?: boolean }; onA11yChange?: (patch: any) => void; onLangChange?: (l: Lang) => void; ocultaPorAnuncio?: boolean; sobreAnuncio?: boolean }) {
+const TEXTO_ERROR = 'No pude conectar con Laura. Intenta de nuevo.';
+
+// Fallback de texto del overlay: escribe a Laura y muestra la respuesta de POST /api/chat.
+function TextoLaura({ lang, nombre }: { lang: Lang; nombre?: string }) {
+  const [texto, setTexto] = useState('');
+  const [mensajes, setMensajes] = useState<ChatMessage[]>([]);
+  const [enviando, setEnviando] = useState(false);
+
+  async function enviarTexto(e: { preventDefault: () => void }) {
+    e.preventDefault();
+    const contenido = texto.trim();
+    if (!contenido || enviando) return;
+    const conUsuario: ChatMessage[] = [...mensajes, { role: 'user', content: contenido }];
+    setMensajes(conUsuario);
+    setTexto('');
+    setEnviando(true);
+    try {
+      const ctx: ChatMessage[] = nombre ? [{ role: 'system', content: `El usuario se llama ${nombre}.` }] : [];
+      const r = await sendChat([...ctx, ...conUsuario]);
+      setMensajes([...conUsuario, { role: 'assistant', content: String(r?.respuesta || '') }]);
+    } catch {
+      setMensajes([...conUsuario, { role: 'assistant', content: TEXTO_ERROR }]);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const etiqueta = loc(lang, 'Escribe a Laura', 'Write to Laura', 'Escreva à Laura');
+  return (
+    <div className="laura-text-chat" style={{ width: 'min(520px, 100%)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {mensajes.length > 0 ? (
+        <div aria-live="polite" style={{ maxHeight: 160, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {mensajes.slice(-6).map((m, i) => (
+            <p key={i} data-role={m.role} style={{ margin: 0, padding: '8px 12px', borderRadius: 12, color: '#fff', fontSize: 14, alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', background: m.role === 'user' ? 'rgba(0,115,255,.85)' : 'rgba(2,8,23,.75)' }}>{m.content}</p>
+          ))}
+        </div>
+      ) : null}
+      <form onSubmit={(e) => void enviarTexto(e)} style={{ display: 'flex', gap: 8 }}>
+        <input type="text" value={texto} onChange={(e) => setTexto(e.target.value)} disabled={enviando} placeholder={etiqueta} aria-label={etiqueta} maxLength={500} style={{ flex: 1, minHeight: 44, padding: '0 14px', borderRadius: 999, border: '1px solid rgba(255,255,255,.3)', background: 'rgba(2,8,23,.8)', color: '#fff' }} />
+        <button type="submit" disabled={enviando || !texto.trim()} style={{ minHeight: 44, padding: '0 18px', borderRadius: 999, border: 'none', background: '#0073FF', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>{enviando ? '…' : loc(lang, 'Enviar', 'Send', 'Enviar')}</button>
+      </form>
+    </div>
+  );
+}
+export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yChange, onLangChange, ocultaPorAnuncio = false, sobreAnuncio = false }: { lang: Lang; userName?: string; autenticado?: boolean; a11y?: { lenguaSenas?: boolean; altoContraste?: boolean; narracion?: boolean; alertasVisuales?: boolean }; onA11yChange?: (patch: any) => void; onLangChange?: (l: Lang) => void; ocultaPorAnuncio?: boolean; sobreAnuncio?: boolean }) {
   const [open, setOpen] = useState(true);
+  const autenticadoRef = useRef(autenticado);
+  autenticadoRef.current = autenticado;
   const [historial, setHistorial] = useState<ChatMessage[]>([]);
   const [ocupado, setOcupado] = useState(false);
   const [escuchando, setEscuchando] = useState(false);
@@ -1927,7 +1973,7 @@ export function LauraChat({ lang, userName, a11y, onA11yChange, onLangChange, oc
     if (greetedRef.current) return;
     let conToken = false;
     try { conToken = !!localStorage.getItem('totem.token'); } catch {}
-    if (conToken) return;
+    if (conToken || autenticadoRef.current) return;
     greetedRef.current = true;
     const t = window.setTimeout(() => hablarSaludoAcceso(), 1400);
     return () => window.clearTimeout(t);
@@ -1989,7 +2035,7 @@ export function LauraChat({ lang, userName, a11y, onA11yChange, onLangChange, oc
         reactivarEscucha(true, 250);
       }, false, vozBienvenida);
     };
-    const onPromptLogin = () => hablarSaludoAcceso();
+    const onPromptLogin = () => { if (!autenticadoRef.current) hablarSaludoAcceso(); };
     document.addEventListener('totem:laura:welcome', onWelcome as EventListener);
     document.addEventListener('totem:laura:prompt-login', onPromptLogin as EventListener);
     return () => {
@@ -3487,6 +3533,13 @@ export function LauraChat({ lang, userName, a11y, onA11yChange, onLangChange, oc
     />
   );
 
+  // El dock baja al borde inferior para no tapar la última tarjeta del carrusel de eventos.
+  const anclarDock = useCallback((el: HTMLElement | null) => {
+    if (!el || el.closest('.is-confirm-reg, .sobre-anuncio')) return;
+    el.style.setProperty('bottom', '12px', 'important');
+    el.style.setProperty('right', '12px', 'important');
+  }, []);
+
   return (
     <>
       {open ? (
@@ -3497,7 +3550,7 @@ export function LauraChat({ lang, userName, a11y, onA11yChange, onLangChange, oc
             ) : null}
 
             {modo === 'dock' ? (
-              <section className="laura-stage is-dock is-mini" data-minimized={minimized}>
+              <section className="laura-stage is-dock is-mini" data-minimized={minimized} ref={anclarDock}>
                 <div
                   className="laura-mini"
                   role="button"
@@ -3523,7 +3576,7 @@ export function LauraChat({ lang, userName, a11y, onA11yChange, onLangChange, oc
               </section>
             ) : (
               <section className="laura-stage is-focus">
-                <button type="button" className="laura-close" aria-label={lang === 'en' ? 'Minimize' : 'Minimizar'} onClick={() => setMinimized(true)}>–</button>
+                <button type="button" className="laura-close" style={{ top: 'auto', bottom: 24, right: 24 }} aria-label={lang === 'en' ? 'Minimize' : 'Minimizar'} onClick={() => setMinimized(true)}>–</button>
                 <div className="laura-hero">
                   <div className="laura-name">{s.title}</div>
                   <AiAuroraBlob size={240} variant={escuchando ? "listening" : hablando ? "speaking" : ocupado ? "thinking" : "pulse"} isListening={escuchando || hablando || ocupado} enableMouseInteraction={false} showBorder={true} color1={blobColors.c1} color2={blobColors.c2} brightness={1.08} speed={0.85} scale={1.0} />
@@ -3541,6 +3594,7 @@ export function LauraChat({ lang, userName, a11y, onA11yChange, onLangChange, oc
                   {quickTutorial}
                   {quickConfirmReg}
                 </div>
+                <TextoLaura lang={lang} nombre={firstName || userName} />
                 <div className="laura-controls">
                   {(hablando || ocupado) ? (
                     <button type="button" onClick={() => interrumpir('botón detener')} title={lang === 'en' ? 'Interrupt Laura' : 'Interrumpir a Laura'} aria-label={lang === 'en' ? 'Interrupt Laura' : 'Interrumpir a Laura'} className="laura-mic-btn is-stop">

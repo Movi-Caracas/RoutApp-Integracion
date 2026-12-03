@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+﻿import { useEffect, useState, type ReactNode } from 'react';
 import type { Lang, ModalState, NearbyPlace } from '../data/types';
 import { getI18n, pick } from '../data/i18n';
 import { EVENTS_DATA } from '../data/events';
@@ -170,6 +170,7 @@ export function InfoModal({ modal, lang, onClose, onGoToDestination, onGoToRoute
           <button
             type="button"
             onClick={onClose}
+            aria-label="Cerrar"
             className="modal-close nx-modal-close w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm border cursor-pointer"
           >
             <Icon name="close" className="w-3.5 h-3.5" />

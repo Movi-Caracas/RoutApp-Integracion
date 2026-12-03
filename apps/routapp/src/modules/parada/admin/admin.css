@@ -434,3 +434,6 @@
 @media (prefers-reduced-motion: reduce) {
   .routapp-parada, .routapp-parada *, .routapp-parada *::before, .routapp-parada *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Logo RutApp blanco: contenedor azul marino para que sea visible */
+.routapp-parada .ad-login-logo-wrap:not(.ad-login-logo-wrap--mincyt) { background: linear-gradient(180deg, #06245e, #031844); border: 1px solid rgba(120,170,220,.35); min-width: 96px; min-height: 58px; }

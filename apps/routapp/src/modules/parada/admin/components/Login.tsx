@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Lock, ShieldCheck } from 'lucide-react';
 
 const BASE = import.meta.env.BASE_URL || '/ui/';
@@ -13,14 +13,14 @@ export function Login({ msg, onLogin, busy }: { msg?: string; onLogin: (u: strin
       <div className="ad-login-card">
         <div className="ad-login-brand">
           <div className="ad-login-logo-wrap">
-            <img src={`${BASE}assets/RutApp-Large.png`} alt="RutApp Parada" className="ad-login-logo-fdl" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+            <img src={`${BASE}assets/RutApp-Large.png`} alt="RoutApp Parada" className="ad-login-logo-fdl" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
           </div>
           <div className="ad-login-logo-wrap ad-login-logo-wrap--mincyt">
             <img src={`${BASE}assets/mincyt.webp`} alt="MINCYT" className="ad-login-logo-mincyt" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
           </div>
         </div>
         <div className="ad-login-head">
-          <span className="ad-eyebrow"><ShieldCheck size={14} /> RutApp Parada</span>
+          <span className="ad-eyebrow"><ShieldCheck size={14} /> RoutApp Parada</span>
           <h1>Observatorio de Analítica</h1>
           <p>Panel profesional de comportamiento, rutas y rendimiento publicitario. Acceso restringido a administradores autorizados.</p>
         </div>

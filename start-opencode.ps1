@@ -2,7 +2,27 @@ $ErrorActionPreference = "Stop"
 
 $HealthUrl = "http://localhost:4000/health/liveliness"
 $LiteLLMConfig = Join-Path $PSScriptRoot ".sambanova-eval\litellm_config.yaml"
+$EnvFile = Join-Path $PSScriptRoot ".env"
 $LiteLLMProcess = $null
+
+function Import-DotEnv {
+    param([string]$Path)
+    if (-not (Test-Path $Path)) { return }
+    foreach ($line in Get-Content -Path $Path) {
+        $trimmed = $line.Trim()
+        if (-not $trimmed -or $trimmed.StartsWith("#")) { continue }
+        $idx = $trimmed.IndexOf("=")
+        if ($idx -lt 1) { continue }
+        $key = $trimmed.Substring(0, $idx).Trim()
+        $val = $trimmed.Substring($idx + 1).Trim()
+        if (($val.StartsWith('"') -and $val.EndsWith('"')) -or ($val.StartsWith("'") -and $val.EndsWith("'"))) {
+            $val = $val.Substring(1, $val.Length - 2)
+        }
+        [Environment]::SetEnvironmentVariable($key, $val, "Process")
+    }
+}
+
+Import-DotEnv -Path $EnvFile
 
 function Test-LiteLLMReady {
     try {

@@ -6,18 +6,25 @@ Usa el **Prompt Maestro** si lanzas desde un orquestador (Antigravity / `/teamwo
 
 ## Opción A — Prompt Maestro (1 solo disparo para orquestador)
 
+> **Modelo recomendado para este chat orquestador:** **Claude Sonnet (Medium/High)** para mejor equilibrio velocidad/cuota, o **Claude Opus** si prefieres rigor máximo.
+
 ```text
 Lee `docs/parada-qa/README.md` y `docs/parada-qa/00_PLAN_MAESTRO_PARADA_QA.md`.
 Antes de delegar, verifica `http://localhost:4000/health/liveliness` según `.agents/rules/opencode-startup.md`.
 
-Ejecuta en PARALELO la Fase 1 respetando estrictamente la propiedad exclusiva de archivos:
+Configuración óptima de modelos al invocar subagentes:
+- Subagente 1 (Backend Admin + Supabase): modelo fuerte (`inherit` o `pro`, por manejo de contratos y `supabase_mcp`).
+- Subagentes 2 y 3 (Laura + UI/CSS/A11y): `inherit`.
+- Subagente `browser` dentro de la Fase 2 (QA visual): `flash`.
+
+Ejecuta en PARALELO la Fase 1 respetando estrictamente la propiedad exclusiva de archivos (si usas `promptfoo`, aísla tus temporales por agente con `--var brief=... --var codigo=file://target_code_a<N>.txt -o .sambanova-eval/results_a<N>.json`):
 - Subagente 1: sigue `docs/parada-qa/AGENTE_1_ADMIN_BACKEND_Y_SUPABASE.md` (usa `supabase_mcp` + pipeline `.agents/rules/sambanova-pipeline.md`).
 - Subagente 2: sigue `docs/parada-qa/AGENTE_2_LAURA_CHAT_Y_AUTH.md` (usa pipeline `.agents/rules/sambanova-pipeline.md`).
 - Subagente 3: sigue `docs/parada-qa/AGENTE_3_UI_LOGOS_CONTRASTE_Y_A11Y.md` (usa `context7` si necesitas docs de CSS/Tailwind/React + pipeline SambaNova).
 
 Cada subagente debe actualizar su fila en `docs/parada-qa/STATUS.md` al terminar.
 Cuando los 3 terminen, lanza la Fase 2:
-- Subagente 4: sigue `docs/parada-qa/AGENTE_4_QA_BROWSER_Y_DEPLOY.md` (amplía `scripts/verify_integration.mjs`, corre `npm run build:app` y `npm run verify`, ejecuta QA visual con `browser`/`playwright` en `http://127.0.0.1:5173/parada` y `/parada/admin`, y revisa variables/estado con `railway_mcp` sin desplegar a producción).
+- Subagente 4: sigue `docs/parada-qa/AGENTE_4_QA_BROWSER_Y_DEPLOY.md` (amplía `scripts/verify_integration.mjs`, corre `npm run build:app` y `npm run verify`, ejecuta QA visual con el subagente `browser` en modelo `flash` o MCP `playwright` en `http://127.0.0.1:5173/parada` y `/parada/admin`, y revisa variables/estado con `railway_mcp` sin desplegar a producción).
 ```
 
 ---

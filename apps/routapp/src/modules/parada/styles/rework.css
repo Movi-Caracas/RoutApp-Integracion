@@ -2300,3 +2300,51 @@ body.theme-night .nx-dest-eyebrow .routapp-parada { --nx-accent: #3b9eff; }
 @media (prefers-reduced-motion: reduce) {
   .routapp-parada .sec-panel, .routapp-parada .a11y-panel, .routapp-parada .debug-panel, .routapp-parada .nx-tools-panel, .routapp-parada .nx-cmd-panel, .routapp-parada .sec-backdrop, .routapp-parada .logout-confirm-backdrop, .routapp-parada .nx-cmd-overlay { animation: none !important; }
 }
+
+/* ==========================================================================
+   QA Parada (Agente 3): logos, contraste AA, truncamiento, panel a11y
+   ========================================================================== */
+/* Logo RutApp-Large.png es blanco/transparente: fondo azul marino, nunca blanco */
+.routapp-parada .logo-medallion,
+.routapp-parada .header-shell .logo-medallion,
+.routapp-parada .lock-brand .logo-medallion {
+  background: linear-gradient(180deg, #06245e, #031844) !important;
+  border-color: rgba(120, 170, 220, .35) !important;
+}
+.routapp-parada .logo-medallion img { min-width: 48px; }
+
+/* Header: el fondo siempre es oscuro => texto claro en ambos temas */
+.routapp-parada .header-shell .nx-weather-copy strong,
+.routapp-parada .header-shell .nx-clock { color: #f6fbff !important; }
+.routapp-parada .header-shell .nx-weather-copy small,
+.routapp-parada .header-shell .nx-clock small { color: #c2d7e5 !important; }
+.routapp-parada .header-shell .nx-weather-icon { color: #f6fbff; background: rgba(12, 38, 72, .72); }
+
+/* Modo activo (Caminando, etc.): texto claro sobre azul marino */
+.routapp-parada .nx-mode-grid > button.ring-2,
+.routapp-parada .nx-mode-grid > button.ring-2 .nx-eyebrow,
+.routapp-parada .nx-mode-grid > button.ring-2 .nx-num { color: #f6fbff !important; }
+.routapp-parada .nx-mode-grid > button.ring-2 { background: #06245e !important; }
+
+/* Tarjetas de destino: permitir 2 lineas en vez de truncar (PLAZA VENEZUELA) */
+.routapp-parada .dest-pill-label {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+}
+
+/* Mapa: evitar que badges absolutos se pisen con la etiqueta de origen */
+.routapp-parada .nx-map-shell .glass-panel > .flex.items-center.justify-between { flex-wrap: wrap; row-gap: 4px; }
+.routapp-parada .nx-map-shell .glass-panel > .flex.items-center.justify-between > span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Panel de accesibilidad: cuerpo scrolleable + pie siempre visible (1280x800) */
+.routapp-parada .a11y-panel { max-height: min(86vh, calc(100dvh - 32px)) !important; padding-bottom: 0 !important; }
+.routapp-parada .a11y-head { position: sticky; top: 0; z-index: 2; background: var(--nx-surface-solid); padding: 4px 0; }
+.routapp-parada .a11y-actions {
+  position: sticky; bottom: 0; z-index: 2;
+  background: var(--nx-surface-solid);
+  padding: 10px 0 12px; margin-top: 4px;
+  border-top: 1px solid var(--nx-line);
+}

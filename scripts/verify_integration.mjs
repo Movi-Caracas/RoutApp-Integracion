@@ -44,8 +44,8 @@ class CookieJar {
   }
 }
 
-async function request(path, { method = 'GET', body, jar } = {}) {
-  const headers = { Accept: 'application/json' };
+async function request(path, { method = 'GET', body, jar, headers: extraHeaders } = {}) {
+  const headers = { Accept: 'application/json', ...(extraHeaders || {}) };
   const cookieHeader = jar?.header();
   if (cookieHeader) headers.Cookie = cookieHeader;
   let payload;
@@ -167,6 +167,28 @@ async function main() {
     const meAfter = await request('/api/auth/me', { jar: paradaJar });
     assert(meAfter.status === 200 && meAfter.json?.authenticated === false,
       `Se esperaba authenticated === false tras logout, recibido: ${meAfter.text}`);
+  }));
+
+  // 7. Parada Admin APIs (401 sin token, login 200, analitica y users 200)
+  results.push(await runCheck('7. Parada Admin APIs (/api/admin/login, /api/admin/analitica, /api/admin/users)', async () => {
+    const unauth = await request('/api/admin/analitica');
+    assert(unauth.status === 401, `Se esperaba 401 sin token, recibido: ${unauth.status}`);
+
+    const usuario = process.env.TOTEM_ADMIN_USER || 'analista';
+    const clave = process.env.TOTEM_ADMIN_PASSWORD || 'analista1';
+    const login = await request('/api/admin/login', {
+      method: 'POST',
+      body: { usuario, clave, code: '' },
+    });
+    assert(login.status === 200 && typeof login.json?.token === 'string' && login.json.token.length > 0,
+      `POST /api/admin/login devolvió ${login.status}: ${login.text}`);
+
+    const authHeaders = { Authorization: `Bearer ${login.json.token}` };
+    const analitica = await request('/api/admin/analitica', { headers: authHeaders });
+    assert(analitica.status === 200 && analitica.json, `GET /api/admin/analitica devolvió ${analitica.status}: ${analitica.text}`);
+
+    const users = await request('/api/admin/users', { headers: authHeaders });
+    assert(users.status === 200 && Array.isArray(users.json?.users), `GET /api/admin/users devolvió ${users.status}: ${users.text}`);
   }));
 
   const passed = results.filter(Boolean).length;

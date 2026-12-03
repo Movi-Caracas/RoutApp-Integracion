@@ -180,8 +180,9 @@ export default function App({ unifiedUser = null, onUnifiedLogout }: ParadaAppPr
   }, []);
 
   const pedirSaludoAcceso = useCallback(() => {
+    if (unifiedUser) return; // ya autenticado: Laura no pide login/registro/invitado
     window.setTimeout(() => document.dispatchEvent(new CustomEvent('totem:laura:prompt-login')), 700);
-  }, []);
+  }, [unifiedUser]);
 
   // Presencia detectada en reposo/lock (rostro o sensor ultrasónico): retira anuncio si está abierto y reinicia inactividad para que no vuelva a aparecer mientras haya alguien cerca.
   const onLockFacePresence = useCallback(() => {
@@ -642,7 +643,7 @@ export default function App({ unifiedUser = null, onUnifiedLogout }: ParadaAppPr
   // y no puede quedar un segundo widget flotante.
   const lauraWidget = (
     <Portal key="laura" className="laura-portal-host">
-      <LauraChat lang={lang} userName={userName} a11y={a11y} onA11yChange={setA11y} onLangChange={cambiarLang} ocultaPorAnuncio={adOpen && !lauraSobreAnuncio} sobreAnuncio={adOpen && lauraSobreAnuncio} />
+      <LauraChat lang={lang} userName={userName} autenticado={!!unifiedUser} a11y={a11y} onA11yChange={setA11y} onLangChange={cambiarLang} ocultaPorAnuncio={adOpen && !lauraSobreAnuncio} sobreAnuncio={adOpen && lauraSobreAnuncio} />
     </Portal>
   );
 
