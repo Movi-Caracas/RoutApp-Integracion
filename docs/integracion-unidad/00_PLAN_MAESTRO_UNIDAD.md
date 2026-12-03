@@ -97,3 +97,4 @@ Dejar lista, simulada y verificada la integración de hardware real en **RoutApp
 - [`AGENTE_4_SIMULACION_QA_Y_DEPLOY.md`](./AGENTE_4_SIMULACION_QA_Y_DEPLOY.md) — Instrucciones ejecutables para Agente 4.
 - [`GUIA_PRUEBAS_SIMULACION.md`](./GUIA_PRUEBAS_SIMULACION.md) — Guion paso a paso de pruebas en simulación antes de ir a la unidad.
 - [`CHECKLIST_PRUEBA_EN_UNIDAD.md`](./CHECKLIST_PRUEBA_EN_UNIDAD.md) — Checklist operativo de campo dentro del autobús (criterio GO / NO-GO).
+- [`BRIEF_UBICACION_REAL_Y_MAPA_LIMPIO.md`](./BRIEF_UBICACION_REAL_Y_MAPA_LIMPIO.md) — Brief Fase 2.1 adaptado al ecosistema **SambaNova + LiteLLM + Promptfoo + MCPs (`supabase_mcp`, `railway_mcp`, `chrome_devtools`)** (GPS real del dispositivo, ubicación real del usuario para ruteo y mapa limpio sin saturación).

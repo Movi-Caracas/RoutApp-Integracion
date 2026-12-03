@@ -1,0 +1,22 @@
+{
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "bradlc.vscode-tailwindcss",
+    "csstools.postcss",
+    "sonarsource.sonarlint-vscode",
+    "ms-python.python",
+    "redhat.vscode-yaml",
+    "tamasfe.even-better-toml",
+    "mikestead.dotenv",
+    "christian-kohler.path-intellisense",
+    "dsznajder.es7-react-js-snippets",
+    "mtxr.sqltools",
+    "mtxr.sqltools-driver-pg",
+    "humao.rest-client",
+    "yzhang.markdown-all-in-one",
+    "eamodio.gitlens",
+    "usernamehw.errorlens",
+    "ms-vscode.powershell"
+  ]
+}

@@ -11,3 +11,5 @@ __pycache__/
 Thumbs.db
 services/gateway/data/analytics/admin-direct.token
 services/gateway/data/logs/
+.sambanova-eval/
+supabase/.temp/
