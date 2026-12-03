@@ -13,9 +13,9 @@ export function parseCoordsInput(value: string): { lat: number; lng: number } | 
   const trimmed = String(value || '').trim();
   const match = trimmed.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
   if (!match) return null;
-  const lat = parseFloat(match[1]);
-  const lng = parseFloat(match[2]);
-  if (isNaN(lat) || isNaN(lng)) return null;
+  const lat = Number.parseFloat(match[1]);
+  const lng = Number.parseFloat(match[2]);
+  if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
   if (lat >= 10.25 && lat <= 10.65 && lng >= -67.25 && lng <= -66.6) {
     return { lat, lng };
   }
@@ -108,7 +108,7 @@ export function useUnifiedRouteSearch(
       setTotalCatalog(cat.total_rutas);
       setTotalParadas(cat.total_paradas);
       setLoadingCatalog(false);
-    });
+    }).catch(() => { setLoadingCatalog(false); });
   }, [enabled]);
 
   // Handle geocode fetching with debounce

@@ -14,7 +14,7 @@ import {
 import { fetchGeocode, normSearch, parseCoordsInput } from '../../../shared/geo';
 
 function fmtWalk(m) {
-  if (m == null || isNaN(m)) return '0 m';
+  if (m == null || Number.isNaN(Number(m))) return '0 m';
   return m >= 1000
     ? `${(m / 1000).toFixed(1).replace('.', ',')} km`
     : `${Math.round(m || 0)} m`;
@@ -275,16 +275,17 @@ export default function TripPlannerPanel({
               {originOpen && originResults.length > 0 && (
                 <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: '6px', marginTop: '4px', zIndex: 20, maxHeight: '160px', overflowY: 'auto', boxShadow: '0 4px 12px rgba(0,0,0,0.2)' }}>
                   {originResults.map((item) => (
-                    <div
+                    <button
+                      type="button"
                       key={item.id}
                       onClick={() => handleSelectOriginItem(item)}
-                      style={{ padding: '8px 10px', fontSize: '12px', cursor: 'pointer', borderBottom: '1px solid var(--line)' }}
+                      style={{ width: '100%', textAlign: 'left', border: 'none', background: 'transparent', padding: '8px 10px', fontSize: '12px', cursor: 'pointer', borderBottom: '1px solid var(--line)' }}
                       onMouseEnter={(e) => e.currentTarget.style.background = 'var(--card2)'}
                       onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                     >
                       <div style={{ fontWeight: 500, color: 'var(--ink)' }}>{item.name}</div>
                       {item.address && <div style={{ fontSize: '11px', color: 'var(--muted)' }}>{item.address}</div>}
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -326,16 +327,17 @@ export default function TripPlannerPanel({
                 <div style={{ padding: '10px 12px', fontSize: '13px', color: 'var(--muted)' }}>Buscando destinos...</div>
               )}
               {!destLoading && destResults.map((item) => (
-                <div
+                <button
+                  type="button"
                   key={item.id}
                   onClick={() => handleSelectDestItem(item)}
-                  style={{ padding: '10px 12px', fontSize: '13px', cursor: 'pointer', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: '2px' }}
+                  style={{ width: '100%', textAlign: 'left', border: 'none', background: 'transparent', padding: '10px 12px', fontSize: '13px', cursor: 'pointer', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: '2px' }}
                   onMouseEnter={(e) => e.currentTarget.style.background = 'var(--card2)'}
                   onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                 >
                   <div style={{ fontWeight: 600, color: 'var(--ink)' }}>{item.name}</div>
                   {item.address && <div style={{ fontSize: '12px', color: 'var(--muted)' }}>{item.address}</div>}
-                </div>
+                </button>
               ))}
             </div>
           )}

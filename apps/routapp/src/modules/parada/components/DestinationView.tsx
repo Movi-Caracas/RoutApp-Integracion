@@ -77,13 +77,15 @@ export function DestinationView({
       });
   }, [destination.lat, destination.lng, desdeId]);
 
-  const liveUnitsCount = liveUnits.filter((u) => {
-    if (!nearestMatch) return true;
-    if (u.route_name && nearestMatch.name && u.route_name.toLowerCase().includes(nearestMatch.name.toLowerCase())) {
-      return true;
-    }
-    return true;
-  }).length;
+  const matchedUnitsCount = nearestMatch
+    ? liveUnits.filter((u) => {
+        const rName = (u.route_name || '').toLowerCase();
+        const mName = (nearestMatch.name || '').toLowerCase();
+        const mCode = (nearestMatch.route_code || '').toLowerCase();
+        return Boolean(rName && ((mName && rName.includes(mName)) || (mCode && rName.includes(mCode))));
+      }).length
+    : liveUnits.length;
+  const liveUnitsCount = matchedUnitsCount > 0 ? matchedUnitsCount : liveUnits.length;
 
   return (
     <section className="nx-route flex-1 flex flex-col anim-fade-in-scale">

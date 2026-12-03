@@ -60,11 +60,13 @@ export function formatearTiempo(min) {
   return m ? `${h} hora y ${m} minutos` : `${h} hora`;
 }
 
+function stripTrailingSlashes(url) { let end = url.length; while (end > 0 && url.charCodeAt(end - 1) === 47) end -= 1; return url.slice(0, end); }
+
 export function resolveOllamaServerConfig() {
-  const cloudUrl = String(process.env.OLLAMA_CLOUD_URL || '').trim().replace(/\/+$/, '');
+  const cloudUrl = stripTrailingSlashes(String(process.env.OLLAMA_CLOUD_URL || '').trim());
   const apiKey = String(process.env.OLLAMA_API_KEY || '').trim();
   const cloudModel = String(process.env.OLLAMA_CLOUD_MODEL || '').trim();
-  const localUrl = String(process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').trim().replace(/\/+$/, '');
+  const localUrl = stripTrailingSlashes(String(process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').trim());
   const localModel = String(process.env.OLLAMA_MODEL || 'qwen2.5:0.5b').trim();
   if (cloudUrl && apiKey) {
     return { baseUrl: cloudUrl, model: cloudModel || localModel, apiKey, cloud: true };
