@@ -11,6 +11,8 @@
 @import '@fontsource/dm-sans/500.css';
 @import '@fontsource/dm-sans/700.css';
 @import '@routapp/shared/brand/tokens.css';
+@import '../shared/styles/design-tokens.css';
+@import '../shared/laura/laura.css';
 
 @tailwind base;
 @tailwind components;

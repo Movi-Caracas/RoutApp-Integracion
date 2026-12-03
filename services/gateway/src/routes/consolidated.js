@@ -7,7 +7,17 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadRoadGraph, metros } from '../parada/routing.js';
+import { loadRoadGraph } from '../parada/routing.js';
+import {
+  loadConsolidatedDataset,
+  getUniqueStops,
+  getBestStopForRoute,
+  extractRouteSegment,
+  metros,
+  norm
+} from '../lib/consolidated-routes.js';
+
+export { loadConsolidatedDataset };
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GATEWAY_ROOT = path.resolve(__dirname, '..', '..');
@@ -19,124 +29,8 @@ const CARACAS_BBOX = {
   lngMax: -66.68
 };
 
-function norm(s) {
-  return String(s || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim();
-}
-
-function pointToSegmentClosest(pLat, pLng, aLat, aLng, bLat, bLng) {
-  const dx = bLng - aLng;
-  const dy = bLat - aLat;
-  let t = 0;
-  if (dx !== 0 || dy !== 0) {
-    t = ((pLng - aLng) * dx + (pLat - aLat) * dy) / (dx * dx + dy * dy);
-    if (t < 0) t = 0;
-    else if (t > 1) t = 1;
-  }
-  const cLat = aLat + t * dy;
-  const cLng = aLng + t * dx;
-  const dist = metros({ lat: pLat, lng: pLng }, { lat: cLat, lng: cLng });
-  return { lat: cLat, lng: cLng, dist };
-}
-
-function closestPointOnRoute(route, targetLat, targetLng) {
-  // 1) Evaluar paradas registradas de la ruta
-  let bestStop = null;
-  let bestStopDist = Infinity;
-  for (const s of route.stops || []) {
-    const d = metros({ lat: targetLat, lng: targetLng }, { lat: s.lat, lng: s.lng });
-    if (d < bestStopDist) {
-      bestStopDist = d;
-      bestStop = s;
-    }
-  }
-
-  // 2) Evaluar trazado real (LineString o MultiLineString)
-  let bestGeom = null;
-  let bestGeomDist = Infinity;
-  const lines =
-    route.geojson?.type === 'MultiLineString'
-      ? route.geojson.coordinates
-      : route.geojson?.type === 'LineString'
-        ? [route.geojson.coordinates]
-        : [];
-
-  for (const seg of lines) {
-    for (let i = 0; i < seg.length; i++) {
-      const [lng1, lat1] = seg[i];
-      if (i + 1 < seg.length) {
-        const [lng2, lat2] = seg[i + 1];
-        const hit = pointToSegmentClosest(targetLat, targetLng, lat1, lng1, lat2, lng2);
-        if (hit.dist < bestGeomDist) {
-          bestGeomDist = hit.dist;
-          bestGeom = { lat: Number(hit.lat.toFixed(5)), lng: Number(hit.lng.toFixed(5)) };
-        }
-      } else {
-        const d = metros({ lat: targetLat, lng: targetLng }, { lat: lat1, lng: lng1 });
-        if (d < bestGeomDist) {
-          bestGeomDist = d;
-          bestGeom = { lat: lat1, lng: lng1 };
-        }
-      }
-    }
-  }
-
-  // Preferir la parada nombrada si está a <= 220m del punto más cercano en el trazado
-  if (bestStop && (bestStopDist <= bestGeomDist + 220 || !bestGeom)) {
-    return {
-      lat: bestStop.lat,
-      lng: bestStop.lng,
-      nombre: bestStop.nombre,
-      orden: bestStop.orden || null,
-      is_registered_stop: true,
-      distance_m: Math.round(bestStopDist)
-    };
-  }
-
-  if (bestGeom) {
-    // Etiquetar con referencia de parada cercana si existe
-    let refLabel = 'Parada más cercana sobre la ruta';
-    if (bestStop && bestStopDist < 1200) {
-      refLabel = `Cerca de ${bestStop.nombre}`;
-    } else if (route.parroquia) {
-      refLabel = `Parada sugerida (${route.parroquia})`;
-    }
-    return {
-      lat: bestGeom.lat,
-      lng: bestGeom.lng,
-      nombre: refLabel,
-      orden: null,
-      is_registered_stop: false,
-      distance_m: Math.round(bestGeomDist)
-    };
-  }
-
-  return null;
-}
-
-function buildWalkLeg(fromPt, toPt, graph) {
-  const straightM = metros(fromPt, toPt);
-  if (straightM <= 25) {
-    return {
-      needed: false,
-      distance_m: Math.round(straightM),
-      duration_min: 0,
-      source: 'direct',
-      calles: [],
-      points: [
-        [fromPt.lat, fromPt.lng],
-        [toPt.lat, toPt.lng]
-      ]
-    };
-  }
-
-  // Usar grafo OSM A* real si ambos puntos caen dentro de los límites de caracas.json
-  const lim = graph?.limites;
-  const insideOsm =
-    graph &&
+function isInsideOsmLimits(graph, fromPt, toPt, lim, straightM) {
+  return graph &&
     lim &&
     fromPt.lat >= lim.latMin &&
     fromPt.lat <= lim.latMax &&
@@ -147,29 +41,45 @@ function buildWalkLeg(fromPt, toPt, graph) {
     toPt.lng >= lim.lngMin &&
     toPt.lng <= lim.lngMax &&
     straightM <= 6500;
+}
 
-  if (insideOsm) {
-    const r = graph.calcularRuta(fromPt, toPt, 'walk');
-    if (r && !r.aprox && Array.isArray(r.puntos) && r.puntos.length >= 2) {
-      const pts = r.puntos.map((p) => [p.lat, p.lng]);
-      // Conectar extremos exactos si el nodo vial más cercano está a unos metros
-      if (metros({ lat: pts[0][0], lng: pts[0][1] }, fromPt) > 10) {
-        pts.unshift([fromPt.lat, fromPt.lng]);
-      }
-      if (metros({ lat: pts[pts.length - 1][0], lng: pts[pts.length - 1][1] }, toPt) > 10) {
-        pts.push([toPt.lat, toPt.lng]);
-      }
-      return {
-        needed: true,
-        distance_m: Math.round(r.distancia_m),
-        duration_min: Math.max(1, Math.round(r.duracion_min)),
-        source: 'osm-walk',
-        calles: r.calles || [],
-        points: pts
-      };
+function buildDirectWalkLeg(fromPt, toPt, straightM) {
+  return {
+    needed: false,
+    distance_m: Math.round(straightM),
+    duration_min: 0,
+    source: 'direct',
+    calles: [],
+    points: [
+      [fromPt.lat, fromPt.lng],
+      [toPt.lat, toPt.lng]
+    ]
+  };
+}
+
+function buildOsmWalkLeg(graph, fromPt, toPt, straightM) {
+  const r = graph.calcularRuta(fromPt, toPt, 'walk');
+  if (r && !r.aprox && Array.isArray(r.puntos) && r.puntos.length >= 2) {
+    const pts = r.puntos.map((p) => [p.lat, p.lng]);
+    if (metros({ lat: pts[0][0], lng: pts[0][1] }, fromPt) > 10) {
+      pts.unshift([fromPt.lat, fromPt.lng]);
     }
+    if (metros({ lat: pts[pts.length - 1][0], lng: pts[pts.length - 1][1] }, toPt) > 10) {
+      pts.push([toPt.lat, toPt.lng]);
+    }
+    return {
+      needed: true,
+      distance_m: Math.round(r.distancia_m),
+      duration_min: Math.max(1, Math.round(r.duracion_min)),
+      source: 'osm-walk',
+      calles: r.calles || [],
+      points: pts
+    };
   }
+  return null;
+}
 
+function buildEstimatedWalkLeg(fromPt, toPt, straightM) {
   const distRoad = Math.round(straightM * 1.28);
   return {
     needed: true,
@@ -184,38 +94,24 @@ function buildWalkLeg(fromPt, toPt, graph) {
   };
 }
 
-export function loadConsolidatedDataset(dataDir) {
-  const filePath = path.join(dataDir || path.join(GATEWAY_ROOT, 'data'), 'maps', 'rutas_consolidadas.json');
-  if (!fs.existsSync(filePath)) return { routes: [], total_rutas: 0, total_paradas: 0 };
-  const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  const routes = (parsed.routes || []).map((r) => ({
-    ...r,
-    _searchHay: norm(
-      `${r.route_code} ${r.ref} ${r.name} ${r.ruta_nombre} ${r.operadora} ${r.parroquia} ${r.sentido} ${r.modo} ${r.red} ${r.from} ${r.to} ${(r.paradas_texto || []).join(' ')} ${(r.stops || []).map((s) => s.nombre).join(' ')}`
-    )
-  }));
-  return {
-    fuente: parsed.fuente || 'rutas_caracas_consolidado.geojson',
-    total_rutas: routes.length,
-    total_paradas: parsed.total_paradas || 0,
-    routes
-  };
-}
-
-export function createConsolidatedRoutesRouter({ dataDir, graph: externalGraph } = {}) {
-  const router = express.Router();
-  const resolvedDataDir = dataDir || path.join(GATEWAY_ROOT, 'data');
-  const dataset = loadConsolidatedDataset(resolvedDataDir);
-  const byCode = new Map(dataset.routes.map((r) => [r.route_code.toUpperCase(), r]));
-
-  let graph = externalGraph || null;
-  if (!graph) {
-    const mapFile = path.join(resolvedDataDir, 'maps', 'caracas.json');
-    const loaded = loadRoadGraph(mapFile);
-    graph = loaded ? loaded.graph : null;
+function buildWalkLeg(fromPt, toPt, graph) {
+  const straightM = metros(fromPt, toPt);
+  if (straightM <= 25) {
+    return buildDirectWalkLeg(fromPt, toPt, straightM);
   }
 
-  // Cargar lugares/POIs locales para geocoder rápido
+  const lim = graph?.limites;
+  const insideOsm = isInsideOsmLimits(graph, fromPt, toPt, lim, straightM);
+
+  if (insideOsm) {
+    const osmLeg = buildOsmWalkLeg(graph, fromPt, toPt, straightM);
+    if (osmLeg) return osmLeg;
+  }
+
+  return buildEstimatedWalkLeg(fromPt, toPt, straightM);
+}
+
+function loadLocalPlaces(resolvedDataDir) {
   const localPlaces = [];
   try {
     const dirFile = path.join(resolvedDataDir, 'maps', 'lugares_directorio.json');
@@ -265,8 +161,10 @@ export function createConsolidatedRoutesRouter({ dataDir, graph: externalGraph }
   } catch {
     /* ignore */
   }
+  return localPlaces;
+}
 
-  // Índice deduplicado de paradas reales (2,619 paradas)
+function buildUniqueStops(dataset) {
   const uniqueStops = [];
   const seenStopNames = new Set();
   for (const r of dataset.routes) {
@@ -287,11 +185,11 @@ export function createConsolidatedRoutesRouter({ dataDir, graph: externalGraph }
       });
     }
   }
+  return uniqueStops;
+}
 
-  const geocodeCache = new Map();
-
-  // 1) Listado / búsqueda de las 280 rutas consolidadas
-  router.get('/routes/consolidated', (req, res) => {
+function createRouteListHandler(dataset) {
+  return (req, res) => {
     const q = norm(req.query.q);
     const compact = String(req.query.compact || '') === '1';
     const limit = Math.min(300, Math.max(1, Number(req.query.limit) || 280));
@@ -334,10 +232,11 @@ export function createConsolidatedRoutesRouter({ dataDir, graph: externalGraph }
       count: out.length,
       routes: out
     });
-  });
+  };
+}
 
-  // 2) Rutas más cercanas a CUALQUIER ubicación [lat, lng] de Caracas + parada más cercana + tramo a pie
-  router.get('/routes/nearest', (req, res) => {
+function createNearestRoutesHandler(dataset, graph) {
+  return (req, res) => {
     const lat = Number(req.query.lat);
     const lng = Number(req.query.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
@@ -350,19 +249,17 @@ export function createConsolidatedRoutesRouter({ dataDir, graph: externalGraph }
 
     const scored = [];
     for (const r of dataset.routes) {
-      // Pre-filtro por bbox con margen de ~10 km (~0.1 deg)
       const [minLng, minLat, maxLng, maxLat] = r.bbox;
       if (lat < minLat - 0.12 || lat > maxLat + 0.12 || lng < minLng - 0.12 || lng > maxLng + 0.12) {
         continue;
       }
-      const hit = closestPointOnRoute(r, lat, lng);
+      const hit = getBestStopForRoute(r, lat, lng);
       if (!hit) continue;
       let boardHit = null;
       let totalScore = hit.distance_m;
       if (hasOrigin) {
-        boardHit = closestPointOnRoute(r, originLat, originLng);
+        boardHit = getBestStopForRoute(r, originLat, originLng);
         if (boardHit) {
-          // Priorizar rutas que también pasen cerca del origen del usuario
           totalScore = hit.distance_m + boardHit.distance_m * 0.45;
         }
       }
@@ -371,7 +268,6 @@ export function createConsolidatedRoutesRouter({ dataDir, graph: externalGraph }
 
     scored.sort((a, b) => a.totalScore - b.totalScore);
 
-    // Deduplicar rutas muy similares (misma operadora + ruta_nombre, quedándonos con el mejor sentido)
     const picked = [];
     const seen = new Set();
     for (const item of scored) {
@@ -407,6 +303,7 @@ export function createConsolidatedRoutesRouter({ dataDir, graph: externalGraph }
         stops: r.stops,
         geojson: r.geojson,
         nearest_stop: hit,
+        segment: hasOrigin && boardHit ? extractRouteSegment(r, boardHit, hit) : null,
         walk_leg: walkLeg,
         boarding
       };
@@ -418,19 +315,23 @@ export function createConsolidatedRoutesRouter({ dataDir, graph: externalGraph }
       total_evaluated: dataset.total_rutas,
       matches
     });
-  });
+  };
+}
 
-  // 3) Detalle de una ruta consolidada específica por código
-  router.get('/routes/consolidated/:code', (req, res) => {
+function createRouteDetailHandler(byCode) {
+  return (req, res) => {
     const code = String(req.params.code || '').trim().toUpperCase();
     const r = byCode.get(code);
     if (!r) return res.status(404).json({ error: 'Ruta consolidada no encontrada.' });
     const { _searchHay, ...clean } = r;
     res.json({ route: clean });
-  });
+  };
+}
 
-  // 4) Geocodificador unificado de Caracas (local + Nominatim acotado a Caracas)
-  router.get('/geocode', async (req, res) => {
+function createGeocodeHandler(localPlaces, uniqueStops) {
+  const geocodeCache = new Map();
+
+  return async (req, res) => {
     const qRaw = String(req.query.q || '').trim();
     const q = norm(qRaw);
     if (q.length < 2) return res.json({ query: qRaw, results: [] });
@@ -454,7 +355,6 @@ export function createConsolidatedRoutesRouter({ dataDir, graph: externalGraph }
       });
     };
 
-    // a) Lugares y POIs locales de Caracas (priorizar coincidencia en el nombre)
     const matchedLocal = localPlaces
       .filter((p) => tokens.every((t) => p._hay.includes(t)))
       .sort((a, b) => {
@@ -468,7 +368,6 @@ export function createConsolidatedRoutesRouter({ dataDir, graph: externalGraph }
       if (results.length >= 6) break;
     }
 
-    // b) Paradas reales de rutas_caracas_consolidado
     const matchedStops = uniqueStops
       .filter((s) => tokens.every((t) => s._hay.includes(t)))
       .sort((a, b) => {
@@ -482,8 +381,7 @@ export function createConsolidatedRoutesRouter({ dataDir, graph: externalGraph }
       if (results.length >= 10) break;
     }
 
-    // c) Nominatim OSM acotado estrictamente a Caracas si faltan resultados o parece dirección libre
-    if (q.length >= 3 && results.length < 6) {
+    if (q.length >= 3 && results.length < 10) {
       if (geocodeCache.has(q)) {
         for (const item of geocodeCache.get(q)) pushUnique(item);
       } else {
@@ -531,8 +429,30 @@ export function createConsolidatedRoutesRouter({ dataDir, graph: externalGraph }
       }
     }
 
-    res.json({ query: qRaw, count: results.length, results: results.slice(0, 10) });
-  });
+    res.json({ query: qRaw, count: results.length, results: results.slice(0, 12) });
+  };
+}
+
+export function createConsolidatedRoutesRouter({ dataDir, graph: externalGraph } = {}) {
+  const router = express.Router();
+  const resolvedDataDir = dataDir || path.join(GATEWAY_ROOT, 'data');
+  const dataset = loadConsolidatedDataset(resolvedDataDir);
+  const byCode = new Map(dataset.routes.map((r) => [r.route_code.toUpperCase(), r]));
+
+  let graph = externalGraph || null;
+  if (!graph) {
+    const mapFile = path.join(resolvedDataDir, 'maps', 'caracas.json');
+    const loaded = loadRoadGraph(mapFile);
+    graph = loaded ? loaded.graph : null;
+  }
+
+  const localPlaces = loadLocalPlaces(resolvedDataDir);
+  const uniqueStops = buildUniqueStops(dataset);
+
+  router.get('/routes/consolidated', createRouteListHandler(dataset));
+  router.get('/routes/nearest', createNearestRoutesHandler(dataset, graph));
+  router.get('/routes/consolidated/:code', createRouteDetailHandler(byCode));
+  router.get('/geocode', createGeocodeHandler(localPlaces, uniqueStops));
 
   return router;
 }

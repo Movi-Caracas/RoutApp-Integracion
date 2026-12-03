@@ -382,8 +382,14 @@ export default function GpsBlePanel({ unitId = 'U-01', routeName = 'R1', onLiveF
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '14px',
-        padding: '16px'
+        gap: '16px',
+        padding: '20px',
+        background: 'var(--rt-glass-bg, var(--rt-surface))',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
+        border: '1px solid var(--rt-glass-border, var(--rt-line))',
+        borderRadius: 'var(--rt-radius-lg, 20px)',
+        boxShadow: 'var(--rt-shadow-card)'
       }}
     >
       {/* Cabecera y semáforo BLE */}
@@ -393,30 +399,70 @@ export default function GpsBlePanel({ unitId = 'U-01', routeName = 'R1', onLiveF
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '10px'
+          gap: '12px'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <Bluetooth size={20} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: 'var(--rt-radius-md, 14px)',
+              background: 'var(--rt-surface-alt)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--rt-brand-cyan, #0073FF)',
+              flexShrink: 0
+            }}
+          >
+            <Bluetooth size={22} />
+          </div>
           <div>
-            <div style={{ fontWeight: 700, fontSize: '15px', lineHeight: 1.2 }}>
+            <h3 style={{ fontFamily: 'var(--rt-font-display)', fontWeight: 700, fontSize: '18px', color: 'var(--rt-text)', lineHeight: 1.2, margin: 0 }}>
               Localizador GPS Bluetooth (<span className="mono">BUS_GPS</span>)
-            </div>
-            <div className="lbl" style={{ marginTop: '2px' }}>
+            </h3>
+            <div style={{ color: 'var(--rt-muted)', fontSize: '13px', marginTop: '3px' }}>
               ESP32 + NEO-M8N · Paquete binario 15 bytes LE · CRC-8 Dallas
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
           {simActive && (
-            <span className="chip soft-warn" style={{ fontWeight: 700 }}>
-              <Radio size={13} style={{ marginRight: '4px' }} />
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                padding: '6px 12px',
+                borderRadius: 'var(--rt-radius-sm, 8px)',
+                background: 'rgba(245, 158, 11, 0.15)',
+                color: '#D97706',
+                border: '1px solid rgba(245, 158, 11, 0.3)',
+                fontWeight: 700,
+                fontSize: '12px',
+                minHeight: '36px'
+              }}
+            >
+              <Radio size={14} style={{ marginRight: '6px' }} />
               SIMULACIÓN BLE ACTIVA
             </span>
           )}
-          <span className={`chip ${statusTone}`} style={{ fontWeight: 600 }}>
-            <Signal size={13} style={{ marginRight: '4px' }} />
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '6px 12px',
+              borderRadius: 'var(--rt-radius-sm, 8px)',
+              background: statusTone === 'soft-ok' ? 'rgba(16, 185, 129, 0.15)' : statusTone === 'soft-bad' ? 'rgba(239, 68, 68, 0.15)' : statusTone === 'soft-warn' ? 'rgba(245, 158, 11, 0.15)' : 'var(--rt-surface-alt)',
+              color: statusTone === 'soft-ok' ? '#047857' : statusTone === 'soft-bad' ? '#B91C1C' : statusTone === 'soft-warn' ? '#B45309' : 'var(--rt-text)',
+              border: `1px solid ${statusTone === 'soft-ok' ? 'rgba(16, 185, 129, 0.3)' : statusTone === 'soft-bad' ? 'rgba(239, 68, 68, 0.3)' : statusTone === 'soft-warn' ? 'rgba(245, 158, 11, 0.3)' : 'var(--rt-line)'}`,
+              fontWeight: 600,
+              fontSize: '12px',
+              minHeight: '36px'
+            }}
+          >
+            <Signal size={14} style={{ marginRight: '6px' }} />
             {bleState.estado || 'Desconectado'}
             {bleState.connected && bleState.deviceName ? ` · ${bleState.deviceName}` : ''}
           </span>
@@ -426,25 +472,27 @@ export default function GpsBlePanel({ unitId = 'U-01', routeName = 'R1', onLiveF
       {/* Alerta HTTPS / Web Bluetooth */}
       {!envInfo.bleReady && (
         <div
-          className="soft-warn"
           style={{
             display: 'flex',
             alignItems: 'flex-start',
-            gap: '10px',
-            padding: '10px 12px',
-            borderRadius: '10px',
-            fontSize: '13px'
+            gap: '12px',
+            padding: '12px 16px',
+            borderRadius: 'var(--rt-radius-md, 14px)',
+            background: 'rgba(245, 158, 11, 0.12)',
+            border: '1px solid rgba(245, 158, 11, 0.28)',
+            color: 'var(--rt-text)',
+            fontSize: '13.5px'
           }}
         >
-          <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: '1px' }} />
+          <AlertTriangle size={20} style={{ flexShrink: 0, marginTop: '2px', color: '#D97706' }} />
           <div>
-            <div style={{ fontWeight: 600 }}>
+            <div style={{ fontWeight: 700, color: 'var(--rt-text)' }}>
               Usa Chrome o Edge en Android/PC sobre HTTPS para conectar el localizador Bluetooth BUS_GPS
             </div>
-            <div style={{ marginTop: '4px', opacity: 0.9, fontSize: '12px' }}>
-              HTTPS seguro: <strong>{envInfo.isSecure ? 'OK' : 'No detectado'}</strong> · Web Bluetooth:{' '}
-              <strong>{envInfo.hasBluetooth ? 'Disponible' : 'No soportado'}</strong>. Puedes usar el{' '}
-              <strong>Simulador BLE</strong> abajo para validar el flujo completo sin el hardware físico.
+            <div style={{ marginTop: '4px', color: 'var(--rt-muted)', fontSize: '12.5px' }}>
+              HTTPS seguro: <strong style={{ color: 'var(--rt-text)' }}>{envInfo.isSecure ? 'OK' : 'No detectado'}</strong> · Web Bluetooth:{' '}
+              <strong style={{ color: 'var(--rt-text)' }}>{envInfo.hasBluetooth ? 'Disponible' : 'No soportado'}</strong>. Puedes usar el{' '}
+              <strong style={{ color: 'var(--rt-text)' }}>Simulador BLE</strong> abajo para validar el flujo completo sin el hardware físico.
             </div>
           </div>
         </div>
@@ -454,52 +502,58 @@ export default function GpsBlePanel({ unitId = 'U-01', routeName = 'R1', onLiveF
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-          gap: '10px'
+          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+          gap: '12px'
         }}
       >
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <span className="lbl">Unidad</span>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--rt-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Unidad</span>
           <select
             value={selectedUnit}
             onChange={(e) => setSelectedUnit(e.target.value)}
             disabled={bleState.connected || bleState.connecting}
             style={{
-              padding: '8px 10px',
-              borderRadius: '8px',
-              border: '1px solid rgba(148, 163, 184, 0.35)',
-              background: 'transparent',
-              color: 'inherit',
-              fontSize: '13px',
-              fontWeight: 600
+              padding: '10px 14px',
+              borderRadius: 'var(--rt-radius-sm, 8px)',
+              border: '1px solid var(--rt-line)',
+              background: 'var(--rt-surface)',
+              color: 'var(--rt-text)',
+              fontSize: '14px',
+              fontWeight: 600,
+              minHeight: '44px',
+              outline: 'none',
+              cursor: 'pointer'
             }}
           >
             {unitOptions.map((u) => (
-              <option key={u} value={u} style={{ color: '#0f172a' }}>
+              <option key={u} value={u} style={{ background: 'var(--rt-surface)', color: 'var(--rt-text)' }}>
                 {u}
               </option>
             ))}
           </select>
         </label>
 
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <span className="lbl">Ruta</span>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--rt-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Ruta</span>
           <select
             value={selectedRoute}
             onChange={(e) => setSelectedRoute(e.target.value)}
             disabled={bleState.connected || bleState.connecting}
             style={{
-              padding: '8px 10px',
-              borderRadius: '8px',
-              border: '1px solid rgba(148, 163, 184, 0.35)',
-              background: 'transparent',
-              color: 'inherit',
-              fontSize: '13px',
-              fontWeight: 600
+              padding: '10px 14px',
+              borderRadius: 'var(--rt-radius-sm, 8px)',
+              border: '1px solid var(--rt-line)',
+              background: 'var(--rt-surface)',
+              color: 'var(--rt-text)',
+              fontSize: '14px',
+              fontWeight: 600,
+              minHeight: '44px',
+              outline: 'none',
+              cursor: 'pointer'
             }}
           >
             {routeOptions.map((r) => (
-              <option key={r} value={r} style={{ color: '#0f172a' }}>
+              <option key={r} value={r} style={{ background: 'var(--rt-surface)', color: 'var(--rt-text)' }}>
                 {r}
               </option>
             ))}
@@ -508,15 +562,30 @@ export default function GpsBlePanel({ unitId = 'U-01', routeName = 'R1', onLiveF
       </div>
 
       {/* Controles principales */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
         <button
           type="button"
-          className={bleState.connected ? 'btn-ghost' : 'btn-brand'}
           onClick={handleToggleBle}
           disabled={(!envInfo.bleReady && !bleState.connected) || bleState.connecting}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            padding: '10px 18px',
+            borderRadius: 'var(--rt-radius-sm, 8px)',
+            background: bleState.connected ? 'var(--rt-surface-alt)' : 'var(--rt-brand-cyan, #0073FF)',
+            color: bleState.connected ? 'var(--rt-text)' : '#FFFFFF',
+            border: bleState.connected ? '1px solid var(--rt-line)' : 'none',
+            fontWeight: 700,
+            fontSize: '14px',
+            minHeight: '44px',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease',
+            boxShadow: bleState.connected ? 'none' : '0 4px 14px rgba(0, 115, 255, 0.35)'
+          }}
         >
-          <Bluetooth size={16} />
+          <Bluetooth size={18} />
           {bleState.connecting
             ? 'Buscando BUS_GPS...'
             : bleState.connected
@@ -526,71 +595,99 @@ export default function GpsBlePanel({ unitId = 'U-01', routeName = 'R1', onLiveF
 
         <button
           type="button"
-          className={simActive ? 'btn-brand' : 'btn-ghost'}
           onClick={handleToggleSimulator}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            padding: '10px 18px',
+            borderRadius: 'var(--rt-radius-sm, 8px)',
+            background: simActive ? 'var(--rt-brand-cyan, #0073FF)' : 'var(--rt-surface-alt)',
+            color: simActive ? '#FFFFFF' : 'var(--rt-text)',
+            border: simActive ? 'none' : '1px solid var(--rt-line)',
+            fontWeight: 700,
+            fontSize: '14px',
+            minHeight: '44px',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease'
+          }}
         >
-          {simActive ? <Square size={15} /> : <Play size={15} />}
+          {simActive ? <Square size={16} /> : <Play size={16} />}
           {simActive ? 'Detener simulación BLE' : 'Simular recorrido BLE (15 bytes CRC-8)'}
         </button>
 
         <button
           type="button"
-          className="btn-ghost"
           onClick={handleForceFlush}
           disabled={flushing}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            padding: '10px 18px',
+            borderRadius: 'var(--rt-radius-sm, 8px)',
+            background: 'var(--rt-surface-alt)',
+            color: 'var(--rt-text)',
+            border: '1px solid var(--rt-line)',
+            fontWeight: 700,
+            fontSize: '14px',
+            minHeight: '44px',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease'
+          }}
         >
-          <RefreshCw size={15} />
+          <RefreshCw size={16} />
           {flushing ? 'Enviando...' : 'Forzar envío ahora'}
         </button>
       </div>
 
       {simActive && (
         <div
-          className="soft-warn"
           style={{
-            padding: '8px 12px',
-            borderRadius: '8px',
-            fontSize: '12px',
+            padding: '10px 14px',
+            borderRadius: 'var(--rt-radius-sm, 8px)',
+            background: 'rgba(245, 158, 11, 0.12)',
+            border: '1px solid rgba(245, 158, 11, 0.28)',
+            fontSize: '13px',
+            color: 'var(--rt-text)',
             display: 'flex',
             flexWrap: 'wrap',
             justifyContent: 'space-between',
-            gap: '6px'
+            alignItems: 'center',
+            gap: '8px'
           }}
         >
           <span>
-            <strong>SIMULACIÓN BLE ACTIVA:</strong> emitiendo trama real de 15 bytes + CRC-8 cada 2 s ({selectedUnit} ·{' '}
+            <strong style={{ color: '#D97706' }}>SIMULACIÓN BLE ACTIVA:</strong> emitiendo trama real de 15 bytes + CRC-8 cada 2 s ({selectedUnit} ·{' '}
             {selectedRoute}).
           </span>
-          {simSegment && <span className="mono">{simSegment}</span>}
+          {simSegment && <span className="mono" style={{ fontWeight: 600 }}>{simSegment}</span>}
         </div>
       )}
 
       {actionMsg && (
         <div
-          className={
-            actionMsg.type === 'ok'
-              ? 'soft-ok'
-              : actionMsg.type === 'bad'
-                ? 'soft-bad'
-                : 'soft-warn'
-          }
           style={{
-            padding: '8px 12px',
-            borderRadius: '8px',
-            fontSize: '12px',
+            padding: '10px 14px',
+            borderRadius: 'var(--rt-radius-sm, 8px)',
+            background: actionMsg.type === 'ok' ? 'rgba(16, 185, 129, 0.15)' : actionMsg.type === 'bad' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(245, 158, 11, 0.15)',
+            color: actionMsg.type === 'ok' ? '#047857' : actionMsg.type === 'bad' ? '#B91C1C' : '#B45309',
+            border: `1px solid ${actionMsg.type === 'ok' ? 'rgba(16, 185, 129, 0.3)' : actionMsg.type === 'bad' ? 'rgba(239, 68, 68, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`,
+            fontSize: '13px',
+            fontWeight: 600,
             display: 'flex',
             alignItems: 'center',
-            gap: '6px'
+            gap: '8px'
           }}
         >
           {actionMsg.type === 'ok' ? (
-            <CheckCircle2 size={15} />
+            <CheckCircle2 size={16} />
           ) : actionMsg.type === 'bad' ? (
-            <XCircle size={15} />
+            <XCircle size={16} />
           ) : (
-            <Activity size={15} />
+            <Activity size={16} />
           )}
           <span>{actionMsg.text}</span>
         </div>
@@ -600,21 +697,22 @@ export default function GpsBlePanel({ unitId = 'U-01', routeName = 'R1', onLiveF
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
-          gap: '10px'
+          gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))',
+          gap: '12px'
         }}
       >
         <div
           style={{
-            padding: '10px',
-            borderRadius: '10px',
-            border: '1px solid rgba(148, 163, 184, 0.22)'
+            padding: '12px',
+            borderRadius: 'var(--rt-radius-sm, 8px)',
+            border: '1px solid var(--rt-line)',
+            background: 'var(--rt-surface)'
           }}
         >
-          <div className="lbl" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <Navigation size={12} /> Latitud / Longitud
+          <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--rt-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <Navigation size={13} /> Latitud / Longitud
           </div>
-          <div className="mono" style={{ fontSize: '13px', fontWeight: 700, marginTop: '4px' }}>
+          <div className="mono" style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--rt-text)', marginTop: '6px' }}>
             {lastFix && Number.isFinite(lastFix.lat) && Number.isFinite(lastFix.lon)
               ? `${lastFix.lat.toFixed(6)}, ${lastFix.lon.toFixed(6)}`
               : 'Sin coordenadas'}
@@ -623,15 +721,16 @@ export default function GpsBlePanel({ unitId = 'U-01', routeName = 'R1', onLiveF
 
         <div
           style={{
-            padding: '10px',
-            borderRadius: '10px',
-            border: '1px solid rgba(148, 163, 184, 0.22)'
+            padding: '12px',
+            borderRadius: 'var(--rt-radius-sm, 8px)',
+            border: '1px solid var(--rt-line)',
+            background: 'var(--rt-surface)'
           }}
         >
-          <div className="lbl" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <Gauge size={12} /> Velocidad
+          <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--rt-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <Gauge size={13} /> Velocidad
           </div>
-          <div className="mono" style={{ fontSize: '14px', fontWeight: 700, marginTop: '4px' }}>
+          <div className="mono" style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--rt-text)', marginTop: '6px' }}>
             {lastFix && Number.isFinite(lastFix.speed_kmh)
               ? `${lastFix.speed_kmh.toFixed(1)} km/h`
               : '—'}
@@ -640,15 +739,16 @@ export default function GpsBlePanel({ unitId = 'U-01', routeName = 'R1', onLiveF
 
         <div
           style={{
-            padding: '10px',
-            borderRadius: '10px',
-            border: '1px solid rgba(148, 163, 184, 0.22)'
+            padding: '12px',
+            borderRadius: 'var(--rt-radius-sm, 8px)',
+            border: '1px solid var(--rt-line)',
+            background: 'var(--rt-surface)'
           }}
         >
-          <div className="lbl" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <Compass size={12} /> Rumbo
+          <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--rt-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <Compass size={13} /> Rumbo
           </div>
-          <div className="mono" style={{ fontSize: '14px', fontWeight: 700, marginTop: '4px' }}>
+          <div className="mono" style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--rt-text)', marginTop: '6px' }}>
             {lastFix && Number.isFinite(lastFix.heading)
               ? `${lastFix.heading.toFixed(1)}° (${headingToCardinal(lastFix.heading)})`
               : '—'}
@@ -657,13 +757,14 @@ export default function GpsBlePanel({ unitId = 'U-01', routeName = 'R1', onLiveF
 
         <div
           style={{
-            padding: '10px',
-            borderRadius: '10px',
-            border: '1px solid rgba(148, 163, 184, 0.22)'
+            padding: '12px',
+            borderRadius: 'var(--rt-radius-sm, 8px)',
+            border: '1px solid var(--rt-line)',
+            background: 'var(--rt-surface)'
           }}
         >
-          <div className="lbl">Precisión / Seq</div>
-          <div className="mono" style={{ fontSize: '14px', fontWeight: 700, marginTop: '4px' }}>
+          <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--rt-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Precisión / Seq</div>
+          <div className="mono" style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--rt-text)', marginTop: '6px' }}>
             {lastFix && Number.isFinite(lastFix.accuracy_m) ? `±${lastFix.accuracy_m} m` : '—'} ·{' '}
             {bleState.seq !== null && bleState.seq !== undefined ? `#${bleState.seq}` : '#—'}
           </div>
@@ -671,16 +772,17 @@ export default function GpsBlePanel({ unitId = 'U-01', routeName = 'R1', onLiveF
 
         <div
           style={{
-            padding: '10px',
-            borderRadius: '10px',
-            border: '1px solid rgba(148, 163, 184, 0.22)'
+            padding: '12px',
+            borderRadius: 'var(--rt-radius-sm, 8px)',
+            border: '1px solid var(--rt-line)',
+            background: 'var(--rt-surface)'
           }}
         >
-          <div className="lbl">Paquetes RX / Errores CRC</div>
-          <div className="mono" style={{ fontSize: '14px', fontWeight: 700, marginTop: '4px' }}>
+          <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--rt-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Paquetes RX / Errores CRC</div>
+          <div className="mono" style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--rt-text)', marginTop: '6px' }}>
             <span>{bleState.packetsRx ?? 0}</span>
             {' / '}
-            <span className={(bleState.crcErrors || 0) > 0 ? 'soft-bad' : ''}>
+            <span style={{ color: (bleState.crcErrors || 0) > 0 ? '#B91C1C' : 'inherit' }}>
               {bleState.crcErrors ?? 0} CRC
             </span>
           </div>
@@ -688,16 +790,17 @@ export default function GpsBlePanel({ unitId = 'U-01', routeName = 'R1', onLiveF
 
         <div
           style={{
-            padding: '10px',
-            borderRadius: '10px',
-            border: '1px solid rgba(148, 163, 184, 0.22)'
+            padding: '12px',
+            borderRadius: 'var(--rt-radius-sm, 8px)',
+            border: '1px solid var(--rt-line)',
+            background: 'var(--rt-surface)'
           }}
         >
-          <div className="lbl">Subidos / Cola offline</div>
-          <div className="mono" style={{ fontSize: '14px', fontWeight: 700, marginTop: '4px' }}>
+          <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--rt-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Subidos / Cola offline</div>
+          <div className="mono" style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--rt-text)', marginTop: '6px' }}>
             <span>{bleState.packetsUploaded ?? 0}</span>
             {' / '}
-            <span className={(bleState.queueSize || 0) > 0 ? 'soft-warn' : ''}>
+            <span style={{ color: (bleState.queueSize || 0) > 0 ? '#D97706' : 'inherit' }}>
               {bleState.queueSize ?? 0} cola
             </span>
           </div>
@@ -711,31 +814,70 @@ export default function GpsBlePanel({ unitId = 'U-01', routeName = 'R1', onLiveF
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '8px',
-          paddingTop: '6px',
-          borderTop: '1px solid rgba(148, 163, 184, 0.2)',
-          fontSize: '12px'
+          gap: '10px',
+          paddingTop: '10px',
+          borderTop: '1px solid var(--rt-line)',
+          fontSize: '12.5px',
+          color: 'var(--rt-muted)'
         }}
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-          <span className="lbl">Último envío a Supabase:</span>
+          <span style={{ fontWeight: 600 }}>Último envío a Supabase:</span>
           {bleState.lastUploadOk === true && (
-            <span className="chip soft-ok">
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                padding: '4px 10px',
+                borderRadius: 'var(--rt-radius-sm, 8px)',
+                background: 'rgba(16, 185, 129, 0.15)',
+                color: '#047857',
+                border: '1px solid rgba(16, 185, 129, 0.3)',
+                fontWeight: 700,
+                fontSize: '11.5px'
+              }}
+            >
               hace {uploadAgoSec ?? 0}s · OK
             </span>
           )}
           {bleState.lastUploadOk === false && (
-            <span className="chip soft-bad">
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                padding: '4px 10px',
+                borderRadius: 'var(--rt-radius-sm, 8px)',
+                background: 'rgba(239, 68, 68, 0.15)',
+                color: '#B91C1C',
+                border: '1px solid rgba(239, 68, 68, 0.3)',
+                fontWeight: 700,
+                fontSize: '11.5px'
+              }}
+            >
               Error ({bleState.lastUploadError || 'red'}) · {bleState.queueSize ?? 0} en cola offline
             </span>
           )}
           {bleState.lastUploadOk === null && (
-            <span className="chip">Sin envíos aún</span>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                padding: '4px 10px',
+                borderRadius: 'var(--rt-radius-sm, 8px)',
+                background: 'var(--rt-surface-alt)',
+                color: 'var(--rt-text)',
+                border: '1px solid var(--rt-line)',
+                fontWeight: 600,
+                fontSize: '11.5px'
+              }}
+            >
+              Sin envíos aún
+            </span>
           )}
         </div>
 
         {bleState.lastPacketHex && (
-          <div className="mono" style={{ fontSize: '11px', opacity: 0.78 }} title="Última trama binaria de 15 bytes">
+          <div className="mono" style={{ fontSize: '11.5px', color: 'var(--rt-muted)' }} title="Última trama binaria de 15 bytes">
             HEX: {bleState.lastPacketHex}
           </div>
         )}

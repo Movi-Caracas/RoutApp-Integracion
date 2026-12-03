@@ -1,9 +1,19 @@
 /**
  * Motor de rutas A* sobre el grafo vial local OSM de Caracas (caracas.json).
  * Portado de fuentes/pi-innova/backend/mapdata.go.
+ * Ahora usa el catálogo consolidado (280 rutas + 2,619 paradas) como fuente única.
  */
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadConsolidatedDataset, getUniqueStops, metros as metrosShared } from '../lib/consolidated-routes.js';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const GATEWAY_ROOT = path.resolve(__dirname, '..', '..');
+
+const DEFAULT_DATA_DIR = path.join(GATEWAY_ROOT, 'data');
+
+// Destinos fijos de referencia (compatibilidad con clientes existentes)
 export const DESTINOS = {
   chacao: { id: 'chacao', nombre: 'Chacao', lat: 10.493031, lng: -66.854536 },
   plaza_venezuela: { id: 'plaza_venezuela', nombre: 'Plaza Venezuela', lat: 10.496234, lng: -66.881876 },
@@ -19,10 +29,7 @@ export const DESTINOS = {
 export const TOTEM_ORIGEN = { lat: 10.493031, lng: -66.854536 };
 
 export function metros(a, b) {
-  const escala = Math.cos((((a.lat + b.lat) / 2) * Math.PI) / 180);
-  const dx = (b.lng - a.lng) * escala * 111320;
-  const dy = (b.lat - a.lat) * 111320;
-  return Math.hypot(dx, dy);
+  return metrosShared(a, b);
 }
 
 function dentroLimites(lat, lng, lim) {
@@ -269,4 +276,34 @@ export function loadRoadGraph(mapFilePath) {
   if (!mapFilePath || !fs.existsSync(mapFilePath)) return null;
   const raw = JSON.parse(fs.readFileSync(mapFilePath, 'utf8'));
   return { graph: new RoadGraph(raw), raw };
+}
+
+/**
+ * Carga destinos dinámicos desde el catálogo consolidado (paradas únicas).
+ * Útil para endpoints que necesiten listar destinos disponibles.
+ */
+export function loadConsolidatedDestinations(dataDir = DEFAULT_DATA_DIR) {
+  const dataset = loadConsolidatedDataset(dataDir);
+  const uniqueStops = getUniqueStops(dataset);
+  // Convertir a formato DESTINOS compatible
+  const destinos = {};
+  for (const stop of uniqueStops) {
+    const key = stop.name.toLowerCase().replace(/\s+/g, '_').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (!destinos[key]) {
+      destinos[key] = { id: key, nombre: stop.name, lat: stop.lat, lng: stop.lng };
+    }
+  }
+  return { destinos, total: uniqueStops.length };
+}
+
+/**
+ * Busca un destino por ID en el catálogo consolidado.
+ */
+export function findDestinationById(id, dataDir = DEFAULT_DATA_DIR) {
+  const normalizedId = String(id || '').toLowerCase().trim();
+  // Primero buscar en DESTINOS fijos (compatibilidad)
+  if (DESTINOS[normalizedId]) return DESTINOS[normalizedId];
+  // Luego buscar en catálogo consolidado
+  const { destinos } = loadConsolidatedDestinations(dataDir);
+  return destinos[normalizedId] || null;
 }

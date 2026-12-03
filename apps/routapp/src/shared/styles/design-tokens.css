@@ -1,0 +1,58 @@
+/* Design System Compartido RutApp / Parada / Sistema */
+:root {
+  --rt-brand-navy: #031844;
+  --rt-brand-cyan: #0073FF;
+  --rt-brand-sky: #38BDF8;
+  --rt-brand-emerald: #10B981;
+  
+  --rt-font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  --rt-font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --rt-font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --rt-radius-sm: 8px;
+  --rt-radius-md: 14px;
+  --rt-radius-lg: 20px;
+  --rt-radius-xl: 28px;
+
+  --rt-glass-bg: rgba(255, 255, 255, 0.85);
+  --rt-glass-border: rgba(213, 227, 247, 0.6);
+  --rt-shadow-card: 0 10px 30px -14px rgba(3, 24, 68, 0.18);
+  --rt-shadow-sheet: 0 20px 40px -20px rgba(3, 24, 68, 0.28);
+
+  --rt-bg: #F3F7FF;
+  --rt-surface: #FFFFFF;
+  --rt-surface-alt: #E9F1FF;
+  --rt-text: #061A3A;
+  --rt-muted: #3B5278; /* WCAG AA enhanced contrast over F3F7FF */
+  --rt-line: #D5E3F7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --rt-glass-bg: rgba(8, 33, 80, 0.85);
+    --rt-glass-border: rgba(27, 61, 116, 0.8);
+    --rt-shadow-card: 0 14px 34px -14px rgba(0, 0, 0, 0.65);
+    --rt-shadow-sheet: 0 24px 48px -20px rgba(0, 0, 0, 0.8);
+
+    --rt-bg: #031844;
+    --rt-surface: #082150;
+    --rt-surface-alt: #0C2A5E;
+    --rt-text: #F5F9FF;
+    --rt-muted: #B4CCE8; /* WCAG AA enhanced contrast over 031844 / 082150 */
+    --rt-line: #1B3D74;
+  }
+}
+
+[data-theme="dark"] {
+  --rt-glass-bg: rgba(8, 33, 80, 0.85);
+  --rt-glass-border: rgba(27, 61, 116, 0.8);
+  --rt-shadow-card: 0 14px 34px -14px rgba(0, 0, 0, 0.65);
+  --rt-shadow-sheet: 0 24px 48px -20px rgba(0, 0, 0, 0.8);
+
+  --rt-bg: #031844;
+  --rt-surface: #082150;
+  --rt-surface-alt: #0C2A5E;
+  --rt-text: #F5F9FF;
+  --rt-muted: #B4CCE8;
+  --rt-line: #1B3D74;
+}

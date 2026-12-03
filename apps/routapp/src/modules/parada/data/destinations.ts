@@ -873,11 +873,86 @@ export const DESTINATIONS = {
 } as const;
 
 export type DestinationId = keyof typeof DESTINATIONS;
-export type DestinationData = (typeof DESTINATIONS)[DestinationId];
+import type { Destination } from './types';
+export type DestinationData = Destination;
+
+import { project, MAP_BOUNDS, type MapBounds } from '../lib/map';
+import { hav } from '../../../shared/geo';
+
+// Totem origin default (Chacao)
+const TOTEM_ORIGIN = { lat: 10.488, lng: -66.852 };
+
+const dynamicDestinationsRecord: Record<string, DestinationData> = {};
+
+export function registerDynamicDestination(item: {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  desc?: string;
+  lineColor?: string;
+  geojson?: any;
+  busPath?: string;
+  walkPath?: string;
+  stops?: any[];
+}): DestinationData {
+  const distanceKm = hav([TOTEM_ORIGIN.lat, TOTEM_ORIGIN.lng], [item.lat, item.lng]);
+  const distanceStr = distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m` : `${distanceKm.toFixed(1)} km`;
+  const walkMin = Math.max(1, Math.round((distanceKm / 4.8) * 60));
+  const busMin = Math.max(1, Math.round(walkMin * 0.35));
+
+  const proj = project({ lat: item.lat, lng: item.lng }, MAP_BOUNDS);
+
+  const dest: DestinationData = {
+    id: item.id,
+    coords: { x: proj.x, y: proj.y },
+    lineColor: item.lineColor || '#3b82f6',
+    lineBadge: { es: item.name, en: item.name },
+    distance: distanceStr,
+    walkTime: { es: `${walkMin} min`, en: `${walkMin} min` },
+    busTime: { es: `${busMin} min`, en: `${busMin} min` },
+    name: { es: item.name, en: item.name },
+    desc: { es: item.desc || item.name, en: item.desc || item.name },
+    busPath: item.busPath || `M 240,155 L ${proj.x},${proj.y}`,
+    walkPath: item.walkPath || `M 240,155 L ${proj.x},${proj.y}`,
+    stops: item.stops && item.stops.length > 0 ? item.stops : [
+      { x: proj.x, y: proj.y, name: { es: item.name, en: item.name }, type: 'stop' }
+    ],
+    malls: [],
+    geojson: item.geojson,
+    lat: item.lat,
+    lng: item.lng
+  } as DestinationData;
+
+  dynamicDestinationsRecord[item.id] = dest;
+  return dest;
+}
+
+export function upsertGeocodeDestination(item: {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  kind?: string;
+  description?: string;
+  geojson?: any;
+}): DestinationData {
+  return registerDynamicDestination({
+    id: `geo_${item.id}`,
+    name: item.name,
+    lat: item.lat,
+    lng: item.lng,
+    desc: item.description || item.kind,
+    geojson: item.geojson
+  });
+}
 
 export function getDestination(id: string | null): DestinationData | null {
   if (!id) return null;
-  return (DESTINATIONS as Record<string, DestinationData>)[id] ?? null;
+  if ((DESTINATIONS as Record<string, DestinationData>)[id]) {
+    return (DESTINATIONS as Record<string, DestinationData>)[id];
+  }
+  return dynamicDestinationsRecord[id] ?? null;
 }
 
 // Devuelve el destino conocido más cercano a un punto (para abrir el mapa
@@ -885,7 +960,8 @@ export function getDestination(id: string | null): DestinationData | null {
 export function closestDestination(lat: number, lng: number): DestinationData | null {
   let mejor: DestinationData | null = null;
   let dist = Infinity;
-  for (const d of Object.values(DESTINATIONS) as DestinationData[]) {
+  const allDests = [...Object.values(DESTINATIONS), ...Object.values(dynamicDestinationsRecord)] as DestinationData[];
+  for (const d of allDests) {
     const dx = (lng - d.lng) * 111320 * Math.cos(((lat + d.lat) / 2) * Math.PI / 180);
     const dy = (lat - d.lat) * 110540;
     const dd = dx * dx + dy * dy;

@@ -3,7 +3,7 @@ import type { RoutePoint } from '../data/types';
 export const MAP_WIDTH = 480;
 export const MAP_HEIGHT = 310;
 
-// Mismos limites usados por el generador local de OSM.
+import { geojsonToLatLngLines } from '../../../shared/geo';
 export const MAP_BOUNDS = {
   latMin: 10.435,
   latMax: 10.525,
@@ -37,6 +37,14 @@ export function pointsToPath(points: readonly RoutePoint[]): string {
       return `${index === 0 ? 'M' : 'L'} ${projected.x},${projected.y}`;
     })
     .join(' ');
+}
+
+export function geojsonLinesToSvgPaths(geojson: any, b: MapBounds = MAP_BOUNDS): string[] {
+  const lines = geojsonToLatLngLines(geojson);
+  return lines.map((line: Array<[number, number]>) => {
+    const pts: RoutePoint[] = line.map(([lat, lng]: [number, number]) => ({ lat, lng }));
+    return pointsToPath(pts);
+  }).filter((p: string) => p.length > 0);
 }
 
 interface SchematicPoint {

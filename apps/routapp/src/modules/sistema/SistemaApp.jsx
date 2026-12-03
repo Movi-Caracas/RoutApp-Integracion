@@ -1,8 +1,12 @@
 // ============ RoutApp · datos, simulación y ruteo ============
 import React from 'react';
+import { AmbientBackground } from '../parada/components/AmbientBackground';
 import GpsBlePanel from './components/GpsBlePanel.jsx';
 import QrHidValidator from './components/QrHidValidator.jsx';
-import { useLiveGps } from './hooks/useLiveGps.js';
+import DriverSingleTabView from './components/DriverSingleTabView.jsx';
+import TripPlannerPanel from './components/TripPlannerPanel.jsx';
+import { useLiveGps, fetchGeocode, fetchConsolidatedRoutes, fetchConsolidatedRouteDetail, fetchNearestRoutes, geojsonToLatLngLines, useUnifiedRouteSearch, normSearch } from '../../shared/geo';
+import { LauraParadaExperience, AiAuroraBlob } from '../../shared/laura';
 const {useState,useEffect,useRef,useMemo,useCallback,useContext,createContext,useId}=React;
 const LR=window.LucideReact||{};
 function Ic({n,s=18,className='',sw=2}){const C=LR[n]||LR.Circle;return C?<C size={s} strokeWidth={sw} className={className} aria-hidden="true"/>:<span style={{display:'inline-block',width:s,height:s}}/>;}
@@ -279,14 +283,6 @@ const TERMINALS=[
    ext:[['202','Metrobús','Altamira – El Hatillo','metrobus',15,[307,1373]],['LU','A.C. Línea La Unión – El Hatillo','La Unión · Oripoto · Corralito','privada',20],['TG','Cooperativa de Transporte Turgua','Turgua (rústicos, zonas rurales)','privada',30]]}
 ];
 function extDeps(line,m,n=3){const hw=line[4],hrs=line[5]||[300,1260];let hsh=0;for(const ch of line[0])hsh=(hsh*31+ch.charCodeAt(0))%997;const off=hsh%hw;const d0=hrs[0]+off;let d=m<=d0?d0:d0+Math.ceil((m-d0)/hw)*hw;const out=[];while(out.length<n&&d<=hrs[1]){out.push(d);d+=hw;}return out;}
-function randomIncident(buses,kitId){const act=activeIncidents();if(act.length>=4)return null;const m=modelNow();let p=0.016*(inPeak(m)?1.6:1);if(m<300||m>1380)p*=0.3;if(Math.random()>p)return null;
-  const wx=wxNow();const W=INC_W.map(([k,w])=>[k,k==='lluvia'?w*(wx.pp>=60?6:wx.pp>=40?2:0.3):w]);
-  let x=Math.random()*W.reduce((s,w)=>s+w[1],0),type='accidente';for(const [k,w] of W){if((x-=w)<0){type=k;break;}}
-  const T=INC_TYPES[type];
-  if(T.metro){if(!metroOpenNow(m))return null;const ms=metroRoutes().filter(r=>r.P.length>3&&!act.some(a=>a.route===r.id));if(!ms.length)return null;const r=ms[rint(0,ms.length-1)];const i0=rint(0,r.P.length-3),i1=Math.min(r.P.length-1,i0+rint(2,3));return addIncident(type,{route:r.id,i0,i1,ll:posAt(r,(r.S[i0]+r.S[i1])/2),place:`${r.P[i0].n} – ${r.P[i1].n}`,by:T.src});}
-  if(T.bus){const cand=buses.filter(b=>!b.off&&b.id!==kitId&&!busHalt(b));if(!cand.length)return null;const b=cand[rint(0,cand.length-1)];const r=RM[b.r];return addIncident(type,{busId:b.id,route:r.id,ll:posAt(r,sOf(b,r)),unit:b.unit,by:T.src});}
-  if(T.wide&&act.some(a=>INC_TYPES[a.type].wide))return null;
-  const rs=busRoutes();const r=rs[rint(0,rs.length-1)];const pt=r.samp[rint(2,r.samp.length-3)];return addIncident(type,{ll:pt.ll,by:T.src});}
 const BUS_SEED=[];
 const KIT_DEFAULT='U-01';
 function initBuses(){
@@ -313,54 +309,6 @@ function prefWarnText(adv){if(!adv||!adv.need)return '';
   const why=adv.cur.s.prefFree===0?'Esta unidad no tiene asientos preferenciales disponibles':'Esta unidad va con solo espacio de pie';
   if(!adv.next)return `${why} y las próximas unidades tampoco tienen asiento preferencial libre. Usa “Solicitar parada prioritaria” para que el chofer te espere.`;
   const n=adv.next.s.prefFree;return `${why}. Por tu seguridad, te recomendamos abordar la siguiente unidad (Unidad ${adv.next.b.unit}, viene a ${Math.max(1,Math.round(adv.next.t))} min con ${n} asiento${n>1?'s':''} preferencial${n>1?'es':''} libre${n>1?'s':''}).`;}
-// ---- Cámaras 3D cenitales (ToF / estereoscópicas) sobre cada puerta ----
-let CAMQ=[];
-const CAM_H={adulto:[1.48,1.93],nino:[0.86,1.07],coche:[0.84,1.0],maleta:[0.55,0.76],mascota:[0.34,0.55]};
-const CAM_KIND={adulto:'Adulto',nino:'Niño',coche:'Coche de bebé',maleta:'Maleta / bulto',mascota:'Mascota',est:'Salida estimada'};
-function camEv(door,dir,kind,o={}){const H=CAM_H[kind];return{id:uid('C'),ts:Date.now()+(o.delay||0),door,dir,kind,h:rnd(H[0],H[1]),conf:kind==='adulto'?rnd(96.4,99.6):rnd(97.5,99.8),counted:kind==='adulto',dx:o.dx!=null?o.dx:rnd(-16,16),group:o.group||null,sinval:!!o.sinval,profile:o.profile||null};}
-const doorIn=r=>0; // solo la puerta delantera tiene validador NFC/QR y cámara 3D: todos suben por ahí
-const doorOut=r=>{const n=r.doors||2;return Math.random()<0.75?n-1:rint(0,Math.max(0,n-2));};
-function crowdTx(b,r,p){p=p||pickProfile();return{id:uid('TX-'),ts:Date.now(),method:Math.random()<0.78?'QR':'NFC',profile:p,fare:FARES[r.mode][p],unit:b.unit,route:r.id,token:Math.random().toString(16).slice(2,10).toUpperCase(),who:'Pasajero anónimo',synced:false};}
-function boardN(b,r,n,events,isKit){const lim=Math.round(r.cap*1.06);const gid=n>=3?uid('G'):null;b.din=(b.din||[0,0]).slice();
-  for(let i=0;i<n&&b.pax<lim;i++){const p=pickProfile();b.pax++;b.load+=rnd(66,74);b.comp={...b.comp,[p]:(b.comp[p]||0)+1};
-    const inGroup=gid&&i<3;const d=inGroup?0:doorIn(r);b.din[d]=(b.din[d]||0)+1;
-    if(isKit){events.push(crowdTx(b,r,p));CAMQ.push(camEv(d,'IN','adulto',inGroup?{group:gid,dx:(i-1)*46,delay:0}:{delay:(i-(gid?2:0))*650,profile:p}));}}}
-function alightN(b,n,isKit){n=Math.min(n,b.pax);if(n<=0)return;const r=RM[b.r];b.dout=(b.dout||[0,0]).slice();let rear=0;for(let i=0;i<n;i++){const d=doorOut(r);b.dout[d]=(b.dout[d]||0)+1;if(d===0){if(isKit)CAMQ.push(camEv(0,'OUT','adulto',{delay:i*550}));}else rear++;}
-  if(rear){b.unc=Math.min(4,(b.unc||0)+rear*0.15);if(isKit)CAMQ.push({...camEv(1,'OUT','adulto'),kind:'est',counted:false,est:true,n:rear});}
-  const avg=b.load/b.pax;for(let i=0;i<n;i++)removeOne(b);b.pax-=n;b.load=b.pax?b.load-avg*n:0;}
-function stepBuses(buses,peak,kitId,reqs){
-  const events=[];CAMQ=[];const served=[];const now=modelNow();
-  const next=buses.map(b0=>{
-    const b={...b0};const r=RM[b.r];const isKit=b.id===kitId;
-    if(!isKit&&!busInService(r,now)){if(!b.off){b.off=true;b.c=0;alightN(b,b.pax,false);b.dwell=0;}return b;}
-    if(b.off)b.off=false;
-    const halt=busHalt(b);if(halt){b.halted=halt.type;b.delay=Math.min(90,(b.delay||0)+0.5);b.v=0;return b;}b.halted=null;
-    if(b.surge>0){const n=Math.min(2,b.surge);b.surge-=n;boardN(b,r,n,events,isKit);}
-    if(b.drain>0){const n=Math.min(3,b.drain);b.drain-=n;alightN(b,n,isKit);}
-    if(b.dwell>0){b.dwell--;b.brake=b.dwell>0?0.02:0.14;return b;}
-    const v=r.vfree*facAt(r,sOf(b,r));b.v=v;b.delay=Math.max(-3,Math.min(90,(b.delay||0)+0.5*(1-v/r.speed)));
-    const prev=b.c,L2=2*r.L,c=prev+v/3600*SIM;
-    let hit=null,hitX=Infinity,hitJ=0;
-    r.PC.forEach((cp,ix)=>{const x=cp<=prev?cp+L2:cp;if(x>prev&&x<=c&&x<hitX){hit=cp;hitX=x;hitJ=r.PCI[ix];}});
-    if(hit!==null){
-      const P=r.P[hitJ];const term=hitJ===0||hitJ===r.P.length-1;const req=!!(reqs&&reqs[b.id]===hitJ);b.lastP=hitJ;
-      const closed=!term&&closureAt(P.ll);
-      if(!closed&&(term||P.k||req||Math.random()<0.6)){
-        b.c=hit;b.dwell=(P.k||term)?2:1;b.brake=0.17;
-        if(req)served.push({busId:b.id,j:hitJ});
-        alightN(b,Math.round(b.pax*(term?rnd(0.55,0.8):P.k?rnd(0.05,0.18):rnd(0.02,0.09)))+(req?1:0),isKit);
-        if(term){b.unc=0;b.delay=Math.max(0,(b.delay||0)-6);}
-        if(isKit&&Math.random()<0.18)CAMQ.push(camEv(0,'IN',['nino','coche','maleta','mascota'][rint(0,3)],{delay:300}));
-        let board=peak?rint(1,4):rint(0,2);if(P.k)board+=peak?2:1;if(term)board+=peak?4:2;
-        boardN(b,r,board,events,isKit);
-        return b;
-      }
-    }
-    b.c=c>=L2?c-L2:c;b.brake=rnd(0.01,0.05);
-    return b;
-  });
-  const cam=CAMQ;CAMQ=[];return {next,events,cam,served};
-}
 // Posición del bus respecto a sus paradas (para el viaje en vivo y el tablero del chofer)
 function busProgress(b,r){const s=sOf(b,r),dir=dirOf(b,r),P=r.P;let next=-1;
   if(dir>0){for(let j=0;j<P.length;j++){if(P[j].s>s+0.004){next=j;break;}}}else{for(let j=P.length-1;j>=0;j--){if(P[j].s<s-0.004){next=j;break;}}}
@@ -563,19 +511,10 @@ function fmtWalkDist(m){
   if(m<1000)return `${Math.round(m)} m`;
   return `${(m/1000).toFixed(2).replace('.',',')} km`;
 }
-function geojsonToLatLngLines(geojson){
-  if(!geojson||!geojson.coordinates)return [];
-  if(geojson.type==='LineString'){
-    return [geojson.coordinates.map(([lng,lat])=>[lat,lng])].filter(l=>l.length>=2);
-  }
-  if(geojson.type==='MultiLineString'){
-    return geojson.coordinates.map(seg=>seg.map(([lng,lat])=>[lat,lng])).filter(l=>l.length>=2);
-  }
-  return [];
-}
 
-function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extraGeoRoute,nearestMatch,pickedLocation,onPick,meBus,center,zoom,privateMode,onMapClick,pin,liveUnits:liveUnitsProp}){
-  const clickRef=useRef(null);clickRef.current=onMapClick;const pinRef=useRef(null);
+
+function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extraGeoRoute,nearestMatch,pickedLocation,onPick,meBus,center,zoom,privateMode,onMapClick,pin,liveUnits:liveUnitsProp,userLocation}){
+  const clickRef=useRef(null);clickRef.current=onMapClick;const pinRef=useRef(null);const userLocM=useRef(null);
   const app=useApp();const kitId=kitProp||(app&&app.kitId);
   const liveUnits=liveUnitsProp||(app&&app.liveUnits)||[];
   const liveCenterReq=app&&app.liveCenterReq;
@@ -613,9 +552,9 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
     ROUTES.forEach(r=>{
       const casing=L.polyline(r.path,{pane:'routes',className:'rt-case',weight:r.metro?10:8,interactive:false}).addTo(map);
       const line=L.polyline(r.path,{pane:'routes',color:r.color,weight:r.metro?6:4.5,opacity:.95,className:'rt '+(r.metro?'metro-rt':'bus-rt'),lineJoin:'round'}).addTo(map);
-      if(r.metro)L.polyline(r.path,{pane:'routes',className:'metro-inner',weight:1.6,dashArray:'1 7',interactive:false}).addTo(map);
+      const inner=r.metro?L.polyline(r.path,{pane:'routes',className:'metro-inner',weight:1.6,dashArray:'1 7',interactive:false}).addTo(map):null;
       line.bindTooltip(`${r.metro?'Metro ':''}${r.code} · ${r.name}`,{sticky:true,className:'stopname'});
-      routeL.current[r.id]={casing,line};
+      routeL.current[r.id]={casing,line,inner};
     });
     NODE_KEYS.forEach(k=>{const n=NODES[k];const served=routesAt(k).length>0;
       const m=L.circleMarker(n.ll,{pane:'nodes',radius:n.pilot?7:served?4.5:3.2,weight:n.pilot?3:2,className:'node'+(n.pilot?' pilot':'')+(n.metro||routesAt(k).some(x=>x.metro)?' metro':''),fillOpacity:1});
@@ -693,11 +632,53 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
     const lat=Number(primaryLive.lat),lon=Number(primaryLive.lon);
     if(Number.isFinite(lat)&&Number.isFinite(lon))map.setView([lat,lon],16,{animate:true});
   },[primaryLive]);
-  useEffect(()=>{if(liveCenterReq&&liveCenterReq.ts&&primaryLive)centerOnLive();},[liveCenterReq&&liveCenterReq.ts]);
+  useEffect(()=>{const map=mapRef.current;if(!map)return;
+    if(userLocM.current){map.removeLayer(userLocM.current);userLocM.current=null;}
+    if(userLocation&&Number.isFinite(Number(userLocation.lat))&&Number.isFinite(Number(userLocation.lng))){
+      const ll=[Number(userLocation.lat),Number(userLocation.lng)];
+      const mk=L.marker(ll,{
+        zIndexOffset:3300,
+        keyboard:false,
+        icon:L.divIcon({
+          className:'',
+          iconSize:[28,28],
+          iconAnchor:[14,14],
+          html:`<div style="position:relative;width:28px;height:28px;display:grid;place-items:center;"><span style="position:absolute;inset:-6px;border-radius:9999px;background:rgba(37,99,235,.35);animation:moviLivePulse 1.8s ease-out infinite;"></span><span style="position:relative;z-index:2;width:18px;height:18px;border-radius:9999px;background:#2563EB;border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);"></span></div>`
+        })
+      });
+      mk.bindTooltip('Tu ubicación actual',{className:'stopname',direction:'top',offset:[0,-14]});
+      mk.addTo(map);
+      userLocM.current=mk;
+    }
+    return()=>{if(userLocM.current&&mapRef.current){mapRef.current.removeLayer(userLocM.current);userLocM.current=null;}};
+  },[userLocation]);
   useEffect(()=>{el.current&&el.current.classList.toggle('private-mode',!!privateMode);},[privateMode]);
   useEffect(()=>{const map=mapRef.current;if(!map)return;if(pinRef.current){map.removeLayer(pinRef.current);pinRef.current=null;}if(pin){const mk=L.marker(pin,{zIndexOffset:3200,icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,26],html:'<div class="pin d"></div>'})});if(pickedLocation&&pickedLocation.label)mk.bindTooltip(`<b>Destino:</b> ${pickedLocation.label}`,{className:'stopname',direction:'top',offset:[0,-24]});mk.addTo(map);pinRef.current=mk;}},[pin&&pin[0],pin&&pin[1],pickedLocation&&pickedLocation.label]);
   // filtro de ruta
-  useEffect(()=>{Object.entries(routeL.current).forEach(([id,{line}])=>{const dim=(routeFilter&&routeFilter!==id)||(extraGeoRoute&&extraGeoRoute.route_code!==id)||!!nearestMatch||(plan&&!plan.rides.some(l=>l.route===id));const el2=line.getElement();if(el2)el2.classList.toggle('dim',!!dim);});
+  useEffect(()=>{
+    const hasFocus=!!(routeFilter||extraGeoRoute||nearestMatch||plan);
+    Object.entries(routeL.current).forEach(([id,{casing,line,inner}])=>{
+      const show=!hasFocus||(routeFilter===id)||(extraGeoRoute&&extraGeoRoute.route_code===id)||(plan&&plan.rides.some(l=>l.route===id));
+      const map=mapRef.current;
+      if(!map)return;
+      if(show){
+        if(!map.hasLayer(casing)) casing.addTo(map);
+        if(!map.hasLayer(line)) line.addTo(map);
+        if(inner&&!map.hasLayer(inner)) inner.addTo(map);
+      }else{
+        if(map.hasLayer(casing)) map.removeLayer(casing);
+        if(map.hasLayer(line)) map.removeLayer(line);
+        if(inner&&map.hasLayer(inner)) map.removeLayer(inner);
+      }
+    });
+    if(trafRef.current?.layer){
+      const map=mapRef.current;
+      if(map){
+        const trafOn=map.hasLayer(trafRef.current.layer);
+        if(hasFocus&&trafOn) map.removeLayer(trafRef.current.layer);
+        else if(!hasFocus&&!trafOn) trafRef.current.layer.addTo(map);
+      }
+    }
     if(routeFilter&&mapRef.current&&!plan&&!nearestMatch&&RM[routeFilter]){mapRef.current.fitBounds(L.latLngBounds(RM[routeFilter].path),{padding:[30,30]});}
   },[routeFilter,extraGeoRoute,nearestMatch,plan]);
   // ruta GeoJSON consolidada o PostGIS (soporta LineString y MultiLineString + paradas reales)
@@ -729,20 +710,66 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
   },[extraGeoRoute,nearestMatch,plan]);
   // capa de ruta más cercana + parada más cercana + tramo a pie (cualquier punto de Caracas)
   useEffect(()=>{const map=mapRef.current;if(!map)return;if(nearestL.current){map.removeLayer(nearestL.current);nearestL.current=null;}
-    if(!nearestMatch||!pickedLocation)return;
+    if(!nearestMatch)return;
     const g=L.layerGroup().addTo(map);
     const color=nearestMatch.color||'#2563EB';
-    const lines=geojsonToLatLngLines(nearestMatch.geojson);
-    lines.forEach(pts=>{
-      L.polyline(pts,{pane:'routes',className:'rt-case',weight:11,interactive:false}).addTo(g);
-      L.polyline(pts,{pane:'routes',color,weight:6,opacity:0.95,lineCap:'round'}).bindTooltip(`${nearestMatch.ref||nearestMatch.route_code} · ${nearestMatch.name}`,{sticky:true,className:'stopname'}).addTo(g);
-    });
-    (nearestMatch.stops||[]).forEach(s=>{
-      L.circleMarker([s.lat,s.lng],{pane:'nodes',radius:3.6,weight:1.8,color:'#fff',fillColor:color,fillOpacity:0.95})
-        .bindTooltip(s.nombre,{className:'stopname',direction:'top',offset:[0,-4]})
-        .addTo(g);
-    });
-    const focusPts=[[pickedLocation.lat,pickedLocation.lng]];
+    const focusPts=[];
+    if(pickedLocation&&Number.isFinite(pickedLocation.lat)&&Number.isFinite(pickedLocation.lng)){
+      focusPts.push([pickedLocation.lat,pickedLocation.lng]);
+    }
+    const seg=nearestMatch.segment;
+    if(seg&&Array.isArray(seg.coords)&&seg.coords.length>=2){
+      seg.coords.forEach(pt=>focusPts.push(pt));
+      L.polyline(seg.coords,{pane:'routes',className:'rt-case',weight:11,interactive:false}).addTo(g);
+      L.polyline(seg.coords,{pane:'routes',color,weight:6.5,opacity:0.95,lineCap:'round'}).bindTooltip(`${nearestMatch.ref||nearestMatch.route_code} · ${nearestMatch.name}`,{sticky:true,className:'stopname'}).addTo(g);
+      const segStops=seg.stops||[];
+      segStops.forEach((s,idx)=>{
+        const isFirst=idx===0;
+        const isLast=idx===segStops.length-1;
+        const tooltipText=isFirst?`SUBES AQUÍ · ${s.nombre}`:(isLast?`BAJAS AQUÍ · ${s.nombre}`:`Parada #${idx+1} · ${s.nombre}`);
+        L.circleMarker([s.lat,s.lng],{pane:'nodes',radius:isFirst||isLast?6:4,weight:2,color:'#fff',fillColor:color,fillOpacity:1})
+          .bindTooltip(tooltipText,{className:'stopname',direction:'top',offset:[0,-4]})
+          .addTo(g);
+      });
+    }else{
+      const lines=geojsonToLatLngLines(nearestMatch.geojson);
+      lines.forEach(pts=>{
+        focusPts.push(...pts);
+        L.polyline(pts,{pane:'routes',className:'rt-case',weight:11,interactive:false}).addTo(g);
+        L.polyline(pts,{pane:'routes',color,weight:6,opacity:0.95,lineCap:'round'}).bindTooltip(`${nearestMatch.ref||nearestMatch.route_code} · ${nearestMatch.name}`,{sticky:true,className:'stopname'}).addTo(g);
+      });
+      (nearestMatch.stops||[]).forEach(s=>{
+        focusPts.push([s.lat,s.lng]);
+        L.circleMarker([s.lat,s.lng],{pane:'nodes',radius:3.6,weight:1.8,color:'#fff',fillColor:color,fillOpacity:0.95})
+          .bindTooltip(s.nombre,{className:'stopname',direction:'top',offset:[0,-4]})
+          .addTo(g);
+      });
+    }
+    const board=nearestMatch.boarding;
+    if(board&&board.stop){
+      const bs=board.stop;
+      if(Number.isFinite(bs.lat)&&Number.isFinite(bs.lng)){
+        focusPts.push([bs.lat,bs.lng]);
+        L.marker([bs.lat,bs.lng],{
+          zIndexOffset:3120,
+          keyboard:false,
+          icon:L.divIcon({
+            className:'',
+            iconSize:[26,26],
+            iconAnchor:[13,13],
+            html:`<div style="position:relative;width:26px;height:26px;border-radius:9999px;background:#059669;border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);display:grid;place-items:center;color:#fff;font-weight:900;font-size:11px;">✓</div>`
+          })
+        }).bindTooltip(`SUBES AQUÍ · ${bs.nombre}`,{className:'stopname',direction:'top',offset:[0,-14],permanent:true}).addTo(g);
+      }
+      const wlBoard=board.walk_leg;
+      if(wlBoard&&wlBoard.needed&&Array.isArray(wlBoard.points)&&wlBoard.points.length>=2){
+        wlBoard.points.forEach(p=>focusPts.push(p));
+        L.polyline(wlBoard.points,{pane:'routes',color:'#fff',weight:8,opacity:0.85,interactive:false,lineCap:'round'}).addTo(g);
+        L.polyline(wlBoard.points,{pane:'routes',color:'#EA580C',weight:4.5,opacity:1,dashArray:'7 9',lineCap:'round'})
+          .bindTooltip(`Tramo origen a abordaje: ${fmtWalkDist(wlBoard.distance_m)} · ~${wlBoard.duration_min} min`,{sticky:true,className:'stopname'})
+          .addTo(g);
+      }
+    }
     const ns=nearestMatch.nearest_stop;
     if(ns&&Number.isFinite(ns.lat)&&Number.isFinite(ns.lng)){
       focusPts.push([ns.lat,ns.lng]);
@@ -755,7 +782,7 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
           iconAnchor:[13,13],
           html:`<div style="position:relative;width:26px;height:26px;border-radius:9999px;background:${color};border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);display:grid;place-items:center;color:#fff;font-weight:900;font-size:11px;">P</div>`
         })
-      }).bindTooltip(`<b>Parada más cercana</b><br>${ns.nombre}`,{className:'stopname',direction:'top',offset:[0,-14],permanent:true}).addTo(g);
+      }).bindTooltip(`BAJAS AQUÍ · ${ns.nombre}`,{className:'stopname',direction:'top',offset:[0,-14],permanent:true}).addTo(g);
     }
     const wl=nearestMatch.walk_leg;
     if(wl&&wl.needed&&Array.isArray(wl.points)&&wl.points.length>=2){
@@ -779,11 +806,9 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
     nearestL.current=g;
     if(focusPts.length>=2){
       map.fitBounds(L.latLngBounds(focusPts),{padding:[56,56],maxZoom:16});
-    }else if(lines.length){
-      map.fitBounds(L.latLngBounds(lines.flat()),{padding:[36,36]});
     }
     return()=>{if(nearestL.current&&mapRef.current){mapRef.current.removeLayer(nearestL.current);nearestL.current=null;}};
-  },[nearestMatch,pickedLocation]);
+  },[nearestMatch,pickedLocation,userLocation]);
   // plan
   useEffect(()=>{const map=mapRef.current;if(!map)return;const g=planL.current;g.clearLayers();if(!plan)return;
     const all=[];
@@ -819,14 +844,9 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
 
 // ---------------- Encabezado ----------------
 const CLOCK_PRESETS=[['real','Hora actual'],[325,'05:25 · antes de abrir'],[405,'06:45 · pico mañana'],[750,'12:30 · valle'],[1080,'18:00 · pico tarde'],[1372,'22:52 · últimos trenes'],[1410,'23:30 · Metro cerrado']];
-function ClockControl({compact}){const {clockV,setClock}=useApp();const m=modelNow();const open=metroOpenNow(m);
-  return(<label className="chip bg-card2 border border-line text-ink num gap-1.5" title="Reloj de simulación (×30)" style={{paddingRight:4}}>
-    <Ic n="Clock" s={13}/><b className="mono">{fmtClock(m)}</b>{!compact&&<span className={open?(inPeak(m)?'text-warnink':'text-okink'):'text-badink'}>{periodLabel(m)}</span>}
-    <select aria-label="Cambiar la hora de la simulación" value="" onChange={e=>{const v=e.target.value;if(v)setClock(v==='real'?'real':+v);}} className="bg-transparent text-[11px] font-bold text-muted border-0 w-5" style={{appearance:'none'}}><option value="">▾</option>{CLOCK_PRESETS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
-  </label>);}
 function Header(){
-  const {view,setView,online,toggleOnline,session,logout}=useApp();
-  const opts=[['panel','Panel Web','Panel','LayoutDashboard'],['pasajero','Modo Pasajero','Pasajero','Smartphone'],['conductor','Modo Conductor / Kit Bus','Kit Bus','Bus'],['split','Vista Demo Simultánea','Split','Columns']];
+  const {view,setView,online,toggleOnline,bcvRate,session,logout}=useApp();
+  const opts=[['panel','Movilidad','Movilidad','Smartphone'],['conductor','Conductor','Conductor','Bus']];
   return(<header className="hdr"><div className="wrap py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 max-w-[1440px] mx-auto">
     <div className="flex items-center gap-2.5 mr-auto min-w-0"><Logo size={36}/><div className="leading-tight min-w-0"><div className="font-extrabold text-[16px] tracking-tight">RoutApp</div><div className="text-[11px] text-muted truncate">RoutApp Sistema · Movilidad urbana</div></div></div>
     {session&&<div role="tablist" aria-label="Rol" className="flex bg-card2 border border-line rounded-2xl p-1 gap-1 order-3 w-full md:w-auto md:order-none">
@@ -834,8 +854,7 @@ function Header(){
     </div>}
     <div className="flex items-center gap-2">
       <button onClick={toggleOnline} aria-pressed={!online} title="Alternar conexión" className={'chip border '+(online?'soft-ok border-transparent':'border-transparent')} style={online?{}:{background:'var(--orange-soft)',color:'var(--orange)'}}><Ic n={online?'Wifi':'WifiOff'} s={14}/>{online?'Online 4G':'Offline-First Edge'}</button>
-      <ClockControl/>
-      <ThemeToggle tour/><span className="chip bg-card2 border border-line text-ink num" title="Tasa BCV referencial"><Ic n="Landmark" s={13}/>BCV 877,90 Bs/USD</span>
+      <ThemeToggle tour/><span className="chip bg-card2 border border-line text-ink num" title="Tasa BCV referencial"><Ic n="Landmark" s={13}/>BCV {nf2.format(bcvRate)} Bs/USD</span>
       {session&&<button onClick={logout} className="chip bg-card2 border border-line text-muted" title="Cerrar sesión"><Ic n="LogOut" s={13}/><span className="hidden sm:inline">Salir</span></button>}
     </div>
   </div></header>);
@@ -1323,24 +1342,13 @@ function SubHeader({title,sub,onBack,right}){
   </div>);
 }
 
-function normSearch(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();}
 function nearestNodeKey(lat,lng){let best='chacao',bestD=Infinity;for(const [k,n] of Object.entries(NODES)){const d=hav([lat,lng],n.ll);if(d<bestD){bestD=d;best=k;}}return best;}
-
-function parseCoordsInput(q){
-  const m=String(q||'').trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
-  if(!m)return null;
-  const lat=Number(m[1]),lng=Number(m[2]);
-  if(!Number.isFinite(lat)||!Number.isFinite(lng))return null;
-  if(lat<10.25||lat>10.65||lng<-67.25||lng>-66.6)return null;
-  return {lat,lng};
-}
 
 function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-2 pl-2.5',placeholder='Buscar cualquier lugar de Caracas o cualquiera de las 280 rutas…'}){
   const {setTab,setVoiceOpen,here,setTrip,setRouteFilter,postgisRoutes,consolidatedRoutes,consolidatedMeta,setExtraGeoRoute,openConsolidatedRoute,locateAndGuide,setTermId,toast}=useApp();
   const [query,setQuery]=useState('');
   const [open,setOpen]=useState(false);
-  const [geoPlaces,setGeoPlaces]=useState([]);
-  const [geoLoading,setGeoLoading]=useState(false);
+  const {routes:unifiedRoutes,places:unifiedPlaces,loading:geoLoading,totalCatalog:unifiedTotalCatalog}=useUnifiedRouteSearch(query,{limitRoutes:8,enabled:open||query.trim().length>=2});
   const boxRef=useRef(null);
 
   useEffect(()=>{
@@ -1349,30 +1357,19 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
     return()=>document.removeEventListener('mousedown',onDoc);
   },[]);
 
-  useEffect(()=>{
-    const q=query.trim();
-    if(q.length<2){setGeoPlaces([]);setGeoLoading(false);return;}
-    if(parseCoordsInput(q)){setGeoPlaces([]);setGeoLoading(false);return;}
-    const ctrl=new AbortController();
-    setGeoLoading(true);
-    const t=setTimeout(()=>{
-      fetch(`/api/geocode?q=${encodeURIComponent(q)}`,{credentials:'include',signal:ctrl.signal})
-        .then(r=>r.ok?r.json():null)
-        .then(d=>{if(d&&Array.isArray(d.results))setGeoPlaces(d.results);setGeoLoading(false);})
-        .catch(()=>{setGeoLoading(false);});
-    },220);
-    return()=>{clearTimeout(t);ctrl.abort();};
-  },[query]);
-
   const results=useMemo(()=>{
     const q=normSearch(query);
     const tokens=q?q.split(/\s+/).filter(Boolean):[];
-    const coords=parseCoordsInput(query);
 
     // 1. Todas las rutas consolidadas (280 de rutas_caracas_consolidado.geojson) + Metro/base
     const allRoutesMap=new Map();
+    (unifiedRoutes||[]).forEach(ur=>{
+      const rc=ur.routeCode||ur.id;
+      allRoutesMap.set(rc,ur);
+    });
     (consolidatedRoutes||[]).forEach(cr=>{
       const rc=cr.route_code;
+      if(allRoutesMap.has(rc))return;
       const stopsTxt=Array.isArray(cr.paradas_texto)?cr.paradas_texto.join(' '):'';
       allRoutesMap.set(rc,{
         kind:'consolidated_route',
@@ -1407,28 +1404,13 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
       });
     });
     const allRoutes=[...allRoutesMap.values()];
-    const matchedRoutes=tokens.length
-      ? allRoutes.filter(r=>tokens.every(tok=>r.hay.includes(tok))).slice(0,8)
-      : allRoutes.slice(0,6);
+    const extraRoutes=tokens.length
+      ? allRoutes.filter(r=>!allRoutesMap.has(r.routeCode||r.id) || !unifiedRoutes.some(ur=>(ur.routeCode||ur.id)===(r.routeCode||r.id))).filter(r=>r.hay && tokens.every(tok=>r.hay.includes(tok)))
+      : allRoutes.filter(r=>!unifiedRoutes.some(ur=>(ur.routeCode||ur.id)===(r.routeCode||r.id)));
+    const matchedRoutes=[...(unifiedRoutes||[]), ...extraRoutes].slice(0,8);
 
-    // 2. Coordenada directa en Caracas si el usuario escribió lat, lng
-    const matchedCoords=coords
-      ? [{kind:'place',id:`coord-${coords.lat}-${coords.lng}`,name:`Ubicación (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`,sub:'Buscar ruta más cercana y tramo a pie en Caracas',lat:coords.lat,lng:coords.lng,source:'coordenadas'}]
-      : [];
-
-    // 3. Ubicaciones geocodificadas en Caracas (/api/geocode: POIs + 2,619 paradas + Nominatim)
-    const matchedPlaces=[
-      ...matchedCoords,
-      ...(q.length>=2?geoPlaces.map(pl=>({
-        kind:'place',
-        id:pl.id||`${pl.name}-${pl.lat}`,
-        name:pl.name,
-        sub:`${pl.address||'Caracas'}${pl.source==='osm-nominatim'?' · Dirección OSM':pl.source==='rutas-consolidadas'?' · Parada registrada':''}`,
-        lat:pl.lat,
-        lng:pl.lng,
-        source:pl.source
-      })):[])
-    ];
+    // 2 & 3. Ubicaciones geocodificadas en Caracas usando unifiedPlaces
+    const matchedPlaces=unifiedPlaces;
 
     // 4. Nodos y estaciones Metro locales
     const matchedNodes=[];
@@ -1446,8 +1428,8 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
     // 5. Terminales
     const matchedTerms=q?TERMINALS.filter(t=>tokens.every(tok=>normSearch(`${t.name} ${t.note||''}`).includes(tok))).slice(0,3).map(t=>({kind:'terminal',id:t.id,name:t.name,sub:t.note||'Terminal terrestre'})):[];
 
-    return {routes:matchedRoutes,places:matchedPlaces,nodes:matchedNodes,terms:matchedTerms,totalCatalog:allRoutes.length};
-  },[query,consolidatedRoutes,postgisRoutes,geoPlaces]);
+    return {routes:matchedRoutes,places:matchedPlaces,nodes:matchedNodes,terms:matchedTerms,totalCatalog:unifiedTotalCatalog||allRoutes.length};
+  },[query,unifiedRoutes,unifiedPlaces,unifiedTotalCatalog,postgisRoutes]);
 
   const selectItem=item=>{
     setOpen(false);
@@ -1498,7 +1480,7 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
       {query&&<button type="button" onClick={()=>{setQuery('');setOpen(true);}} className="w-8 h-8 rounded-full grid place-items-center text-muted hover:text-ink" aria-label="Limpiar búsqueda"><Ic n="X" s={16}/></button>}
       <button type="button" onClick={()=>setVoiceOpen(true)} className="w-10 h-10 rounded-full grid place-items-center text-ink flex-none" aria-label="Buscar por voz"><Ic n="Mic" s={20}/></button>
     </div>
-    {open&&<div className="absolute left-0 right-0 top-full mt-2 z-[900] card shadow-soft p-2 max-h-[420px] overflow-y-auto grid gap-1.5" style={{background:'var(--card)',border:'1px solid var(--line)'}}>
+    {open&&<div className="absolute left-0 right-0 top-full mt-2 z-[950] card shadow-soft p-2 max-h-[420px] overflow-y-auto grid gap-1.5" style={{background:'var(--bg-elevated, var(--card))',backdropFilter:'blur(24px)',WebkitBackdropFilter:'blur(24px)',border:'1px solid var(--line)',boxShadow:'0 24px 60px rgba(0, 0, 0, 0.42)'}}>
       {geoLoading&&<div className="px-2 py-1.5 text-[12px] text-brand font-semibold flex items-center gap-2"><Ic n="Navigation" s={13}/>Buscando ubicaciones y direcciones en Caracas…</div>}
       {!totalCount&&!geoLoading&&<div className="p-3 text-[13px] text-muted text-center">No se encontraron coincidencias para “{query}”. También puedes hacer clic directo en cualquier punto del mapa.</div>}
       {results.places.length>0&&<>
@@ -1712,7 +1694,7 @@ function MetroLines(){
   </div>);
 }
 function RoutesTab(){
-  const {user,pubBuses,here,trip,setTrip,runPlan,setVoiceOpen,routeFilter,setRouteFilter,postgisRoutes,consolidatedRoutes,consolidatedMeta,extraGeoRoute,setExtraGeoRoute,openConsolidatedRoute,pickedLocation,nearestState,locateAndGuide,clearNearest,selectNearestMatch,toast,setTermId}=useApp();
+  const {user,pubBuses,here,trip,setTrip,runPlan,setVoiceOpen,routeFilter,setRouteFilter,postgisRoutes,consolidatedRoutes,consolidatedMeta,extraGeoRoute,setExtraGeoRoute,openConsolidatedRoute,pickedLocation,nearestState,locateAndGuide,clearNearest,selectNearestMatch,toast,setTermId,userLocation,locateUserGps,customOrigin,setCustomOrigin,liveUnits,pickupRequest,requestPickup,cancelPickup}=useApp();
   const ep=effProfile(user);
   const [sec,setSec]=useState('plan');
   const [o,setO]=useState(trip?.o||here);const [d,setD]=useState(trip?.d||'mercedes');
@@ -1748,19 +1730,7 @@ function RoutesTab(){
     </div>
 
     {sec==='plan'&&<>
-      <div className="card px-3.5 py-1.5 flex items-center gap-2">
-        <div className="flex-1 min-w-0 divide-y divide-[var(--line)]"><PlaceSelect id="pl-o" value={o} onChange={setO} label="Origen" icon="LocateFixed"/><PlaceSelect id="pl-d" value={d} onChange={setD} label="Destino" icon="MapPin"/></div>
-        <button onClick={()=>{setO(d);setD(o);}} className="w-10 h-10 rounded-full border border-line grid place-items-center" aria-label="Intercambiar origen y destino"><Ic n="ArrowUpDown" s={17}/></button>
-      </div>
-      <div className="grid sm:grid-cols-2 gap-2">
-        <button className="btn-brand py-2.5 flex items-center justify-center gap-2 text-[13px]" onClick={()=>{if(o===d){toast('El origen y el destino son el mismo punto.','bad');return;}clearNearest();setRouteFilter(null);setExtraGeoRoute(null);runPlan(o,d);}}><Ic n="Navigation" s={16}/>Calcular entre nodos</button>
-        <button className="btn-ghost py-2.5 flex items-center justify-center gap-2 text-[13px]" onClick={()=>{const nd=NODES[d];if(nd)locateAndGuide(nd.ll[0],nd.ll[1],nd.n);}}><Ic n="MapPin" s={16}/>Rutas cercanas a {NODES[d]?.n?.split(' / ')[0]||'destino'}</button>
-      </div>
-
-      <div className="rounded-xl bg-soft px-3 py-2 text-[12px] font-semibold text-brand flex items-center gap-2">
-        <Ic n="MapPin" s={15} className="flex-none"/>
-        <span>Haz clic en <b>cualquier punto del mapa</b> o busca cualquier dirección de Caracas arriba para ver la ruta registrada más cercana, la parada más próxima y el tramo a pie.</span>
-      </div>
+      <TripPlannerPanel userLocation={userLocation} onRefreshUserGps={locateUserGps} customOrigin={customOrigin} setCustomOrigin={setCustomOrigin} pickedLocation={pickedLocation} nearestState={nearestState} matches={matches} activeNearest={activeNearest} liveUnits={liveUnits} onLocateAndGuide={locateAndGuide} onClearNearest={clearNearest} onSelectNearestMatch={selectNearestMatch} pickupRequest={pickupRequest} onRequestPickup={requestPickup} onCancelPickup={cancelPickup} consolidatedMeta={consolidatedMeta} toast={toast}/>
 
       <MapView
         buses={pubBuses}
@@ -1770,86 +1740,12 @@ function RoutesTab(){
         extraGeoRoute={extraGeoRoute}
         nearestMatch={activeNearest}
         pickedLocation={pickedLocation}
+        userLocation={customOrigin||(userLocation&&Number.isFinite(userLocation.lat)?userLocation:null)}
         pin={pickedLocation?[pickedLocation.lat,pickedLocation.lng]:null}
         onMapClick={([lat,lng])=>locateAndGuide(lat,lng,`Punto en Caracas (${lat.toFixed(4)}, ${lng.toFixed(4)})`)}
         onPick={k=>{setD(k);const nd=NODES[k];if(nd)locateAndGuide(nd.ll[0],nd.ll[1],nd.n);}}
       />
 
-      {pickedLocation&&<div className="card p-4 grid gap-3" style={{borderColor:'var(--brand)',borderWidth:2}}>
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="lbl flex items-center gap-1.5 text-brand"><Ic n="MapPin" s={12}/>Ubicación seleccionada en Caracas</div>
-            <div className="font-extrabold text-[15px] leading-snug">{pickedLocation.label}</div>
-            <div className="mono text-[11px] text-muted">{pickedLocation.lat.toFixed(5)}, {pickedLocation.lng.toFixed(5)} · {consolidatedMeta.total_rutas||280} rutas evaluadas</div>
-          </div>
-          <button type="button" onClick={clearNearest} className="chip bg-card2 border border-line text-muted flex-none">Limpiar</button>
-        </div>
-
-        {nearestState?.loading&&<div className="rounded-xl bg-card2 p-3 text-[13px] font-semibold text-brand flex items-center gap-2"><Ic n="Navigation" s={15}/>Calculando ruta registrada más cercana y tramo a pie…</div>}
-        {nearestState?.error&&<div className="rounded-xl soft-bad p-3 text-[12.5px] font-semibold">{nearestState.error}</div>}
-
-        {!nearestState?.loading&&activeNearest&&<>
-          <div className="rounded-2xl bg-card2 border border-line p-3 grid gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="px-2.5 py-1 rounded-lg text-[11.5px] font-extrabold text-white flex-none" style={{background:activeNearest.color||'#2563EB'}}>{activeNearest.ref||activeNearest.route_code}</span>
-              <div className="min-w-0 flex-1">
-                <div className="font-extrabold text-[14px] leading-tight">{activeNearest.name}</div>
-                <div className="text-[11.5px] text-muted truncate">{activeNearest.operadora||'Transporte urbano'}{activeNearest.parroquia?` · ${activeNearest.parroquia}`:''}{activeNearest.sentido?` · ${activeNearest.sentido}`:''}</div>
-              </div>
-              <span className="chip bg-soft text-brand flex-none">{activeNearest.stop_count||0} paradas</span>
-            </div>
-
-            <div className="grid sm:grid-cols-2 gap-2 pt-1">
-              <div className="rounded-xl bg-card border border-line p-2.5">
-                <div className="lbl flex items-center gap-1"><Ic n="Bus" s={11}/>Parada más cercana</div>
-                <div className="font-bold text-[13px] mt-0.5 leading-snug">{activeNearest.nearest_stop?.nombre||'Parada sugerida sobre la ruta'}</div>
-                <div className="text-[11px] text-muted mt-0.5">{activeNearest.nearest_stop?.is_registered_stop?'Parada registrada en GeoJSON':'Punto más próximo del trazado'}</div>
-              </div>
-
-              <div className="rounded-xl p-2.5 border" style={activeNearest.walk_leg?.needed?{background:'rgba(234,88,12,.08)',borderColor:'rgba(234,88,12,.35)'}:{background:'var(--ok-soft)',borderColor:'transparent'}}>
-                <div className="lbl flex items-center gap-1" style={{color:activeNearest.walk_leg?.needed?'#C2410C':'var(--ok-ink)'}}><Ic n="Footprints" s={12}/>Tramo a pie hasta el destino</div>
-                {activeNearest.walk_leg?.needed?<>
-                  <div className="font-extrabold text-[15px] mt-0.5" style={{color:'#C2410C'}}>{fmtWalkDist(activeNearest.walk_leg.distance_m)} · ~{activeNearest.walk_leg.duration_min} min a pie</div>
-                  <div className="text-[11px] text-muted mt-0.5">
-                    {activeNearest.walk_leg.calles&&activeNearest.walk_leg.calles.length>0
-                      ? `Por: ${activeNearest.walk_leg.calles.slice(0,3).join(' → ')}`
-                      : (activeNearest.walk_leg.source==='osm-walk'?'Ruta peatonal real OSM':'Recorrido peatonal estimado desde la parada')}
-                  </div>
-                </>:<>
-                  <div className="font-extrabold text-[13.5px] mt-0.5 text-okink">Acceso directo (≤ 25 m)</div>
-                  <div className="text-[11px] text-muted mt-0.5">La ruta pasa justo por tu destino</div>
-                </>}
-              </div>
-            </div>
-
-            {activeNearest.boarding&&activeNearest.boarding.stop&&<div className="rounded-xl bg-card border border-line px-3 py-2 text-[12px] flex flex-wrap items-center justify-between gap-2">
-              <span className="text-muted">Desde <b>{NODES[here]?.n}</b> aborda en: <b className="text-ink">{activeNearest.boarding.stop.nombre}</b></span>
-              <span className="chip bg-card2 border border-line"><Ic n="Footprints" s={11}/>{activeNearest.boarding.walk_leg?.needed?`${fmtWalkDist(activeNearest.boarding.walk_leg.distance_m)} (~${activeNearest.boarding.walk_leg.duration_min} min)`:'En la parada'}</span>
-            </div>}
-          </div>
-
-          {matches.length>1&&<div className="grid gap-1.5">
-            <div className="lbl">Otras rutas cercanas / similares registradas ({matches.length})</div>
-            <div className="grid gap-1.5">
-              {matches.map((m,idx)=>{
-                const isSel=(nearestState?.selectedIdx||0)===idx;
-                return(<button key={m.route_code} type="button" onClick={()=>selectNearestMatch(idx)} className={'w-full text-left rounded-xl border px-3 py-2 flex items-center gap-2.5 transition '+(isSel?'border-brand bg-soft':'border-line bg-card2 hover:border-brand')}>
-                  <span className="px-2 py-0.5 rounded-md text-[10.5px] font-extrabold text-white flex-none" style={{background:m.color||'#2563EB'}}>{m.ref||m.route_code}</span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-[12.5px] font-bold truncate">{m.name}</span>
-                    <span className="block text-[11px] text-muted truncate">Parada: {m.nearest_stop?.nombre||'—'}</span>
-                  </span>
-                  <span className="chip flex-none" style={m.walk_leg?.needed?{background:'rgba(234,88,12,.12)',color:'#C2410C'}:{background:'var(--ok-soft)',color:'var(--ok-ink)'}}>
-                    {m.walk_leg?.needed?`${fmtWalkDist(m.walk_leg.distance_m)} · ${m.walk_leg.duration_min} min`:'Directo'}
-                  </span>
-                </button>);
-              })}
-            </div>
-          </div>}
-        </>}
-
-        {!nearestState?.loading&&!nearestState?.error&&!activeNearest&&<p className="text-[12.5px] text-muted">No se encontraron rutas registradas en un radio de 10 km de ese punto.</p>}
-      </div>}
 
       {extraGeoRoute&&!pickedLocation&&<div className="card p-3.5 border-brand grid gap-2">
         <div className="flex items-center justify-between gap-2">
@@ -1993,73 +1889,17 @@ function Receipt({rc,token}){const {setPayOpen,genToken,setRideOpen}=useApp();if
   </div>);}
 
 // ----- Asistente de voz -----
-const QUICK=['Quiero ir de Catia a Las Mercedes','Llévame a El Hatillo','Voy hacia Petare','De Coche a Altamira','Quiero ir a La Trinidad desde San Bernardino'];
 function VoiceSheet(){
-  const {setVoiceOpen,voiceQuery,voiceResult,setTab,speakOn,setSpeakOn,here}=useApp();
-  const [listening,setListening]=useState(false);const [interim,setInterim]=useState('');const [msg,setMsg]=useState('');const [txt,setTxt]=useState('');
-  const [ai,setAi]=useState(null);
-  const recRef=useRef(null);
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  const assistantStub=q=>{
-    const t=norm(q);
-    if(/pago|pagar|qr|billetera|saldo|recarga/.test(t))return 'Puedes pagar tu pasaje desde Billetera con el QR dinámico de 30 segundos, Pago Móvil C2B o tarjeta NFC. El QR funciona incluso sin conexión y se valida en el kit del autobús.';
-    if(/tarifa|precio|cuanto|cuesta|pasaje/.test(t))return `La tarifa general de superficie es ${fmtBs(FARES.sup.general)} y la de BRT/Metro ${fmtBs(FARES.brt.general)}. Estudiantes pagan 50 % y adultos mayores o personas con discapacidad están exonerados con verificación.`;
-    if(/rostro|facial|codigo|totp|acceso|seguridad/.test(t))return 'Puedes entrar con reconocimiento facial desde la cámara del dispositivo o con un código TOTP de 6 dígitos. Si la cámara no está disponible, usa el código de respaldo.';
-    if(/hola|buenas|hey|laura/.test(t))return 'Hola, soy Laura, la asistente de RutApp. Dime a dónde quieres ir y te calculo la ruta por superficie y Metro.';
-    return 'Soy Laura, la asistente de RutApp. Puedo planificar tu viaje, explicarte tarifas, el pago QR/NFC y el acceso seguro. Prueba: “Llévame de Catia a Las Mercedes”.';
+  const {setVoiceOpen,voiceQuery,setTab,here,liveUnits,consolidatedRoutes}=useApp();
+  const contextSummary = `Ubicación actual: ${NODES[here]?.n || here} | Unidades GPS en vivo: ${liveUnits?.length || 0} | Rutas consolidadas: ${consolidatedRoutes?.length || 0}`;
+  const handleCommand = (command, data) => {
+    if (command === 'query' && data) {
+      voiceQuery(data);
+    } else if (command === 'openTab' && data) {
+      setTab(data);
+    }
   };
-  const ask=async q=>{
-    const p=parseTrip(q,here);
-    if(p){setAi(null);voiceQuery(q);return;}
-    const endpoint=window.RUTAPP_ASSISTANT_URL||'/api/ai/assist';
-    setAi({q,a:'Consultando a Laura…'});
-    try{
-      const res=await fetch(endpoint,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,prompt:q,context:'RoutApp · Caracas'})});
-      const data=await res.json().catch(()=>({}));
-      const a=(data.status==='success'&&data.answer)||data.reply||data.response||data.text||data.message||assistantStub(q);
-      setAi({q,a});if(speakOn)speak(a);return;
-    }catch(e){}
-    const a=assistantStub(q);setAi({q,a});if(speakOn)speak(a);
-  };
-  const start=()=>{setMsg('');if(!SR){setMsg('Este navegador no ofrece reconocimiento de voz. Usa una frase rápida o escribe tu destino.');return;}
-    try{const rec=new SR();rec.lang='es-VE';rec.interimResults=true;rec.maxAlternatives=1;
-      rec.onresult=e=>{let fin='',inter='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=t;else inter+=t;}setInterim(inter||fin);if(fin){ask(fin);}};
-      rec.onerror=e=>{setListening(false);setMsg(e.error==='not-allowed'||e.error==='service-not-allowed'?'El micrófono está bloqueado en este entorno. Usa una frase rápida o escribe tu destino.':e.error==='no-speech'?'No escuché nada. Intenta de nuevo o usa una frase rápida.':'No se pudo usar el micrófono ('+e.error+'). Usa una frase rápida.');};
-      rec.onend=()=>setListening(false);
-      recRef.current=rec;rec.start();setListening(true);setInterim('');}
-    catch(e){setListening(false);setMsg('No se pudo iniciar el micrófono. Usa una frase rápida o escribe tu destino.');}};
-  const stop=()=>{try{recRef.current&&recRef.current.stop();}catch(e){}setListening(false);};
-  useEffect(()=>()=>{try{recRef.current&&recRef.current.abort();}catch(e){}},[]);
-  const vr=voiceResult;
-  return(<div className="sheet-bg" onClick={e=>{if(e.target===e.currentTarget)setVoiceOpen(false);}}><div className="sheet" role="dialog" aria-label="Laura · asistente de voz">
-    <div className="grab"/>
-    <div className="flex items-center justify-between"><h3 className="text-[18px] font-extrabold flex items-center gap-2"><Ic n="Sparkles" s={18} className="text-brand"/>Laura · Asistente de voz</h3>
-      <div className="flex gap-1.5"><button onClick={()=>setSpeakOn(!speakOn)} className="w-9 h-9 rounded-full bg-card2 border border-line grid place-items-center" aria-label={speakOn?'Silenciar respuesta':'Activar respuesta hablada'}><Ic n={speakOn?'Volume2':'VolumeX'} s={17}/></button><button onClick={()=>setVoiceOpen(false)} className="w-9 h-9 rounded-full bg-card2 border border-line grid place-items-center" aria-label="Cerrar"><Ic n="X" s={17}/></button></div></div>
-    <div className="flex flex-col items-center py-3 gap-2">
-      <button onClick={listening?stop:start} className="w-20 h-20 rounded-[26px] grid place-items-center text-white" style={{background:listening?'var(--bad)':'linear-gradient(135deg,var(--brand),var(--brand-deep))',boxShadow:'0 14px 30px -12px rgba(0,115,255,.8)'}} aria-label={listening?'Detener':'Hablar'}><Ic n={listening?'Square':'Mic'} s={32}/></button>
-      <div className={'waves '+(listening?'':'idle')} aria-hidden="true">{[0,1,2,3,4,5,6].map(i=><i key={i}/>)}</div>
-      <div className="text-[13px] text-muted text-center min-h-[20px]">{listening?(interim||'Te escucho… di por ejemplo “Quiero ir de Catia a Las Mercedes”'):'Toca el micrófono y di a dónde vas'}</div>
-      {msg&&<p className="text-[12.5px] font-semibold soft-warn rounded-xl px-3 py-2 text-center">{msg}</p>}
-    </div>
-    <div className="lbl mb-2">Frases rápidas de prueba</div>
-    <div className="flex flex-wrap gap-2 mb-3">{QUICK.map(q=><button key={q} onClick={()=>ask(q)} className="chip bg-card2 border border-line text-ink text-[12px] py-1.5">“{q}”</button>)}</div>
-    <form className="flex gap-2 mb-3" onSubmit={e=>{e.preventDefault();if(txt.trim()){ask(txt);setTxt('');}}}><label htmlFor="v-txt" className="sr-only">Escribe tu viaje</label><input id="v-txt" value={txt} onChange={e=>setTxt(e.target.value)} placeholder="o escribe: de Propatria a Chuao" className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-line bg-card2 text-[13.5px]"/><button className="btn-brand px-3.5" aria-label="Enviar"><Ic n="Send" s={17}/></button></form>
-    {ai&&<div className="rounded-2xl border border-line p-3.5 grid gap-2" aria-live="polite">
-      <div className="flex items-center gap-2 flex-wrap text-[12px] text-muted"><span className="chip" style={{background:'var(--brand-soft)',color:'var(--brand)'}}><Ic n="Sparkles" s={12}/>Laura</span>Escuché: <b className="text-ink">“{ai.q}”</b></div>
-      <p className="text-[13px] leading-relaxed">{ai.a}</p>
-      <p className="text-[11px] text-muted">Respuesta local demo. Para respuestas generativas, conecta Ollama o tu backend en <code className="mono text-[11px]">window.RUTAPP_ASSISTANT_URL</code>.</p>
-    </div>}
-    {vr&&<div className="rounded-2xl border border-line p-3.5 grid gap-2" aria-live="polite">
-      <div className="text-[12px] text-muted">Escuché: <b className="text-ink">“{vr.q}”</b></div>
-      {vr.err?<p className="text-[13px] font-semibold" style={{color:'var(--bad)'}}>{vr.err}</p>:<>
-        <div className="flex items-center gap-1.5 flex-wrap font-bold text-[13px]"><Ic n="LocateFixed" s={14} className="text-brand"/>{NODES[vr.o].n}<Ic n="ChevronRight" s={14} className="text-muted"/><Ic n="MapPin" s={14} className="text-orange"/>{NODES[vr.d].n}</div>
-        {vr.j&&<><div className="flex items-center gap-1.5 flex-wrap">{vr.j.rides.map((l,ix)=><React.Fragment key={ix}>{ix>0&&<span className="text-[11px] font-bold text-muted px-1">transbordo en {NODES[l.from].n.split(' / ')[0]}</span>}<LineChip r={RM[l.route]}/></React.Fragment>)}<span className="ml-auto font-extrabold num">≈ {Math.round(vr.j.total)} min</span></div>
-        {vr.warn&&<div role="alert" className="rounded-xl p-2.5 soft-bad text-[12.5px] font-semibold leading-snug"><div className="font-extrabold flex items-center gap-1.5 mb-0.5"><Ic n="AlertTriangle" s={15}/>Atención prioritaria</div>{vr.warn}</div>}
-        <p className="text-[13px] leading-relaxed">{vr.say}</p>
-        <button className="btn-brand py-2.5 flex items-center justify-center gap-2" onClick={()=>{setVoiceOpen(false);setTab('rutas');}}><Ic n="Map" s={16}/>Ver ruta en el mapa</button></>}
-      </>}
-    </div>}
-  </div></div>);
+  return <LauraParadaExperience isOpen={true} onClose={() => setVoiceOpen(false)} contextSummary={contextSummary} onCommand={handleCommand} />;
 }
 
 // ----- Billetera -----
@@ -2198,17 +2038,6 @@ function ProfileTab(){
     </section>
   </div>);
 
-  if(sub==='demo')return(<div className="px-4 pt-2 grid gap-4">
-    <SubHeader title="Opciones de demostración" sub="Simulación y Modo Conductor" onBack={()=>setSub(null)}/>
-    <section className="card p-4 grid gap-3">
-      <div className="flex items-center gap-3"><div className="flex-1"><div className="font-semibold text-[13.5px]">Simular sin conexión</div><div className="text-[12px] text-muted">Offline-First Edge: QR, ruteo y validación siguen funcionando.</div></div>
-        <button role="switch" aria-checked={!online} aria-label="Simular sin conexión" onClick={toggleOnline} className="w-12 h-7 rounded-full relative flex-none transition" style={{background:!online?'var(--orange)':'var(--line)'}}><span className="absolute top-1 w-5 h-5 rounded-full bg-white transition-all" style={{left:!online?26:4}}/></button></div>
-      <div className="flex items-center justify-between text-[13px]"><span className="text-muted">Tasa BCV referencial</span><span className="font-bold num">877,90 Bs/USD</span></div>
-      <div className="flex items-center justify-between text-[13px] gap-2"><span className="text-muted">Hora de la simulación (×30)</span><ClockControl compact/></div>
-      <button className="btn-brand py-3 flex items-center justify-center gap-2" onClick={()=>setView('conductor')}><Ic n="Bus" s={16}/>Abrir Modo Conductor / Kit Bus</button>
-    </section>
-  </div>);
-
   return(<div className="px-4 pt-2 grid gap-4">
     <h2 className="text-[19px] font-extrabold">Perfil</h2>
     <div className="card p-4 flex items-center gap-3.5"><span className="w-14 h-14 rounded-2xl grid place-items-center text-white text-[20px] font-extrabold flex-none" style={{background:'linear-gradient(135deg,var(--brand),var(--brand-deep))'}}>{user.name.split(' ').map(s=>s[0]).slice(0,2).join('')}</span>
@@ -2231,11 +2060,6 @@ function ProfileTab(){
         <span className="flex-1 min-w-0"><span className="block font-extrabold text-[14px]">Tema claro/oscuro y guía</span><span className="block text-[12px] text-muted truncate">Cambiar apariencia o repetir tutorial</span></span>
         <Ic n="ChevronRight" s={18} className="text-muted"/>
       </button>
-      {mobile&&<button onClick={()=>setSub('demo')} className="menu-row">
-        <span className="menu-ic"><Ic n="Bus" s={20}/></span>
-        <span className="flex-1 min-w-0"><span className="block font-extrabold text-[14px]">Modo Conductor y simulación</span><span className="block text-[12px] text-muted truncate">Cambiar a Kit Bus o probar modo offline</span></span>
-        <Ic n="ChevronRight" s={18} className="text-muted"/>
-      </button>}
     </div>
 
     <button className="btn-ghost py-3 mb-2 flex items-center justify-center gap-2" onClick={logout}><Ic n="LogOut" s={16}/>Cerrar sesión</button>
@@ -2243,97 +2067,6 @@ function ProfileTab(){
 }
 
 // ============ Kit hardware a bordo ============
-// ---------- Cámaras 3D: mapa de profundidad, vista cenital y lecturas ----------
-const TURBO=[[0,[3,24,68]],[.12,[0,73,179]],[.25,[0,115,255]],[.38,[59,158,255]],[.5,[56,189,248]],[.62,[125,211,252]],[.74,[255,214,90]],[.86,[249,115,22]],[1,[185,28,28]]];
-function cmap(t){t=Math.max(0,Math.min(1,t));for(let i=1;i<TURBO.length;i++){if(t<=TURBO[i][0]){const [a,ca]=TURBO[i-1],[b,cb]=TURBO[i];const f=(t-a)/(b-a);return `rgb(${ca.map((v,k)=>Math.round(v+(cb[k]-v)*f)).join(',')})`;}}return 'rgb(160,17,1)';}
-const hT=h=>h/2.05;
-function camReading(b,r,log){const counted=(log||[]).filter(e=>e.counted).slice(0,20);const acc=counted.length?counted.reduce((s,e)=>s+e.conf,0)/counted.length:98.9;
-  const din=b.din||[],dout=b.dout||[];return{est:b.pax,unc:Math.round(b.unc||0),acc,in:din.reduce((s,x)=>s+x,0),out:dout.reduce((s,x)=>s+x,0),din,dout};}
-const LIGHT={dia:{l:'Día',lux:'32.000 lux',nir:false},noche:{l:'Noche',lux:'0,3 lux',nir:true},tunel:{l:'Túnel',lux:'8 lux',nir:true}};
-
-function DepthView({door,label,events,light,inN,outN}){
-  const cv=useRef(null),ev=useRef(events),lt=useRef(light);ev.current=events;lt.current=light;
-  useEffect(()=>{const c=cv.current;if(!c)return;const g=c.getContext('2d');const W=240,H=170;const dpr=Math.min(2,window.devicePixelRatio||1);c.width=W*dpr;c.height=H*dpr;g.scale(dpr,dpr);
-    // textura del piso y marco de la puerta (profundidad estática)
-    const fl=document.createElement('canvas');fl.width=W;fl.height=H;const f=fl.getContext('2d');const im=f.createImageData(W,H);
-    const N=[];for(let y=0;y<=H/10+1;y++){N.push([]);for(let x=0;x<=W/10+1;x++)N[y].push(Math.random());}
-    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const gx=x/10,gy=y/10,x0=Math.floor(gx),y0=Math.floor(gy),fx=gx-x0,fy=gy-y0;
-      const n=N[y0][x0]*(1-fx)*(1-fy)+N[y0][x0+1]*fx*(1-fy)+N[y0+1][x0]*(1-fx)*fy+N[y0+1][x0+1]*fx*fy;
-      let t=0.03+n*0.05;if(x<14||x>W-14)t=0.42+n*0.04;if(y>H-26)t=0.0+n*0.03;if(y>H-30&&y<=H-26)t=0.16;
-      const m=cmap(t).match(/\d+/g);const o=(y*W+x)*4;im.data[o]=+m[0];im.data[o+1]=+m[1];im.data[o+2]=+m[2];im.data[o+3]=255;}
-    f.putImageData(im,0,0);
-    let raf;const blob=(x,y,e,a)=>{const h=e.h;
-      if(e.kind==='adulto'||e.kind==='nino'){const s=e.kind==='nino'?0.72:1;
-        let gr=g.createRadialGradient(x,y,2,x,y,24*s);gr.addColorStop(0,cmap(hT(h-0.26)));gr.addColorStop(1,cmap(hT(h-0.5)));g.fillStyle=gr;g.beginPath();g.ellipse(x,y,24*s,14*s,0,0,7);g.fill();
-        gr=g.createRadialGradient(x,y-1,1,x,y,11*s);gr.addColorStop(0,cmap(hT(h)));gr.addColorStop(1,cmap(hT(h-0.14)));g.fillStyle=gr;g.beginPath();g.arc(x,y,11*s,0,7);g.fill();}
-      else if(e.kind==='coche'){g.fillStyle=cmap(hT(h));g.beginPath();g.roundRect?g.roundRect(x-15,y-22,30,44,8):g.rect(x-15,y-22,30,44);g.fill();g.fillStyle=cmap(hT(h-0.3));g.fillRect(x-11,y+6,22,12);}
-      else if(e.kind==='maleta'){g.fillStyle=cmap(hT(h));g.fillRect(x-12,y-16,24,32);g.fillStyle=cmap(hT(h+0.1));g.fillRect(x-4,y-19,8,4);}
-      else {g.fillStyle=cmap(hT(h));g.beginPath();g.ellipse(x,y,16,7,0,0,7);g.fill();g.beginPath();g.arc(x+15,y-2,5,0,7);g.fill();}
-      const ok=e.counted;g.strokeStyle=ok?'rgba(255,255,255,.9)':'rgba(255,90,90,.95)';g.lineWidth=1.2;if(!ok)g.setLineDash([3,3]);
-      const bw=e.kind==='coche'?40:e.kind==='adulto'?54:40,bh=e.kind==='coche'?52:38;g.strokeRect(x-bw/2,y-bh/2,bw,bh);g.setLineDash([]);
-      const txt=ok?(e.group?`${e.h.toFixed(2).replace('.',',')} m`:`${e.h.toFixed(2).replace('.',',')} m · ${e.conf.toFixed(1).replace('.',',')}%`):e.kind==='nino'?`niño ${e.h.toFixed(2).replace('.',',')} m · filtrado`:`${CAM_KIND[e.kind].toLowerCase()} · no contado`;
-      g.font='600 9.5px "JetBrains Mono",monospace';const tw=g.measureText(txt).width;g.fillStyle='rgba(0,0,0,.6)';g.fillRect(x-tw/2-3,y-bh/2-13,tw+6,12);g.fillStyle=ok?'#fff':'#ffb4b4';g.fillText(txt,x-tw/2,y-bh/2-4);};
-    const draw=()=>{g.drawImage(fl,0,0,W,H);const now=Date.now();const L=H*0.5;let flash=null;
-      ev.current.forEach(e=>{const a=(now-e.ts)/1700;if(a<0||a>1)return;const y=e.dir==='IN'?H*(1.08-a*1.16):H*(-0.08+a*1.16);if(Math.abs(y-L)<6&&e.counted)flash=e.dir;blob(W/2+e.dx,y,e,a);});
-      g.strokeStyle=flash==='IN'?'#38BDF8':flash==='OUT'?'#fb923c':'rgba(255,255,255,.55)';g.lineWidth=flash?2.5:1;g.setLineDash([6,5]);g.beginPath();g.moveTo(16,L);g.lineTo(W-16,L);g.stroke();g.setLineDash([]);
-      g.font='700 8.5px "Plus Jakarta Sans",sans-serif';g.fillStyle='rgba(255,255,255,.75)';g.fillText('INTERIOR',18,13);g.fillText('EXTERIOR',18,H-8);g.fillText('LÍNEA DE CONTEO',W-92,L-5);
-      const li=LIGHT[lt.current];g.textAlign='right';g.fillText((li.nir?'NIR 850 nm · ':'ToF · ')+li.lux,W-18,13);g.textAlign='left';
-      };
-    draw();raf=setInterval(draw,40);return()=>clearInterval(raf);},[]);
-  return(<figure className="depth"><canvas ref={cv} style={{width:'100%',aspectRatio:'240 / 170',display:'block'}} role="img" aria-label={`Mapa de profundidad de la ${label}`}/>
-    <figcaption className="flex items-center justify-between gap-2 px-2.5 py-1.5"><span className="font-bold text-[11.5px]">{label}</span><span className="mono text-[11px]"><span style={{color:'#38BDF8'}}>↑{inN}</span> · <span style={{color:'#fb923c'}}>↓{outN}</span></span></figcaption></figure>);
-}
-
-function BusTopView({b,r,log}){
-  const s=seating(b,r);const rows=Math.ceil(r.seats/4);const pitch=268/rows;const nd=r.doors||2;
-  const doorX=nd===3?[318,216,112]:[318,140];const now=Date.now();
-  const seatFill=k=>{if(k<r.pref){if(k<s.prefPrio)return 'var(--blue)';if(k<s.prefOcc)return 'var(--orange)';return 'none';}const reg=s.seated-s.prefOcc;return (k-r.pref)<reg?'var(--brand)':'none';};
-  const seats=[];for(let k=0;k<r.seats;k++){const row=Math.floor(k/4),col=k%4;const x=300-row*pitch-pitch*0.82;const y=[24,42,80,98][col];seats.push(<rect key={k} x={x} y={y} width={Math.min(20,pitch-4)} height={14} rx="4" fill={seatFill(k)} stroke={k<r.pref?'var(--blue)':'var(--muted)'} strokeOpacity={k<r.pref?1:.45} strokeWidth={k<r.pref?1.6:1}/>);}
-  const stand=[];for(let i=0;i<s.standing;i++)stand.push(<circle key={i} cx={290-i*(250/Math.max(1,s.standing))} cy={66+(i%2?4:-4)} r="4" fill="var(--warn)"/>);
-  return(<svg viewBox="0 0 380 152" width="100%" role="img" aria-label={`Vista cenital: ${b.pax} pasajeros, ${nd} puertas con cámaras 3D`}>
-    <rect x="12" y="12" width="352" height="108" rx="20" fill="var(--card2)" stroke={r.color} strokeWidth="3"/>
-    <path d="M352 22 Q366 66 352 110" fill="none" stroke={r.color} strokeWidth="5" strokeLinecap="round"/>
-    <text x="344" y="70" fontSize="9" fontWeight="800" fill="var(--muted)" textAnchor="middle" transform="rotate(90 344 66)">FRENTE</text>
-    <rect x="322" y="24" width="18" height="16" rx="4" fill="var(--muted)" opacity=".5"/>
-    {seats}{stand}
-    {doorX.slice(0,nd).map((x,d)=>{const cam=d===0;const hot=cam&&log.some(e=>e.door===0&&!e.est&&now-e.ts>=0&&now-e.ts<1700);return(<g key={d}>
-      <rect x={x-15} y="114" width="30" height="10" fill="var(--bg)"/>
-      {cam?<><circle cx={x} cy="104" r={hot?24:20} fill="var(--brand)" fillOpacity={hot?.28:.12} stroke="var(--brand)" strokeDasharray="3 3"/>
-      <rect x={x-6} y="98" width="12" height="9" rx="2.5" fill="var(--ink)"/><circle cx={x} cy="102.5" r="2.4" fill={hot?'#38BDF8':'var(--brand)'}/></>
-      :<text x={x} y="109" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="var(--muted)">sin cámara</text>}
-      <text x={x} y="140" textAnchor="middle" fontSize="10" fontWeight="800" fill="var(--ink)">{cam?'P1 · cámara + NFC':`P${d+1} · solo salida`}</text>
-      <text x={x} y="151" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--muted)" fontFamily="var(--f-mono)">{cam?`↑${(b.din||[])[0]||0} ↓${(b.dout||[])[0]||0}`:`↓${(b.dout||[])[d]||0} est.`}</text></g>);})}
-  </svg>);
-}
-
-function Spark({data,cap}){const W=300,H=56;if(data.length<2)return <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true"/>;
-  const max=cap*1.08;const x=i=>i/(Math.max(59,data.length-1))*W;const y=v=>H-4-(v/max)*(H-10);
-  const p=data.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');const last=data[data.length-1];
-  return(<svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-label="Historial de ocupación por conteo 3D">
-    {[0.6,0.88].map(t=><line key={t} x1="0" x2={W} y1={y(cap*t)} y2={y(cap*t)} stroke="var(--line)" strokeDasharray="3 4"/>)}
-    <path d={p+` L${x(data.length-1)} ${H} L0 ${H}Z`} fill="var(--brand-soft)"/>
-    <path d={p} fill="none" stroke="var(--brand)" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
-    <circle cx={x(data.length-1)} cy={y(last)} r="3.5" fill="var(--brand)"/>
-  </svg>);}
-
-function SeatBar({label,v,max}){return <div className="rounded-xl bg-card2 border border-line p-2.5"><div className="flex justify-between text-[12px]"><span className="text-muted font-semibold">{label}</span><span className="mono font-bold">{v} / {max}</span></div><div className="meter mt-1.5"><b style={{width:Math.min(100,v/max*100)+'%',background:'var(--brand)'}}/></div></div>;}
-function CapacityMatrix({b,r,w}){
-  const s=seating(b,r);const c=b.comp||emptyComp();
-  const rows=[['general','User','Regulares',FARES[r.mode].general],['estudiante','GraduationCap','Estudiantes',FARES[r.mode].estudiante],['mayor','Heart','Adultos mayores',0],['disc','Accessibility','Discapacidad',0]];
-  return(<div className="grid gap-2.5">
-    <div className="lbl -mb-1">Matriz de capacidad en vivo · {r.vehicle} ({r.cap} plazas: {r.seats} sentados / {r.cap-r.seats} de pie)</div>
-    <div className="rounded-2xl bg-card2 border border-line p-3 flex flex-wrap items-end justify-between gap-2">
-      <div><div className="text-[11.5px] text-muted font-semibold">Ocupación estimada · cámara 3D delantera + modelo de salidas traseras</div><div className="mono text-[24px] font-bold leading-tight">{w.est} <span className="text-[14px] text-muted">/ {r.cap} pax</span></div></div>
-      <div className="text-[11px] text-muted text-right num leading-snug"><span style={{color:'var(--ok-ink)'}}>↑ {w.in} entradas (cámara)</span><br/><span style={{color:'var(--orange)'}}>↓ {w.dout[0]||0} delantera (cámara) + {w.out-(w.dout[0]||0)} trasera (estimado)</span><br/>incertidumbre ±{w.unc} pax · recalibra en terminal</div>
-    </div>
-    <div className="grid grid-cols-2 gap-2"><SeatBar label="Sentados" v={s.seated} max={r.seats}/><SeatBar label="De pie" v={s.standing} max={r.cap-r.seats}/></div>
-    <div className="rounded-2xl border border-line p-3" style={s.prefFree?{}:{borderColor:'var(--bad)'}}>
-      <div className="flex justify-between items-center gap-2"><div className="text-[12.5px] font-bold flex items-center gap-1.5"><Ic n="Accessibility" s={15} className="text-blue"/>Asientos preferenciales de ley</div><span className={'chip num '+(s.prefFree?'soft-ok':'soft-bad')}>{s.prefOcc} / {r.pref} ocupados</span></div>
-      <div className="flex items-center gap-3 mt-2 flex-wrap"><PrefDots r={r} s={s} size={22}/><div className="text-[11.5px] text-muted flex-1 min-w-[140px]">{s.prefPrio} por 3ra edad / discapacidad{s.prefOthers?` · ${s.prefOthers} por otros pasajeros (deben cederlo)`:''} · {s.prefFree} libre{s.prefFree===1?'':'s'}</div></div>
-    </div>
-    <div className="grid grid-cols-2 gap-2">{rows.map(([kk,ic,l,f])=><div key={kk} className="rounded-xl bg-card2 border border-line p-2.5 flex items-center gap-2.5 min-w-0"><span className="w-9 h-9 rounded-xl grid place-items-center bg-soft text-brand flex-none"><Ic n={ic} s={17}/></span><div className="min-w-0"><div className="font-extrabold text-[18px] leading-none num">{c[kk]||0} <span className="text-[11px] text-muted font-semibold">a bordo</span></div><div className="text-[11px] text-muted leading-tight">{l} · {f===0?'Bs. 0 exonerado':fmtBs(f)}</div></div></div>)}</div>
-    {c.noval>0&&<div className="text-[11.5px] soft-warn rounded-xl px-3 py-1.5 font-semibold">{c.noval} pasajero{c.noval>1?'s':''} detectado{c.noval>1?'s':''} por las cámaras 3D sin validar QR/NFC (efectivo o evasión)</div>}
-  </div>);}
 
 function PriorityBanner(){
   const {prio,resolvePriority,dismissPriority,buses}=useApp();
@@ -2369,7 +2102,7 @@ function SocialPanel(){
     <div><div className="lbl">Conciliación social del turno</div><h3 className="font-extrabold text-[17px] flex items-center gap-2"><Ic n="Landmark" s={18} className="text-brand"/>Sacrificio fiscal auditado</h3></div>
     <div className="grid grid-cols-2 gap-2.5">
       <div className="rounded-2xl bg-card2 border border-line p-3 min-w-0"><div className="lbl">Recaudo real</div><div className="font-extrabold num text-[17px] truncate">{fmtBs(real)}</div><div className="text-[11px] text-muted num">{fmtUsd(real/BCV)} · {batch.length} abordajes</div></div>
-      <div className="rounded-2xl p-3 min-w-0" style={{background:'var(--blue-soft)'}}><div className="lbl">Aporte social exonerado</div><div className="font-extrabold num text-[17px] truncate" style={{color:'var(--blue)'}}>+{fmtBs(aporte)}</div><div className="text-[11px] text-muted num">{fmtUsd(aporte/BCV)} · auditado cámaras 3D + QR/NFC</div></div>
+      <div className="rounded-2xl p-3 min-w-0" style={{background:'var(--blue-soft)'}}><div className="lbl">Aporte social exonerado</div><div className="font-extrabold num text-[17px] truncate" style={{color:'var(--blue)'}}>+{fmtBs(aporte)}</div><div className="text-[11px] text-muted num">{fmtUsd(aporte/BCV)} · auditado QR/NFC y GPS</div></div>
     </div>
     <ul className="grid gap-1.5 text-[12.5px]">{rows.map(([kk,ic,l])=>{const xs=per(kk);const v=xs.reduce((s,t)=>s+full(t)-t.fare,0);return <li key={kk} className="flex items-center gap-2"><Ic n={ic} s={15} className="text-brand"/><span className="flex-1">{l} <span className="text-muted">× {xs.length}</span></span><span className="num font-bold">+{fmtBs(v)}</span></li>;})}</ul>
     <div className="rounded-2xl border border-line p-3">
@@ -2379,7 +2112,7 @@ function SocialPanel(){
     </div>
     <div className="flex items-center gap-2 text-[12.5px]"><Ic n="Award" s={16} className="text-brand"/><span className="flex-1">Puntos de cumplimiento del chofer</span><span className="mono font-bold">{compliance.points}</span></div>
     {compliance.log.length>0&&<ul className="grid gap-1 text-[11.5px]">{compliance.log.slice(0,3).map(e=><li key={e.id} className={'rounded-lg px-2.5 py-1.5 '+(e.ok?'soft-ok':'soft-bad')}>{hhmm(e.ts)} · {e.ok?'Parada cumplida':'Infracción '+e.ticket} · {NODES[e.stop].n} · {PROFILES[e.profile].label}</li>)}</ul>}
-    <p className="text-[11px] text-muted">El aporte exonerado es la tarifa general que la unidad deja de cobrar por cumplir la ley (Bs. {FARES.sup.general} superficie). Cada abordaje queda respaldado por el token QR/NFC y la entrada contada por la cámara 3D de la puerta.</p>
+    <p className="text-[11px] text-muted">El aporte exonerado es la tarifa general que la unidad deja de cobrar por cumplir la ley (Bs. {FARES.sup.general} superficie). Cada abordaje queda respaldado por el token QR/NFC y el registro en el módulo de aforo de la unidad.</p>
   </section>);
 }
 
@@ -2406,7 +2139,7 @@ function RouteStrip(){
   </section>);
 }
 function TrafficPanel(){
-  const {buses,kitId,reportIncident,resolveInc,autoInc,setAutoInc,toggleRain,simulateMetroInc,incV}=useApp();
+  const {buses,kitId,reportIncident,resolveInc,autoInc,setAutoInc,toggleRain,incV}=useApp();
   const b=buses.find(x=>x.id===kitId);if(!b)return null;const r=RM[b.r];const s=sOf(b,r);const cg=congAt(r,s);const v=b.halted?0:(b.v||r.speed);const d=b.delay||0;
   const act=activeIncidents();const pr=busProgress(b,r);const rain=act.some(x=>INC_TYPES[x.type].wide);
   const ahead=routeIncidents(r).filter(x=>!INC_TYPES[x.type].bus).map(x=>{let best=Infinity;r.samp.forEach(p=>{if(hav(p.ll,x.ll)<x.radius){const ds=(p.s-s)*pr.dir;if(ds>-0.1&&ds<best)best=ds;}});return{x,dist:best};}).filter(o=>o.dist<Infinity).sort((a,c)=>a.dist-c.dist);
@@ -2426,10 +2159,8 @@ function TrafficPanel(){
     <div><div className="lbl mb-1.5">Reportar desde la unidad</div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{rep.map(([t,l])=><button key={t} onClick={()=>reportIncident(t)} className="btn-ghost py-2 px-2 text-[12px] flex items-center justify-center gap-1.5" disabled={INC_TYPES[t].bus&&!!b.halted}><Ic n={INC_TYPES[t].icon} s={14} className="flex-none" style={{color:INC_TYPES[t].color}}/>{l}</button>)}</div></div>
     <div><div className="lbl mb-1.5">Simular eventos de la ciudad</div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-1 gap-2">
         <button onClick={toggleRain} className="py-2 px-2 rounded-2xl text-[12px] font-bold flex items-center justify-center gap-1.5 text-white" style={{background:rain?'#1D4ED8':'#3B82F6'}}><Ic n="CloudRain" s={14}/>{rain?'Detener lluvia':'Lluvia fuerte'}</button>
-        <button onClick={()=>simulateMetroInc('L1','metro_falla')} className="py-2 px-2 rounded-2xl text-[12px] font-bold flex items-center justify-center gap-1.5 text-white" style={{background:'#991B1B'}}><Ic n="ZapOff" s={14}/>Falla eléctrica L1</button>
-        <button onClick={()=>simulateMetroInc('L3','metro_retraso')} className="py-2 px-2 rounded-2xl text-[12px] font-bold flex items-center justify-center gap-1.5 text-white" style={{background:'#B45309'}}><Ic n="Clock" s={14}/>Retrasos L3</button>
       </div></div>
     <div><div className="lbl mb-1.5">Eventualidades activas · {act.length}</div>
       {act.length?<ul className="grid gap-2.5">{act.map(inc=><IncidentRow key={inc.id} inc={inc} rs={ROUTES.filter(rr=>routeIncidents(rr).some(x=>x.id===inc.id))} onResolve={resolveInc}/>)}</ul>:<p className="text-[12px] text-muted">Ninguna por ahora.</p>}</div>
@@ -2466,61 +2197,8 @@ function UnitBar(){
       <div className="min-w-0"><div className="font-extrabold text-[16px] leading-tight">Unidad {b.unit} · {r.vehicle} <span className="text-muted font-semibold text-[13px]">cap. {r.cap} pax</span></div><div className="text-[12.5px] text-muted truncate">{r.code} · {r.name} · Chofer {driver.name} · {driver.turno}</div></div></div>
     <label htmlFor="kit-sel" className="flex items-center gap-2 text-[12px] font-semibold text-muted">Unidad del kit
       <select id="kit-sel" value={kitId} onChange={e=>setKitId(e.target.value)} className="px-2.5 py-2 rounded-xl border border-line bg-card2 text-ink font-semibold text-[13px]">{busRoutes().map(rr=><optgroup key={rr.id} label={rr.code+' · '+rr.name}>{buses.filter(x=>x.r===rr.id).map(x=><option key={x.id} value={x.id}>{rr.code} · Unidad {x.unit}</option>)}</optgroup>)}</select></label>
-    <div className="flex gap-2 flex-wrap"><button onClick={()=>window.dispatchEvent(new Event('movi:tour'))} className="chip bg-soft text-brand border border-line hover:border-brand" title="Ver guía del conductor"><Ic n="HelpCircle" s={13}/>Guía conductor</button><span className="chip bg-card2 border border-line"><Ic n="Cpu" s={13}/>Validador + cámara 3D · puerta delantera</span><span className={'chip '+(online?'soft-ok':'')} style={online?{}:{background:'var(--orange-soft)',color:'var(--orange)'}}><Ic n={online?'Wifi':'WifiOff'} s={13}/>{online?'4G · sincroniza':'Sin señal · guarda local'}</span><span className="chip soft-warn num"><Ic n="Database" s={13}/>{pend} en lote</span></div>
+    <div className="flex gap-2 flex-wrap"><button onClick={()=>window.dispatchEvent(new Event('movi:tour'))} className="chip bg-soft text-brand border border-line hover:border-brand" title="Ver guía del conductor"><Ic n="HelpCircle" s={13}/>Guía conductor</button><span className="chip bg-card2 border border-line"><Ic n="Cpu" s={13}/>Validador QR/NFC · puerta delantera</span><span className={'chip '+(online?'soft-ok':'')} style={online?{}:{background:'var(--orange-soft)',color:'var(--orange)'}}><Ic n={online?'Wifi':'WifiOff'} s={13}/>{online?'4G · sincroniza':'Sin señal · guarda local'}</span><span className="chip soft-warn num"><Ic n="Database" s={13}/>{pend} en lote</span></div>
   </div>);
-}
-
-function CamPanel(){
-  const {buses,kitId,adjustPax,peak,setPeakMode,wimHist,simulateBoard,camLog,light,setLight,simulateObject,simulateGroup}=useApp();
-  const b=buses.find(x=>x.id===kitId);
-  if(!b)return(<section className="card p-5 grid gap-2"><div className="lbl">Conteo 3D de pasajeros</div><h3 className="font-extrabold text-[16px]">Sin unidades simuladas</h3><p className="text-[13px] text-muted">Conecta una unidad real con sensor de conteo y localizador BUS_GPS BLE para visualizar aforo en vivo.</p></section>);
-  const r=RM[b.r];const w=camReading(b,r,camLog);const o=occ(w.est,r.cap);
-  const now=Date.now();const recent=camLog.filter(e=>e.ts<=now).slice(0,7);const nd=r.doors||2;
-  return(<section data-tour="drv-cam" className="card p-4 md:p-5 grid gap-4 min-w-0">
-    <div className="flex items-center justify-between gap-2 flex-wrap"><div><div className="lbl">Conteo automático de pasajeros</div><h3 className="font-extrabold text-[17px] flex items-center gap-2"><Ic n="Camera" s={18} className="text-brand"/>Cámara 3D cenital · puerta delantera</h3></div><span className="chip soft-ok num">Entradas {w.acc.toFixed(1).replace('.',',')} % · ±{w.unc} pax</span></div>
-    <BusTopView b={b} r={r} log={camLog}/>
-    <div className="grid sm:grid-cols-[1.15fr_1fr] gap-3 items-start">
-      <DepthView key={b.id+'0'} door={0} label="Puerta 1 · delantera · cámara 3D + validador" events={camLog.filter(e=>e.door===0&&!e.est)} light={light} inN={w.din[0]||0} outN={w.dout[0]||0}/>
-      <div className="grid gap-2 text-[12px]">
-        <div className="rounded-xl bg-card2 border border-line p-2.5"><div className="font-bold flex items-center gap-1.5"><Ic n="Camera" s={14} className="text-brand"/>Puerta delantera</div><div className="text-muted leading-snug">Cámara 3D + validador QR/NFC. Todos suben por aquí: las entradas se cuentan una por una.</div></div>
-        <div className="rounded-xl border border-dashed border-line p-2.5"><div className="font-bold flex items-center gap-1.5"><Ic n="DoorOpen" s={14}/>Puerta{nd>2?'s':''} trasera{nd>2?'s':''} · sin cámara</div><div className="text-muted leading-snug">Solo salida. Se estima con el patrón de descenso por parada y las solicitudes de parada de la app; se recalibra a 0 en cada terminal.</div></div>
-        <div className="rounded-xl soft-warn px-2.5 py-2 font-semibold">Incertidumbre actual: ±{w.unc} pax · ahorro: 1 cámara y 1 validador por unidad</div>
-      </div>
-    </div>
-    <div className="flex flex-wrap items-center gap-2">
-      <div role="radiogroup" aria-label="Iluminación ambiente" className="flex bg-card2 border border-line rounded-xl p-0.5">{Object.entries(LIGHT).map(([kk,v])=><button key={kk} role="radio" aria-checked={light===kk} onClick={()=>setLight(kk)} className={'px-2.5 py-1 rounded-lg text-[12px] font-bold '+(light===kk?'bg-card text-brand shadow-soft':'text-muted')}>{v.l}</button>)}</div>
-      <span className="chip soft-ok"><Ic n={LIGHT[light].nir?'Moon':'Sun'} s={12}/>{LIGHT[light].nir?'NIR activo · eficacia 100 %':'Eficacia 100 %'}</span>
-      <span className="chip bg-card2 border border-line"><Ic n="ShieldCheck" s={12}/>Sin rostros: procesamiento en el sensor</span>
-      <span className="chip bg-card2 border border-line"><Ic n="Lock" s={12}/>Techo a 2,15 m · antivandálico</span>
-    </div>
-    <CapacityMatrix b={b} r={r} w={w}/>
-    <div className="flex items-center gap-3 rounded-2xl p-3 border border-line"><Semaforo k={o.k}/><div className="flex-1 min-w-0"><div className={'font-extrabold text-[15px] c-'+o.k} style={{color:`var(--${o.k}-ink)`}}>{o.color} · {o.label}</div><div className="text-[12px] text-muted">“{o.msg}” · publicado a la app del pasajero</div></div></div>
-    <OccMeter pax={w.est} cap={r.cap}/>
-    <div className="flex justify-between text-[10.5px] text-muted -mt-2.5 num"><span>0</span><span style={{marginLeft:'50%'}}>60 %</span><span>88 %</span><span>{r.cap}</span></div>
-    <div className="rounded-2xl border border-line overflow-hidden"><div className="lbl px-3 pt-2.5 pb-1.5">Eventos de conteo en vivo</div>
-      <ul className="text-[12px] divide-y divide-[var(--line)]">{recent.length?recent.map(e=><li key={e.id} className="flex items-center gap-2 px-3 py-1.5 flex-wrap">
-        <span className="mono text-muted">{hhmm(e.ts)}</span><span className="chip bg-card2 border border-line" style={{padding:'1px 7px'}}>P{e.door+1}</span>
-        <span className="font-bold mono" style={{color:e.dir==='IN'?'var(--ok-ink)':'var(--orange)'}}>{e.dir==='IN'?'↑ IN':'↓ OUT'}</span>
-        <span className="flex-1 min-w-0">{e.est?`≈ ${e.n} por puerta trasera`:CAM_KIND[e.kind]} {e.est?null:<span className="mono text-muted">{e.h.toFixed(2).replace('.',',')} m</span>}{e.group?<span className="text-muted"> · grupo, cabezas separadas</span>:null}</span>
-        {e.est?<span className="chip soft-warn" style={{padding:'1px 7px'}}>estimado</span>:e.counted?(e.sinval?<span className="chip soft-warn" style={{padding:'1px 7px'}}>sin validar</span>:<span className="mono text-muted">{e.conf.toFixed(1).replace('.',',')} %</span>):<span className="chip soft-bad" style={{padding:'1px 7px'}}>{e.kind==='nino'?'filtrado por altura':'no contado'}</span>}
-      </li>):<li className="px-3 py-3 text-muted">Esperando movimiento en las puertas…</li>}</ul></div>
-    <div><div className="flex justify-between text-[11.5px] text-muted mb-1"><span>Ocupación · últimos 60 s</span><span className="mono">{w.est} pax</span></div><Spark data={wimHist} cap={r.cap}/></div>
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-      <button className="btn-brand py-2.5 flex items-center justify-center gap-1.5 text-[13px]" onClick={()=>adjustPax(1)}><Ic n="Plus" s={16}/>Subir pasajero</button>
-      <button className="btn-ghost py-2.5 flex items-center justify-center gap-1.5 text-[13px]" onClick={()=>adjustPax(-1)} disabled={b.pax<=0}><Ic n="Minus" s={16}/>Bajar pasajero</button>
-      <button className="py-2.5 rounded-2xl font-bold flex items-center justify-center gap-1.5 text-[13px] text-white" style={{background:peak?'var(--bad)':'var(--orange)'}} onClick={()=>setPeakMode(!peak)} aria-pressed={peak}><Ic n="Flame" s={16}/>{peak?'Hora pico activa':'Simular hora pico'}</button>
-      <button className="btn-ghost py-2.5 flex items-center justify-center gap-1.5 text-[13px]" onClick={()=>setPeakMode(false,true)}><Ic n="Users" s={16}/>Vaciar a valle</button>
-    </div>
-    <div className="grid gap-2"><div className="lbl">Probar la precisión del conteo 3D</div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <button className="btn-ghost py-2.5 px-2 text-[12.5px] flex items-center justify-center gap-1.5" onClick={simulateGroup}><Ic n="Users" s={15} className="text-brand"/>Grupo apretado (3)</button>
-        <button className="btn-ghost py-2.5 px-2 text-[12.5px] flex items-center justify-center gap-1.5" onClick={()=>simulateObject('nino')}><Ic n="Baby" s={15} className="text-brand"/>Niño (filtro de altura)</button>
-        <button className="btn-ghost py-2.5 px-2 text-[12.5px] flex items-center justify-center gap-1.5" onClick={()=>simulateObject('coche')}><Ic n="ShoppingCart" s={15} className="text-brand"/>Coche de bebé</button>
-        <button className="btn-ghost py-2.5 px-2 text-[12.5px] flex items-center justify-center gap-1.5" onClick={()=>simulateObject(Math.random()<.5?'maleta':'mascota')}><Ic n="Briefcase" s={15} className="text-brand"/>Maleta / mascota</button>
-      </div></div>
-    <div className="grid gap-2"><div className="lbl">Simular abordaje con perfil · validador + cámara 3D</div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{[['estudiante','QR','GraduationCap','Simular Abordaje Estudiante QR'],['mayor','NFC','Heart','Simular Abordaje Adulto Mayor NFC'],['disc','QR','Accessibility','Simular Abordaje Discapacidad QR'],['general','QR','User','Simular Pasajero Regular QR']].map(([pp,m,ic,l])=><button key={pp} onClick={()=>simulateBoard(pp,m)} className="btn-ghost py-2.5 px-2 text-[12.5px] flex items-center justify-center gap-1.5"><Ic n="Plus" s={14}/><Ic n={ic} s={15} className="text-brand"/>{l}</button>)}</div></div>
-  </section>);
 }
 
 function ValidatorPanel(){
@@ -2575,117 +2253,25 @@ function BatchPanel(){
 }
 
 function BusKit(){
-  const {buses,kitId,batch,prio,refreshLiveGps,toast}=useApp();
-  const [sec,setSec]=useState('mapa');
-  useEffect(()=>{const h=e=>{if(e&&e.detail)setSec(e.detail);};window.addEventListener('movi:drv-tab',h);return()=>window.removeEventListener('movi:drv-tab',h);},[]);
-  const b=buses.find(x=>x.id===kitId)||buses[0];
-  const currentRoute=(b&&b.r)||'R1';
-  const pend=batch.filter(t=>!t.synced).length;
-  const handleQrHidValidated=useCallback((res)=>{
-    if(res&&res.ok){
-      const who=(res.payload&&res.payload.n)||'Pasajero';
-      if(toast)toast(`QR HID aprobado: ${who}${res.offline?' (offline)':''}`,'ok');
-      if(refreshLiveGps)refreshLiveGps();
-    }else if(res&&res.status==='duplicate'){
-      if(toast)toast('PASE YA VALIDADO RECIENTEMENTE','bad');
-    }
-  },[refreshLiveGps,toast]);
-  const tabs=[
-    ['mapa','Ruta y GPS (BLE)','Navigation'],
-    ['val','Validador QR HID / NFC','ScanLine'],
-    ['wim','Conteo 3D (Aforo)','Camera'],
-    ['lote','Lote y Liquidación','Database']
-  ];
+  const {driver,online,liveUnits,consolidatedRoutes,refreshLiveGps,toast,buses,kitId}=useApp();
   return(<div className="kit grid gap-4">
-    <UnitBar/>
-    <SOSBanner/>
-    <PriorityBanner/>
-    <StopRequestBanner/>
-    <div role="tablist" aria-label="Módulos del kit" className="drv-tabs">
-      {tabs.map(([k,l,ic])=><button key={k} data-tour={'drv-tab-'+k} role="tab" aria-selected={sec===k} onClick={()=>setSec(k)} className="relative">
-        <Ic n={ic} s={16}/><span>{l}</span>
-        {k==='lote'&&pend>0&&<span className="chip text-white ml-1" style={{background:'var(--orange)',padding:'1px 7px',fontSize:10.5}}>{pend}</span>}
-        {k==='val'&&prio&&prio.status==='pending'&&<span className="w-2.5 h-2.5 rounded-full" style={{background:'var(--bad)'}}/>}
-      </button>)}
-    </div>
-    {sec!=='mapa'&&<div className="card p-3 flex flex-wrap items-center justify-between gap-2" style={{borderColor:'var(--brand)'}}>
-      <div className="text-[12.5px] font-bold flex items-center gap-2"><Ic n="Bluetooth" s={16} className="text-brand"/>Hardware en unidad U-01: conecta el localizador BLE <span className="mono">BUS_GPS</span></div>
-      <button type="button" onClick={()=>setSec('mapa')} className="btn-brand px-3 py-1.5 text-[12px] flex items-center gap-1.5"><Ic n="Navigation" s={14}/>Abrir GPS BLE</button>
-    </div>}
-    <SectionHint k={'drv_'+sec}/>
-    {sec==='wim'&&<CamPanel/>}
-    {sec==='val'&&<div className="grid gap-4">
-      <QrHidValidator unitId="U-01" routeId={currentRoute} onValidated={handleQrHidValidated}/>
-      <div className="kit-grid two"><ValidatorPanel/><SocialPanel/></div>
-    </div>}
-    {sec==='lote'&&<BatchPanel/>}
-    {sec==='mapa'&&<div className="grid gap-4">
-      <GpsBlePanel unitId="U-01" routeName={currentRoute} onLiveFix={refreshLiveGps}/>
-      <section data-tour="drv-map" className="card p-4 md:p-5 grid gap-3 content-start min-w-0"><div><div className="lbl">Telemetría GPS en vivo</div><h3 className="font-extrabold text-[17px] flex items-center gap-2"><Ic n="Navigation" s={18} className="text-brand"/>Posición real y flota</h3></div>
-        <MapView buses={buses} height={360} focusBus={kitId} kitId={kitId}/>
-        <p className="text-[11.5px] text-muted">El marcador EN VIVO · U-01 muestra las coordenadas reales recibidas del localizador BUS_GPS BLE.</p></section>
-      <RouteStrip/><TrafficPanel/>
-    </div>}
+    <DriverSingleTabView driver={driver} online={online} liveUnits={liveUnits} consolidatedRoutes={consolidatedRoutes} refreshLiveGps={refreshLiveGps} toast={toast} mobile={false} banners={<><SOSBanner/><PriorityBanner/><StopRequestBanner/></>} mapSlot={<MapView buses={buses} height={380} focusBus={kitId} kitId={kitId}/>}/>
   </div>);
 }
 
 
 // ============ Conductor / Kit Bus en móvil (aspecto de app nativa) ============
 function MobileKit(){
-  const {buses,kitId,setKitId,setView,online,toggleOnline,prio,batch,driver,refreshLiveGps,toast}=useApp();
-  const [sec,setSec]=useState('mapa');
-  useEffect(()=>{const h=e=>{if(e&&e.detail)setSec(e.detail);};window.addEventListener('movi:drv-tab',h);return()=>window.removeEventListener('movi:drv-tab',h);},[]);
-  const b=buses.find(x=>x.id===kitId)||buses[0]||{unit:'U-01',r:'R1'};const r=RM[b.r]||RM.R1;const currentRoute=b.r||'R1';const pend=batch.filter(t=>!t.synced).length;
-  const handleQrHidValidated=useCallback((res)=>{
-    if(res&&res.ok){
-      const who=(res.payload&&res.payload.n)||'Pasajero';
-      if(toast)toast(`QR HID aprobado: ${who}${res.offline?' (offline)':''}`,'ok');
-      if(refreshLiveGps)refreshLiveGps();
-    }else if(res&&res.status==='duplicate'){
-      if(toast)toast('PASE YA VALIDADO RECIENTEMENTE','bad');
-    }
-  },[refreshLiveGps,toast]);
-  const tabs=[['mapa','GPS BLE','Navigation'],['val','Validador','ScanLine'],['wim','Conteo 3D','Camera'],['lote','Lote','Database']];
-  return(<div className="native-app">
-    <header data-tour="drv-unit" className="native-top">
-      <span className="w-10 h-10 rounded-xl grid place-items-center text-white flex-none" style={{background:r.color}}><Ic n="Bus" s={20}/></span>
-      <div className="min-w-0 flex-1"><div className="font-extrabold text-[15px] leading-tight truncate">Unidad {b.unit} · {r.code}</div><div className="text-[11.5px] text-muted truncate">{r.vehicle} · {driver.name}</div></div>
-      <button onClick={()=>window.dispatchEvent(new Event('movi:tour'))} className="w-9 h-9 rounded-xl grid place-items-center bg-soft text-brand" title="Ver guía del conductor" aria-label="Ver guía del conductor"><Ic n="HelpCircle" s={17}/></button>
-      <button onClick={toggleOnline} className={'chip '+(online?'soft-ok':'')} style={online?{}:{background:'var(--orange-soft)',color:'var(--orange)'}} aria-label="Alternar conexión"><Ic n={online?'Wifi':'WifiOff'} s={13}/>{online?'4G':'Edge'}</button>
-      <button onClick={()=>setView('pasajero')} className="w-10 h-10 rounded-xl grid place-items-center bg-card2 border border-line" aria-label="Volver a la app del pasajero"><Ic n="Smartphone" s={18}/></button>
-    </header>
-    <div className="native-scroll kit grid gap-3 content-start">
-      <SectionHint k={'drv_'+sec}/>
-      <SOSBanner/>
-      <PriorityBanner/>
-      <StopRequestBanner/>
-      {sec!=='mapa'&&<div className="card p-2.5 flex items-center justify-between gap-2" style={{borderColor:'var(--brand)'}}>
-        <span className="text-[12px] font-bold flex items-center gap-1.5"><Ic n="Bluetooth" s={14} className="text-brand"/>Conectar GPS BLE (BUS_GPS)</span>
-        <button type="button" onClick={()=>setSec('mapa')} className="btn-brand px-2.5 py-1 text-[11.5px]">Ir a GPS</button>
-      </div>}
-      {sec==='wim'&&<CamPanel/>}
-      {sec==='val'&&<><QrHidValidator unitId="U-01" routeId={currentRoute} onValidated={handleQrHidValidated}/><ValidatorPanel/><SocialPanel/></>}
-      {sec==='lote'&&<BatchPanel/>}
-      {sec==='mapa'&&<div data-tour="drv-map" className="grid gap-3">
-        <GpsBlePanel unitId="U-01" routeName={currentRoute} onLiveFix={refreshLiveGps}/>
-        <MapView buses={buses} height="320px" focusBus={kitId} kitId={kitId}/>
-        <RouteStrip/><TrafficPanel/>
-        <label htmlFor="kit-sel-m" className="card p-3 flex items-center gap-2 text-[12.5px] font-semibold text-muted">Unidad del kit
-          <select id="kit-sel-m" value={kitId} onChange={e=>setKitId(e.target.value)} className="flex-1 min-w-0 px-2.5 py-2 rounded-xl border border-line bg-card2 text-ink font-semibold">{busRoutes().map(rr=><optgroup key={rr.id} label={rr.code+' · '+rr.name}>{buses.filter(x=>x.r===rr.id).map(x=><option key={x.id} value={x.id}>{rr.code} · Unidad {x.unit}</option>)}</optgroup>)}</select></label>
-      </div>}
-    </div>
-    <nav className="bnav native-nav" aria-label="Secciones del kit">{tabs.map(([kk,l,i])=><button key={kk} data-tour={'drv-tab-'+kk} onClick={()=>setSec(kk)} aria-current={sec===kk?'page':undefined} className="relative"><Ic n={i} s={21} sw={sec===kk?2.4:2}/>{l}{kk==='lote'&&pend>0&&<span className="absolute top-0.5 right-[22%] min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold grid place-items-center text-white" style={{background:'var(--orange)'}}>{pend>99?'99+':pend}</span>}{kk==='val'&&prio&&prio.status==='pending'&&<span className="absolute top-1 right-[28%] w-2.5 h-2.5 rounded-full" style={{background:'var(--bad)'}}/>}</button>)}</nav>
-  </div>);
+  const {driver,online,liveUnits,consolidatedRoutes,refreshLiveGps,toast,setView,buses,kitId}=useApp();
+  return(<div className="native-app"><div className="native-scroll kit">
+    <DriverSingleTabView driver={driver} online={online} liveUnits={liveUnits} consolidatedRoutes={consolidatedRoutes} refreshLiveGps={refreshLiveGps} toast={toast} mobile={true} onBackPassenger={()=>setView('pasajero')} banners={<><SOSBanner/><PriorityBanner/><StopRequestBanner/></>} mapSlot={<MapView buses={buses} height="320px" focusBus={kitId} kitId={kitId}/>}/>
+  </div></div>);
 }
 
 // ============ Raíz de la aplicación ============
 function Toasts({items}){return <div className="toast-wrap" aria-live="polite">{items.map(t=><div key={t.id} className="toast"><Ic n={t.kind==='ok'?'CheckCircle2':t.kind==='bad'?'XCircle':'Info'} s={16}/>{t.msg}</div>)}</div>;}
 
-function DemoSteps(){const {setView}=useApp();return(
-  <ol className="grid sm:grid-cols-3 gap-2.5 mb-4">
-    {[['Smartphone','Genera el QR','En el teléfono: Inicio → Pagar pasaje. Vence en 30 s.'],['ScanLine','Escanéalo en el bus','“Escanear QR activo” valida sin internet en menos de 1 s.'],['Scale','Mira el efecto','La cámara 3D de la puerta cuenta +1 IN, cambia el semáforo y el mapa; el lote registra el cobro.']].map(([i,t,d],ix)=>
-      <li key={t} className="card p-3 flex gap-3 items-start"><span className="w-9 h-9 rounded-xl grid place-items-center bg-soft text-brand flex-none font-extrabold">{ix+1}</span><div className="min-w-0"><div className="font-bold text-[13.5px] flex items-center gap-1.5"><Ic n={i} s={15}/>{t}</div><div className="text-[12px] text-muted">{d}</div></div></li>)}
-  </ol>);}
+
 
 function useMedia(q){const [m,setM]=useState(()=>!!(window.matchMedia&&matchMedia(q).matches));useEffect(()=>{if(!window.matchMedia)return;const mq=matchMedia(q);const f=()=>setM(mq.matches);f();mq.addEventListener?mq.addEventListener('change',f):mq.addListener(f);return()=>{mq.removeEventListener?mq.removeEventListener('change',f):mq.removeListener(f);};},[q]);return m;}
 
@@ -2718,7 +2304,7 @@ const TOUR_PAX=[
   {sel:['[data-tour="pay"]'],ic:'QrCode',title:'Pagar pasaje con QR',text:'Genera tu código QR cifrado aquí para validar tu pasaje en menos de 1 segundo, sin necesitar internet.'},
   {sel:['[data-tour="eventos"]'],ic:'AlertTriangle',title:'Eventos y alertas viales',text:'Consulta en vivo alertas de tráfico, lluvia, desvíos y el estado de las líneas del Metro.'},
   {sel:['[data-tour="reportar"]','[data-tour="terminales"]'],ic:'Megaphone',title:'Reportes y terminales',text:'Reporta incidencias en la vía o consulta salidas desde los terminales de la ciudad.'},
-  {sel:['[data-tour="aforo"]'],ic:'Users',title:'Aforo en vivo (Cámara 3D)',text:'Mira cuántos asientos libres y preferenciales trae la próxima unidad antes de que llegue a tu parada.'},
+  {sel:['[data-tour="aforo"]'],ic:'Users',title:'Aforo en vivo',text:'Mira cuántos asientos libres y preferenciales trae la próxima unidad antes de que llegue a tu parada.'},
   {sel:['[data-tour="voice-fab"]'],ic:'Mic',title:'Habla y viaja',text:'Toca este botón azul para pedir tu ruta hablando de forma rápida y accesible.'},
   {sel:['[data-tour="sos-fab"]'],ic:'ShieldAlert',title:'Botón SOS de seguridad',text:'En caso de emergencia a bordo, mantén presionado SOS para enviar una alerta inmediata al conductor.'},
   {sel:['[data-tour="tab-billetera"]','[data-tour="wallet"]'],ic:'Wallet',title:'Billetera, recargas y NFC',text:'Revisa tu saldo en bolívares/USD, recarga con Pago Móvil C2B o vincula tu tarjeta física NFC.'},
@@ -2726,7 +2312,6 @@ const TOUR_PAX=[
 ];
 const TOUR_DRV=[
   {sel:['[data-tour="drv-unit"]'],drvTab:'wim',ic:'Bus',title:'Panel de tu unidad',text:'Aquí ves tu unidad asignada, la línea activa y si el kit está sincronizando en 4G o guardando en modo Edge sin internet.'},
-  {sel:['[data-tour="drv-cam"]','[data-tour="drv-tab-wim"]'],drvTab:'wim',ic:'Camera',title:'Conteo 3D y aforo en vivo',text:'La cámara 3D cenital cuenta automáticamente subidas y bajadas y actualiza el semáforo de ocupación para los pasajeros.'},
   {sel:['[data-tour="drv-val"]','[data-tour="drv-tab-val"]'],drvTab:'val',ic:'ScanLine',title:'Validador QR y NFC offline',text:'Escanea códigos QR o tarjetas NFC de pasajeros en menos de 1 segundo, incluso sin señal celular.'},
   {sel:['[data-tour="drv-social"]','[data-tour="drv-tab-val"]'],drvTab:'val',ic:'Heart',title:'Inclusión y tarifas de Gaceta',text:'Registra automáticamente pasajes estudiantiles y exonerados (adultos mayores y CONAPDIS) con tu puntaje de cumplimiento.'},
   {sel:['[data-tour="drv-batch"]','[data-tour="drv-tab-lote"]'],drvTab:'lote',ic:'Database',title:'Lote offline y liquidación',text:'Todos los pasajes cobrados se guardan cifrados en el kit y se sincronizan para la liquidación bancaria diaria.'},
@@ -2788,7 +2373,7 @@ function OnboardingTour(){
 }
 function TourReplay(){
   const {setTab}=useApp();
-  return(<button className="btn-ghost py-2.5 flex items-center justify-center gap-2" onClick={()=>{try{[TOUR_KEY,TOUR_PAX_KEY,TOUR_DRV_KEY].forEach(k=>localStorage.removeItem(k));['inicio','rutas','billetera','perfil','conductor','drv_wim','drv_val','drv_lote','drv_mapa'].forEach(k=>localStorage.removeItem('movi_hint_'+k));}catch(e){}setTab('inicio');setTimeout(()=>window.dispatchEvent(new Event('movi:tour')),300);}}><Ic n="RotateCcw" s={16}/>Volver a ver la guía completa</button>);
+  return(<button className="btn-ghost py-2.5 flex items-center justify-center gap-2" onClick={()=>{try{[TOUR_KEY,TOUR_PAX_KEY,TOUR_DRV_KEY].forEach(k=>localStorage.removeItem(k));['inicio','rutas','billetera','perfil','conductor','drv_val','drv_lote','drv_mapa'].forEach(k=>localStorage.removeItem('movi_hint_'+k));}catch(e){}setTab('inicio');setTimeout(()=>window.dispatchEvent(new Event('movi:tour')),300);}}><Ic n="RotateCcw" s={16}/>Volver a ver la guía completa</button>);
 }
 
 const HINTS={
@@ -2796,19 +2381,13 @@ const HINTS={
   rutas:['Map','Planifica tu viaje','Elige origen y destino o usa tu voz para calcular la mejor ruta combinando superficie y Metro, incluso sin conexión.'],
   billetera:['Wallet','Tu billetera digital','Consulta tu saldo en bolívares/USD, recarga al instante por Pago Móvil C2B y vincula tu tarjeta física NFC.'],
   perfil:['User','Tu perfil y ajustes','Verifica tu perfil de tarifa de Gaceta, bloquea tu billetera, cambia el tema claro/oscuro o repite la guía.'],
-  conductor:['Bus','Modo Conductor · Kit a bordo','Controla el aforo con cámara 3D, valida pasajes QR/NFC sin internet y revisa tu liquidación diaria.'],
-  drv_wim:['Camera','Conteo 3D automático','Esta pantalla muestra los pasajeros a bordo en vivo y el semáforo de ocupación que ven los usuarios.'],
+  conductor:['Bus','Modo Conductor · Kit a bordo','Controla el aforo, valida pasajes QR/NFC sin internet y revisa tu liquidación diaria.'],
   drv_val:['ScanLine','Validador QR / NFC offline','Escanea códigos QR o tarjetas NFC en menos de 1 segundo y lleva el control de tarifas exoneradas.'],
   drv_lote:['Database','Lote local y liquidación','Aquí se acumulan los cobros cifrados sin señal y puedes sincronizar tu liquidación diaria con el banco.'],
   drv_mapa:['Navigation','Telemetría GPS en vivo','Revisa tu ubicación en ruta, incidencias de tráfico y avisos de parada solicitados por los pasajeros.']
 };
 function SectionHint({k,fixed=false}){
-  const [open,setOpen]=useState(false);
-  useEffect(()=>{let seen=true;try{seen=localStorage.getItem('movi_hint_'+k)==='1';}catch(e){}setOpen(!seen&&!!HINTS[k]);},[k]);
-  if(!open||!HINTS[k])return null;
-  const [ic,t,x]=HINTS[k];
-  const close=()=>{try{localStorage.setItem('movi_hint_'+k,'1');}catch(e){}setOpen(false);};
-  return(<div role="status" className={'hint'+(fixed?' hint-fixed':'')}><span className="text-brand flex-none mt-0.5"><Ic n={ic} s={18}/></span><div className="min-w-0"><b>{t}</b><span>{x}</span></div><button onClick={close} aria-label="Cerrar aviso"><Ic n="X" s={15}/></button></div>);
+  return null;
 }
 
 function SegMeter({pax,cap}){const o=occ(pax,cap),n=14,on=Math.min(n,Math.round(pax/cap*n));
@@ -2874,7 +2453,7 @@ function SheetHost(){
 function AssistantFab(){
   const {setVoiceOpen}=useApp();
   return(<button type="button" className="assistant-fab" onClick={()=>setVoiceOpen(true)} aria-label="Abrir a Laura, asistente de voz">
-    <span className="assistant-orb"><Ic n="Mic" s={19} sw={2.3}/></span>
+    <span className="assistant-orb" style={{ background: 'radial-gradient(circle at 35% 35%, #3B9EFF 0%, #0052CC 70%, #002D80 100%)', boxShadow: '0 0 16px rgba(59, 158, 255, 0.6)' }}><AiAuroraBlob size={28} variant="pulse" enableMouseInteraction={false} showBorder={false} color1="#0073FF" color2="#3B9EFF" /></span>
     <span className="assistant-label">Laura<small>Asistente de voz</small></span>
   </button>);
 }
@@ -2887,7 +2466,7 @@ function resolveUnifiedAuth(authUser,isMobile){
   const profile=rol==='estudiante'?'estudiante':'general';
   return{
     session:{role:isDriver?'conductor':rol==='admin'?'admin':'pasajero',correo:authUser.correo},
-    view:isDriver?'conductor':(isMobile?'pasajero':'panel'),
+    view:isDriver?'conductor':'panel',
     user:{...DEMO_PAX[0],id:authUser.id||'auth',name:fullName,nombres:authUser.nombres||'',apellidos:authUser.apellidos||'',rol,cedula:authUser.cedula?'V-'+authUser.cedula:DEMO_PAX[0].cedula,email:authUser.correo,profile,verif:'ok'},
     driver:{name:fullName,cedula:authUser.cedula?'V-'+authUser.cedula:DEMO_DRIVER.cedula,turno:DEMO_DRIVER.turno}
   };
@@ -2901,8 +2480,12 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
   const [liveCenterReq,setLiveCenterReq]=useState(null);
   const focusLiveUnit=useCallback((unitId='U-01')=>{setLiveCenterReq({unitId,ts:Date.now()});},[]);
   const [session,setSession]=useState(()=>initialAuth?initialAuth.session:null);
-  const [view,setView]=useState(()=>initialAuth?initialAuth.view:'split');
+  const [view,setView]=useState(()=>initialAuth?initialAuth.view:'panel');
   const [online,setOnline]=useState(true);
+  const [bcvRate,setBcvRate]=useState(BCV);
+  useEffect(()=>{
+    fetch('/api/dolar/oficial').then(r=>r.json()).then(d=>{if(d&&d.promedio)setBcvRate(d.promedio);}).catch(()=>{});
+  },[]);
   const [user,setUserS]=useState(()=>initialAuth?initialAuth.user:DEMO_PAX[0]);
   const [driver,setDriverS]=useState(()=>initialAuth?initialAuth.driver:DEMO_DRIVER);
   const [tab,setTab]=useState('inicio');
@@ -2918,11 +2501,39 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
   const [extraGeoRoute,setExtraGeoRoute]=useState(null);
   const [pickedLocation,setPickedLocation]=useState(null);
   const [nearestState,setNearestState]=useState({loading:false,error:null,data:null,selectedIdx:0});
+  const [userLocation,setUserLocation]=useState({lat:null,lng:null,accuracy:null,status:'idle',label:null,error:null});
+  const [customOrigin,setCustomOrigin]=useState(null);
+  const [pickupRequest,setPickupRequest]=useState(null);
   const nearestReqRef=useRef(0);
+  const locateUserGps=useCallback(()=>{
+    if(!navigator.geolocation){
+      setUserLocation(u=>({...u,status:'error',error:'Geolocalización no soportada por el navegador.'}));
+      return;
+    }
+    setUserLocation(u=>({...u,status:'locating',error:null}));
+    navigator.geolocation.getCurrentPosition(
+      pos=>{
+        setUserLocation({
+          lat:pos.coords.latitude,
+          lng:pos.coords.longitude,
+          accuracy:pos.coords.accuracy,
+          status:'ready',
+          label:'Mi ubicación exacta (GPS)',
+          error:null
+        });
+      },
+      err=>{
+        setUserLocation(u=>({...u,status:'error',error:err.message||'No se pudo obtener la ubicación GPS.'}));
+      },
+      {enableHighAccuracy:true,timeout:10000,maximumAge:15000}
+    );
+  },[]);
+  useEffect(()=>{
+    locateUserGps();
+  },[locateUserGps]);
   useEffect(()=>{
     let alive=true;
-    fetch('/api/routes/consolidated?compact=1&limit=300',{credentials:'include'})
-      .then(r=>r.ok?r.json():null)
+    fetchConsolidatedRoutes(true,300)
       .then(d=>{
         if(alive&&d&&Array.isArray(d.routes)){
           setConsolidatedRoutes(d.routes);
@@ -2950,15 +2561,11 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
   const [syncing,setSyncing]=useState(false);
   const [peak,setPeak]=useState(false);
   const [valid,setValid]=useState({state:'idle'});
-  const [wimHist,setWimHist]=useState([]);
-  const [camLog,setCamLog]=useState([]);
   const [ride,setRide]=useState(null);
   const [rideOpen,setRideOpen]=useState(false);
   const [clockV,setClockV]=useState(0);
   const [autoInc,setAutoInc]=useState(true);
   const [incV,setIncV]=useState(0);
-  const [light,setLight]=useState('dia');
-  const pushCam=evs=>{if(evs.length)setCamLog(l=>[...evs.slice().sort((x,y)=>y.ts-x.ts),...l].sort((x,y)=>y.ts-x.ts).slice(0,60));};
   const [toasts,setToasts]=useState([]);
   const [prio,setPrio]=useState(null);
   const [compliance,setCompliance]=useState({points:120,fulfilled:0,omitted:0,log:[]});
@@ -2985,7 +2592,7 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
     setNearestState(prev=>({...prev,selectedIdx:idx}));
   },[]);
 
-  const locateAndGuide=useCallback(async(lat,lng,label)=>{
+  const locateAndGuide=useCallback(async(lat,lng,label,originOverride)=>{
     const nLat=Number(lat),nLng=Number(lng);
     if(!Number.isFinite(nLat)||!Number.isFinite(nLng))return;
     const reqId=++nearestReqRef.current;
@@ -2996,15 +2603,11 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
     setNearestState({loading:true,error:null,data:null,selectedIdx:0});
     setTab('rutas');
     try{
-      const originNode=NODES[R.current.here];
-      const oq=originNode?`&originLat=${originNode.ll[0]}&originLng=${originNode.ll[1]}`:'';
-      const res=await fetch(`/api/routes/nearest?lat=${encodeURIComponent(nLat)}&lng=${encodeURIComponent(nLng)}${oq}&limit=6`,{credentials:'include'});
-      const data=await res.json();
+      const activeOrig=originOverride||customOrigin||(userLocation&&Number.isFinite(userLocation.lat)?userLocation:null);
+      const originLat=activeOrig?activeOrig.lat:(NODES[R.current.here]?NODES[R.current.here].ll[0]:undefined);
+      const originLng=activeOrig?activeOrig.lng:(NODES[R.current.here]?NODES[R.current.here].ll[1]:undefined);
+      const data=await fetchNearestRoutes(nLat,nLng,originLat,originLng,6);
       if(reqId!==nearestReqRef.current)return;
-      if(!res.ok){
-        setNearestState({loading:false,error:data?.error||'No se pudo calcular la ruta más cercana.',data:null,selectedIdx:0});
-        return;
-      }
       setNearestState({loading:false,error:null,data,selectedIdx:0});
       const top=data?.matches?.[0];
       if(top){
@@ -3015,9 +2618,12 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
       }
     }catch(e){
       if(reqId!==nearestReqRef.current)return;
-      setNearestState({loading:false,error:'Error de conexión consultando rutas cercanas.',data:null,selectedIdx:0});
+      setNearestState({loading:false,error:e?.message||'Error de conexión consultando rutas cercanas.',data:null,selectedIdx:0});
     }
-  },[toast]);
+  },[toast,customOrigin,userLocation]);
+
+  const requestPickup=useCallback(async(unit,route,stop)=>{if(!unit||!route)return;setPickupRequest({unitId:unit.unit_id,routeCode:route.route_code,routeName:route.name,stopName:(stop&&stop.nombre)||'Parada asignada',ts:Date.now()});toast(`Unidad ${unit.unit_id} solicitada · Espera en ${(stop&&stop.nombre)||'la parada'}`,'ok');},[toast]);
+  const cancelPickup=useCallback(()=>{setPickupRequest(null);toast('Solicitud de unidad cancelada');},[toast]);
 
   const openConsolidatedRoute=useCallback(async(routeCode)=>{
     if(!routeCode)return;
@@ -3026,21 +2632,19 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
     setRouteFilter(null);
     setTab('rutas');
     try{
-      const res=await fetch(`/api/routes/consolidated/${encodeURIComponent(routeCode)}`,{credentials:'include'});
-      if(!res.ok){toast('No se pudo cargar el detalle de la ruta.','bad');return;}
-      const data=await res.json();
-      if(data&&data.route){
-        setExtraGeoRoute(data.route);
-        toast(`Ruta cargada: ${data.route.ref||data.route.route_code} · ${data.route.name}`,'ok');
+      const route=await fetchConsolidatedRouteDetail(routeCode);
+      if(route){
+        setExtraGeoRoute(route);
+        toast(`Ruta cargada: ${route.ref||route.route_code} · ${route.name}`,'ok');
+      }else{
+        toast('No se pudo cargar el detalle de la ruta.','bad');
       }
     }catch{
       toast('Error cargando la ruta consolidada.','bad');
     }
   },[clearNearest,toast]);
 
-  const setKitId=id=>{setKitIdS(id);setWimHist([]);setCamLog([]);};
-  const adjustPax=d=>{const next=busesRef.current.map(b=>{if(b.id!==R.current.kitId)return b;const r=RM[b.r];const nb={...b};if(d>0){if(nb.pax>=Math.round(r.cap*1.1))return b;nb.pax++;nb.load+=rnd(66,74);nb.comp={...nb.comp,noval:(nb.comp.noval||0)+1};const dd=doorIn(r);nb.din=nb.din.slice();nb.din[dd]++;pushCam([camEv(dd,'IN','adulto',{sinval:true})]);}else{const before=(nb.dout||[]).slice();alightN(nb,1);const dd=Math.max(0,nb.dout.findIndex((v,i)=>v!==before[i]));pushCam([camEv(dd,'OUT','adulto')]);}return nb;});commitBuses(next);};
-  const setPeakMode=(on,drain)=>{setPeak(on);const next=busesRef.current.map(b=>{if(b.id!==R.current.kitId)return b;const r=RM[b.r];if(on){const target=Math.round(r.cap*0.95);return{...b,surge:Math.max(0,target-b.pax),drain:0};}if(drain){return{...b,surge:0,drain:Math.max(0,b.pax-Math.round(r.cap*0.3))};}return{...b,surge:0};});commitBuses(next);if(on)toast('Hora pico: suben pasajeros en cada parada');};
+  const setKitId=id=>{setKitIdS(id);};
 
   const toggleOnline=()=>{const v=!online;setOnline(v);if(v){setPub(busesRef.current);setPubTs(Date.now());toast('Conexión 4G restablecida. Publicando ocupación y sincronizando lote…','ok');setTimeout(()=>syncRef.current(true),1200);}else toast('Modo Offline-First Edge: QR, ruteo y validación siguen funcionando');};
 
@@ -3072,33 +2676,17 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
       const rc={...tx,balance:nb};setLastReceipt(rc);
       if(method==='qr'){setToken({...tk,status:'used',usedAt:ts});setUsed(us=>[tk.id,...us]);}
       setRide({busId:b.id,req:null,dest:null,start:ts,status:'onboard'});
-      const next=busesRef.current.map(x=>x.id===b.id?{...x,pax:x.pax+1,load:x.load+rnd(66,74),comp:{...x.comp,[ep]:(x.comp[ep]||0)+1},din:x.din.map((v,i)=>i===0?v+1:v)}:x);commitBuses(next);pushCam([camEv(0,'IN','adulto',{delay:250,profile:ep})]);
+      const next=busesRef.current.map(x=>x.id===b.id?{...x,pax:x.pax+1,load:x.load+rnd(66,74),comp:{...x.comp,[ep]:(x.comp[ep]||0)+1},din:x.din.map((v,i)=>i===0?v+1:v)}:x);commitBuses(next);
       setBatch(bt=>[tx,...bt]);
       const label=ep==='mayor'||ep==='disc'?PROFILES[ep].short:`${PROFILES[ep].short} ${fmtBs(fare)}`;
-      setValid({state:'ok',title:ep==='mayor'||ep==='disc'?'EXONERADO':'APROBADO',sub:ep==='mayor'||ep==='disc'?`${PROFILES[ep].label.toUpperCase()} · ${fmtBs(0)}`:`${PROFILES[ep].short} · ${fmtBs(fare)}`,detail:`${tx.method} ${String(tx.token).slice(0,10)} · +1 IN cámara 3D · lote local`,ms,method});
+      setValid({state:'ok',title:ep==='mayor'||ep==='disc'?'EXONERADO':'APROBADO',sub:ep==='mayor'||ep==='disc'?`${PROFILES[ep].label.toUpperCase()} · ${fmtBs(0)}`:`${PROFILES[ep].short} · ${fmtBs(fare)}`,detail:`${tx.method} ${String(tx.token).slice(0,10)} · lote local`,ms,method});
       beep(true);
       if(method==='nfc')toast(`Tarjeta NFC: ${label} · saldo ${fmtBs(nb)}`,'ok');
       validTimer.current=setTimeout(()=>setValid({state:'idle'}),4200);
     },ms);
   };
 
-  // Abordajes simulados con perfil (otros pasajeros frente al validador)
-  const simulateBoard=(p,method)=>{
-    const b=busesRef.current.find(x=>x.id===R.current.kitId);if(!b){toast('Sin buses simulados. Usa el validador QR HID real.');return;}const r=RM[b.r];
-    if(b.pax>=Math.round(r.cap*1.1)){toast('La unidad está al límite físico de carga.','bad');return;}
-    const fare=FARES[r.mode][p];const ts=Date.now();const tk=method==='NFC'?Array.from({length:4},()=>Math.floor(Math.random()*256).toString(16).padStart(2,'0').toUpperCase()).join(':'):'TK'+uid();
-    commitBuses(busesRef.current.map(x=>x.id===b.id?{...x,pax:x.pax+1,load:x.load+rnd(66,74),comp:{...x.comp,[p]:(x.comp[p]||0)+1},din:x.din.map((v,i)=>i===0?v+1:v)}:x));pushCam([camEv(0,'IN','adulto',{delay:250,profile:p})]);
-    setBatch(bt=>[{id:uid('TX-'),ts,method,profile:p,fare,unit:b.unit,route:r.id,token:tk,who:'Simulación',synced:false},...bt]);
-    if(method==='QR')setUsed(us=>[tk,...us]);
-    clearTimeout(validTimer.current);
-    setValid({state:'ok',title:PRIO.includes(p)?'EXONERADO':'APROBADO',sub:PRIO.includes(p)?`${PROFILES[p].label.toUpperCase()} · ${fmtBs(0)}`:`${PROFILES[p].short} · ${fmtBs(fare)}`,detail:`${method} ${tk.slice(0,11)} · EXPIRADO · +1 IN cámara 3D`,ms:180+Math.random()*400,method:method.toLowerCase()});
-    beep(true);validTimer.current=setTimeout(()=>setValid({state:'idle'}),4200);
-  };
-  // Pruebas de precisión de las cámaras 3D
-  const simulateObject=kind=>{pushCam([camEv(0,'IN',kind)]);toast(kind==='nino'?'Cámara 3D: niño filtrado por altura (no paga, no se cuenta)':`Cámara 3D: ${CAM_KIND[kind].toLowerCase()} detectado, no se cuenta como pasajero`);};
-  const simulateGroup=()=>{const b=busesRef.current.find(x=>x.id===R.current.kitId);if(!b)return;const r=RM[b.r];const gid=uid('G');const evs=[],txs=[];
-    const nb={...b,comp:{...b.comp},din:b.din.slice()};for(let i=0;i<3;i++){const p=pickProfile();nb.pax++;nb.load+=rnd(66,74);nb.comp[p]=(nb.comp[p]||0)+1;nb.din[0]++;evs.push(camEv(0,'IN','adulto',{group:gid,dx:(i-1)*46,profile:p}));txs.push(crowdTx(nb,r,p));}
-    commitBuses(busesRef.current.map(x=>x.id===b.id?nb:x));pushCam(evs);setBatch(bt=>[...txs,...bt]);toast('Cámara 3D: 3 personas apretadas en la puerta 1, contadas por separado');};
+
   // Tráfico y eventualidades
   // Clima, reportes ciudadanos, eventos, terminales y SOS
   const [wxV,setWxV]=useState(0);
@@ -3115,8 +2703,8 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
     setSos(s);sosTimers.current.forEach(clearTimeout);sosTimers.current=[];
     const add=(ms,t)=>sosTimers.current.push(setTimeout(()=>setSos(x=>x&&x.id===s.id&&x.status==='active'?{...x,steps:[...x.steps,{ts:Date.now(),t}]}:x),ms));
     add(1500,'El centro de control RutApp recibió la alerta');if(busId)add(2600,`El chofer de la Unidad ${unit} fue notificado en su tablero`);
-    add(4000,`Contacto de confianza avisado por SMS: ${u.trusted||'Familiar · 0414-555 0199'} (simulado)`);
-    add(5500,type==='medica'?'Caso escalado a VEN 911 · ambulancia solicitada (simulado)':'Caso escalado a VEN 911 · patrulla más cercana alertada (simulado)');
+    add(4000,`Contacto de confianza avisado por SMS: ${u.trusted||'Familiar · 0414-555 0199'}`);
+    add(5500,type==='medica'?'Caso escalado a VEN 911 · ambulancia solicitada':'Caso escalado a VEN 911 · patrulla más cercana alertada');
     if(!silent)beep(false);toast(silent?'Alerta silenciosa enviada':'Alerta SOS enviada','bad');};
   const ackSOS=()=>setSos(x=>x&&{...x,driverAck:true,steps:[...x.steps,{ts:Date.now(),t:'El chofer confirmó que recibió la alerta'}]});
   const sosHelp=kind=>setSos(x=>x&&{...x,steps:[...x.steps,{ts:Date.now(),t:`El chofer solicitó ${kind}`}]});
@@ -3134,8 +2722,7 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
   const reportIncident=type=>{const kb=busesRef.current.find(x=>x.id===R.current.kitId);const r=kb?RM[kb.r]:RM.R1;const ll=kb?posAt(r,sOf(kb,r)):NODES[R.current.here].ll;const T=INC_TYPES[type];
     const inc=kb&&T.bus?addIncident(type,{busId:kb.id,route:r.id,ll,unit:kb.unit,by:'Chofer '+DEMO_DRIVER.name+' · Unidad '+kb.unit}):addIncident(type,{ll,by:'Reporte del chofer'});
     updateTraffic();setIncV(v=>v+1);notifyInc(inc,true);};
-  const simulateMetroInc=(line,type)=>{const r=RM[line];if(!r)return;const i0=rint(1,Math.max(1,r.P.length-4)),i1=Math.min(r.P.length-1,i0+2);
-    const inc=addIncident(type,{route:r.id,i0,i1,ll:posAt(r,(r.S[i0]+r.S[i1])/2),place:`${r.P[i0].n} – ${r.P[i1].n}`,by:INC_TYPES[type].src});setIncV(v=>v+1);notifyInc(inc,true);};
+
   const toggleRain=()=>{const w=activeIncidents().find(x=>INC_TYPES[x.type].wide);if(w){resolveIncident(w.id);toast('La lluvia cesó: el tráfico se normaliza');}else{const inc=addIncident('lluvia',{ll:[10.488,-66.885],radius:7,place:'Área Metropolitana de Caracas',dur:90});notifyInc(inc,true);}updateTraffic();setIncV(v=>v+1);};
   const resolveInc=id=>{resolveIncident(id);updateTraffic();setIncV(v=>v+1);toast('Eventualidad resuelta · servicio normalizado','ok');};
   // Viaje en vivo: pedir parada
@@ -3181,7 +2768,7 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
   const loginPassenger=(p)=>{setUserS(JSON.parse(JSON.stringify(p)));setSession({role:'pasajero'});setView(window.innerWidth>=1080?'panel':'pasajero');setTab('inicio');setToken(null);setLastReceipt(null);toast(`Bienvenida/o, ${p.name.split(' ')[0]}`);};
   const loginDriver=()=>{setSession({role:'conductor'});setView('conductor');toast(`Kit de la Unidad 07 en línea · ${DEMO_DRIVER.name}`);};
   const registerPassenger=(f)=>{const ced=f.cedula.toUpperCase().startsWith('V')||f.cedula.toUpperCase().startsWith('E')?f.cedula.toUpperCase():'V-'+f.cedula;
-    const u={id:'new',name:f.name.trim(),cedula:ced,sexo:f.sexo,edad:f.edad,profile:f.profile,verif:f.profile==='general'?'ok':'review',doc:f.doc,balance:500,wallet:'W-'+ced.replace(/\D/g,''),nfc:{linked:false,uid:null},history:[{ts:Date.now(),amount:500,desc:'Saldo de bienvenida (demo)',kind:'in'}],locked:false,phone:f.phone||'—',email:f.email||''};
+    const u={id:'new',name:f.name.trim(),cedula:ced,sexo:f.sexo,edad:f.edad,profile:f.profile,verif:f.profile==='general'?'ok':'review',doc:f.doc,balance:500,wallet:'W-'+ced.replace(/\D/g,''),nfc:{linked:false,uid:null},history:[{ts:Date.now(),amount:500,desc:'Saldo de bienvenida',kind:'in'}],locked:false,phone:f.phone||'—',email:f.email||''};
     try{const ac=JSON.parse(localStorage.getItem('movi_accounts')||'[]').filter(x=>x.cedula!==ced);ac.push({email:f.email||'',cedula:ced,user:u});localStorage.setItem('movi_accounts',JSON.stringify(ac));}catch(e){}
     loginPassenger(u);
     if(f.profile!=='general'){setTimeout(()=>toast('Documento recibido. Verificando perfil…'),900);setTimeout(()=>{setUser(x=>x.id==='new'&&x.profile===f.profile?{...x,verif:'ok'}:x);toast(`Perfil ${PROFILES[f.profile].label} verificado`,'ok');},4200);}
@@ -3199,22 +2786,22 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
 
   useEffect(()=>{document.documentElement.classList.toggle('is-native',mobile);return()=>{document.documentElement.classList.remove('is-native');};},[mobile]);
   useEffect(()=>{if(mobile&&(view==='split'||view==='panel'))setView('pasajero');},[mobile,view]);
-  const ctx={wxV,eventsOpen,setEventsOpen,termId,setTermId,reportOpen,setReportOpen,submitReport,votes,vote,sosOpen,setSosOpen,sos,sendSOS,ackSOS,sosHelp,closeSOS,incV,autoInc,setAutoInc,reportIncident,simulateMetroInc,toggleRain,resolveInc,ride,rideOpen,setRideOpen,requestStop,cancelStop,setRideDest,endRide,clockV,setClock,camLog,light,setLight,simulateObject,simulateGroup,mobile,prio:prio&&!prio.dismissed?prio:null,requestPriority,cancelPriority,resolvePriority,dismissPriority,compliance,simulateBoard,session,view,setView,online,toggleOnline,user,setUser,driver,tab,setTab,payOpen,setPayOpen,voiceOpen,setVoiceOpen,walletFocus,setWalletFocus,here,setHere,trip,setTrip,runPlan,routeFilter,setRouteFilter,postgisRoutes,consolidatedRoutes,consolidatedMeta,extraGeoRoute,setExtraGeoRoute,openConsolidatedRoute,pickedLocation,nearestState,locateAndGuide,clearNearest,selectNearestMatch,voiceResult,voiceQuery,speakOn,setSpeakOn,token,genToken,usedTokens,lastReceipt,buses,pubBuses,pubTs,kitId,setKitId,adjustPax,peak,setPeakMode,valid,validate,batch,syncBatch:()=>syncBatch(false),syncing,settled,wimHist,toast,loginPassenger,loginDriver,registerPassenger,logout,liveUnits,gpsLastSyncAt,gpsError,refreshLiveGps,onlyLiveGps,setOnlyLiveGps,liveCenterReq,focusLiveUnit};
+  const ctx={wxV,eventsOpen,setEventsOpen,termId,setTermId,reportOpen,setReportOpen,submitReport,votes,vote,sosOpen,setSosOpen,sos,sendSOS,ackSOS,sosHelp,closeSOS,incV,autoInc,setAutoInc,reportIncident,toggleRain,resolveInc,ride,rideOpen,setRideOpen,requestStop,cancelStop,setRideDest,endRide,clockV,setClock,mobile,prio:prio&&!prio.dismissed?prio:null,requestPriority,cancelPriority,resolvePriority,dismissPriority,compliance,session,view,setView,online,toggleOnline,bcvRate,user,setUser,driver,tab,setTab,payOpen,setPayOpen,voiceOpen,setVoiceOpen,walletFocus,setWalletFocus,here,setHere,trip,setTrip,runPlan,routeFilter,setRouteFilter,postgisRoutes,consolidatedRoutes,consolidatedMeta,extraGeoRoute,setExtraGeoRoute,openConsolidatedRoute,pickedLocation,nearestState,locateAndGuide,clearNearest,selectNearestMatch,voiceResult,voiceQuery,speakOn,setSpeakOn,token,genToken,usedTokens,lastReceipt,buses,pubBuses,pubTs,kitId,setKitId,peak,valid,validate,batch,syncBatch:()=>syncBatch(false),syncing,settled,toast,loginPassenger,loginDriver,registerPassenger,logout,liveUnits,gpsLastSyncAt,gpsError,refreshLiveGps,onlyLiveGps,setOnlyLiveGps,liveCenterReq,focusLiveUnit,userLocation,locateUserGps,customOrigin,setCustomOrigin,pickupRequest,requestPickup,cancelPickup};
 
   if(mobile)return(<AppCtx.Provider value={ctx}>
+    <div className="sistema-avila-backdrop" aria-hidden="true"><img src="/parada/assets/avila.webp" alt="" /></div><AmbientBackground />
     {!session?<Login mobile/>:view==='conductor'?<MobileKit/>:<PassengerApp native/>}
     {session&&view==='conductor'&&<><AssistantFab/><SheetHost/></>}
     <Toasts items={toasts}/>
     <OnboardingTour/>
   </AppCtx.Provider>);
   return(<AppCtx.Provider value={ctx}>
+    <div className="sistema-avila-backdrop" aria-hidden="true"><img src="/parada/assets/avila.webp" alt="" /></div><AmbientBackground />
     <Header/>
     {!session?<Login/>:
     <main className="wrap py-5 max-w-[1440px] mx-auto">
-      {view==='pasajero'&&<div className="grid lg:grid-cols-[400px_minmax(0,340px)] gap-6 justify-center items-start"><PassengerApp/><aside className="hidden lg:grid gap-3 content-start pt-6"><div className="card p-4"><div className="lbl mb-1">Modo pasajero</div><p className="text-[13px] text-muted">Esta es la PWA instalable. Para ver cómo el pago y el peso actualizan el autobús en vivo, abre la vista demo simultánea.</p><button className="btn-brand w-full mt-3 py-2.5 flex items-center justify-center gap-2" onClick={()=>setView('split')}><Ic n="Columns" s={16}/>Vista demo simultánea</button></div><div className="card p-4 text-[12.5px] text-muted grid gap-1.5"><div className="lbl">Prueba rápida</div><p>Botón azul del micrófono → “Quiero ir de Catia a Las Mercedes”.</p><p>Billetera → Pago Móvil C2B o Tarjeta NFC.</p><p>Perfil → cambia a Estudiante y sube el carnet.</p></div></aside></div>}
       {view==='panel'&&<DesktopDash/>}
       {view==='conductor'&&<div className="max-w-[1240px] mx-auto"><SectionHint k="conductor"/><BusKit/></div>}
-      {view==='split'&&<><DemoSteps/><div className="split"><div className="phone-col"><PassengerApp/></div><div className="min-w-0"><BusKit/></div></div></>}
     </main>}
     <AssistantFab/>
     <SheetHost/>

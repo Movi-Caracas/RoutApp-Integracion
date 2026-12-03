@@ -96,6 +96,22 @@ export function HomeView({
             </div>
           </div>
 
+          <button
+            type="button"
+            onClick={() => document.dispatchEvent(new CustomEvent('totem:command'))}
+            style={{ minHeight: '52px' }}
+            className="w-full mb-3 flex items-center gap-3 px-4 py-3 rounded-2xl border border-white/20 bg-white/10 hover:bg-white/15 text-left transition-all cursor-pointer"
+          >
+            <svg className="w-5 h-5 opacity-70 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <span className="flex-1 text-sm opacity-90 truncate">
+              {lang === 'en' ? 'Search any place, stop or one of Caracas’ 280 bus routes…' : 'Buscar cualquier lugar, parada o una de las 280 rutas de Caracas…'}
+            </span>
+            <kbd className="ml-auto text-xs opacity-70">⌘K</kbd>
+          </button>
+
           <div className="nx-dest-grid">
             {DESTINATIONS.map((dest) => (
               <DestBtn

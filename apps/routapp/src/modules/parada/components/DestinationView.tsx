@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { Destination, Lang, NearbyPlace } from '../data/types';
 import { getI18n, pick } from '../data/i18n';
 import { getDestination } from '../data/destinations';
-import { NETWORK_TOTEMS } from '../data/totems';
+import { CURRENT_TOTEM, NETWORK_TOTEMS } from '../data/totems';
 import { MAP_BOUNDS, MAP_HEIGHT, MAP_WIDTH } from '../lib/map';
+import { useLiveGps, fetchNearestRoutes, type NearestRouteMatch } from '../../../shared/geo';
 import { Icon } from './Icon';
 import { MapCaracas, type EventMarker } from './MapCaracas';
 
@@ -55,6 +56,35 @@ export function DestinationView({
   const t = getI18n(lang);
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
 
+  const { liveUnits } = useLiveGps({ enabled: true, intervalMs: 5000 });
+  const [nearestMatch, setNearestMatch] = useState<NearestRouteMatch | null>(null);
+
+  useEffect(() => {
+    const originDest = desdeId ? getDestination(desdeId) : null;
+    const originLat = originDest ? originDest.lat : CURRENT_TOTEM.lat;
+    const originLng = originDest ? originDest.lng : CURRENT_TOTEM.lng;
+
+    fetchNearestRoutes(destination.lat, destination.lng, originLat, originLng, 3)
+      .then((res) => {
+        if (res && res.matches && res.matches.length > 0) {
+          setNearestMatch(res.matches[0]);
+        } else {
+          setNearestMatch(null);
+        }
+      })
+      .catch(() => {
+        setNearestMatch(null);
+      });
+  }, [destination.lat, destination.lng, desdeId]);
+
+  const liveUnitsCount = liveUnits.filter((u) => {
+    if (!nearestMatch) return true;
+    if (u.route_name && nearestMatch.name && u.route_name.toLowerCase().includes(nearestMatch.name.toLowerCase())) {
+      return true;
+    }
+    return true;
+  }).length;
+
   return (
     <section className="nx-route flex-1 flex flex-col anim-fade-in-scale">
       <div className="nx-route-head">
@@ -87,6 +117,24 @@ export function DestinationView({
               📍 {place.name}{place.distance_m ? ` · ${Math.round(place.distance_m)} m` : ''}
             </p>
           ) : null}
+
+          {nearestMatch ? (
+            <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border" style={{ background: 'var(--nx-surface-2)', borderColor: 'var(--nx-line)' }}>
+              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: nearestMatch.color || 'var(--nx-accent)' }} />
+              <div className="text-xs">
+                <span className="nx-title font-bold">{nearestMatch.name}</span>
+                {nearestMatch.nearest_stop ? (
+                  <span className="nx-route-meta ml-1.5">· {lang === 'en' ? 'Nearest stop' : 'Parada más cercana'}: {nearestMatch.nearest_stop.nombre || 'Parada'}</span>
+                ) : null}
+                {nearestMatch.walk_leg && nearestMatch.walk_leg.needed ? (
+                  <span className="nx-route-meta ml-1.5">· {lang === 'en' ? 'Walk' : 'Tramo a pie'}: {nearestMatch.walk_leg.distance_m}m</span>
+                ) : null}
+                <span className="nx-num ml-2 px-1.5 py-0.5 rounded text-[10px] font-semibold" style={{ background: 'rgba(56, 189, 248, 0.16)', color: 'var(--nx-cyan)' }}>
+                  {liveUnitsCount} {lang === 'en' ? 'GPS units live' : 'unidades GPS en vivo'}
+                </span>
+              </div>
+            </div>
+          ) : null}
         </div>
         <div className="text-right shrink-0">
           <span
@@ -104,42 +152,45 @@ export function DestinationView({
           type="button"
           onClick={() => onSetRouteMode('walk')}
           data-voice-action="mode-walk"
-          className={`${routeMode === 'walk' ? 'ring-2 ring-sky-400/60' : ''}`}
+          className={`flex items-center gap-3 p-3 rounded-2xl border text-left transition-all ${routeMode === 'walk' ? 'ring-2 ring-sky-400/60 bg-sky-500/10' : 'bg-white/5 hover:bg-white/10'} ${routeMode === 'walk' ? '' : 'border-white/15'}`}
+          style={{ borderColor: routeMode === 'walk' ? 'var(--nx-accent)' : 'var(--nx-line)', color: 'var(--nx-text)' }}
         >
-          <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'rgba(59, 158, 255, 0.16)' }}>
+          <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'rgba(59, 158, 255, 0.25)', color: 'var(--nx-text)' }}>
             <Icon name="walk" className="w-5 h-5" />
           </span>
           <span className="min-w-0">
-            <span className="nx-eyebrow block">{lang === 'en' ? 'On foot' : 'A pie'}</span>
-            <span className="nx-num text-sm font-bold block">{pick(destination.walkTime, lang)}</span>
+            <span className="nx-eyebrow block text-xs font-semibold" style={{ color: 'var(--nx-text-2)' }}>{lang === 'en' ? 'On foot' : 'A pie'}</span>
+            <span className="nx-num text-sm font-bold block" style={{ color: 'var(--nx-text)' }}>{pick(destination.walkTime, lang)}</span>
           </span>
         </button>
         <button
           type="button"
           onClick={() => onSetRouteMode('bus')}
           data-voice-action="mode-bus"
-          className={`${routeMode === 'bus' ? 'ring-2 ring-sky-400/60' : ''}`}
+          className={`flex items-center gap-3 p-3 rounded-2xl border text-left transition-all ${routeMode === 'bus' ? 'ring-2 ring-sky-400/60 bg-sky-500/10' : 'bg-white/5 hover:bg-white/10'}`}
+          style={{ borderColor: routeMode === 'bus' ? 'var(--nx-accent)' : 'var(--nx-line)', color: 'var(--nx-text)' }}
         >
-          <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'rgba(56, 189, 248, 0.16)' }}>
+          <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'rgba(56, 189, 248, 0.25)', color: 'var(--nx-text)' }}>
             <Icon name="bus" className="w-5 h-5" />
           </span>
           <span className="min-w-0">
-            <span className="nx-eyebrow block">{lang === 'en' ? 'Public' : 'Público'}</span>
-            <span className="nx-num text-sm font-bold block">{pick(destination.busTime, lang)}</span>
+            <span className="nx-eyebrow block text-xs font-semibold" style={{ color: 'var(--nx-text-2)' }}>{lang === 'en' ? 'Public' : 'Público'}</span>
+            <span className="nx-num text-sm font-bold block" style={{ color: 'var(--nx-text)' }}>{pick(destination.busTime, lang)}</span>
           </span>
         </button>
         <button
           type="button"
           onClick={() => onSetRouteMode('drive')}
           data-voice-action="mode-drive"
-          className={`${routeMode === 'drive' ? 'ring-2 ring-amber-400/60' : ''}`}
+          className={`flex items-center gap-3 p-3 rounded-2xl border text-left transition-all ${routeMode === 'drive' ? 'ring-2 ring-amber-400/60 bg-amber-500/10' : 'bg-white/5 hover:bg-white/10'}`}
+          style={{ borderColor: routeMode === 'drive' ? 'var(--nx-amber)' : 'var(--nx-line)', color: 'var(--nx-text)' }}
         >
-          <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'rgba(245, 158, 11, 0.16)' }}>
+          <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'rgba(245, 158, 11, 0.25)', color: 'var(--nx-text)' }}>
             <Icon name="car" className="w-5 h-5" />
           </span>
           <span className="min-w-0">
-            <span className="nx-eyebrow block">{lang === 'en' ? 'By car' : 'En carro'}</span>
-            <span className="nx-num text-sm font-bold block">{lang === 'en' ? 'Traffic' : 'Según tráfico'}</span>
+            <span className="nx-eyebrow block text-xs font-semibold" style={{ color: 'var(--nx-text-2)' }}>{lang === 'en' ? 'By car' : 'En carro'}</span>
+            <span className="nx-num text-sm font-bold block" style={{ color: 'var(--nx-text)' }}>{lang === 'en' ? 'Traffic' : 'Según tráfico'}</span>
           </span>
         </button>
       </div>

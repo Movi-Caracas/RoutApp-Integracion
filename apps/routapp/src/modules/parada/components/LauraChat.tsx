@@ -160,6 +160,15 @@ function fallbackSpeech(text: string, langCode: string, onEnd?: () => void, gen 
     const u = new SpeechSynthesisUtterance(text.slice(0, 450));
     u.lang = langCode || 'es-VE';
     u.rate = VOICE_RATE;
+    try {
+      const voices = window.speechSynthesis.getVoices?.() || [];
+      const prefix = (u.lang || 'es').split('-')[0].toLowerCase();
+      const matchedVoice = voices.find((v) => (v.lang || '').toLowerCase() === (u.lang || '').toLowerCase()) ||
+                           voices.find((v) => (v.lang || '').toLowerCase().startsWith(prefix));
+      if (matchedVoice) {
+        u.voice = matchedVoice;
+      }
+    } catch { /* noop */ }
     u.onend = () => { if (gen >= 0 && gen !== speechGeneration) return; terminar(); };
     u.onerror = () => { if (gen >= 0 && gen !== speechGeneration) return; terminar(); };
     logDebug({ method: 'AUDIO', url: 'VOZ-NAVEGADOR-FALLBACK', ok: false, error: `speechSynthesis lang=${u.lang}` });
@@ -1585,43 +1594,37 @@ function debeEscucharTrasRespuesta(texto: string, contexto = false): boolean {
 const TEXTO_ERROR = 'No pude conectar con Laura. Intenta de nuevo.';
 
 // Fallback de texto del overlay: escribe a Laura y muestra la respuesta de POST /api/chat.
-function TextoLaura({ lang, nombre }: { lang: Lang; nombre?: string }) {
+function TextoLaura({ lang, historial, ocupado, onEnviar }: { lang: Lang; historial: ChatMessage[]; ocupado: boolean; onEnviar: (texto: string) => Promise<void> | void }) {
   const [texto, setTexto] = useState('');
-  const [mensajes, setMensajes] = useState<ChatMessage[]>([]);
-  const [enviando, setEnviando] = useState(false);
+  const [enviandoLocal, setEnviandoLocal] = useState(false);
 
   async function enviarTexto(e: { preventDefault: () => void }) {
     e.preventDefault();
     const contenido = texto.trim();
-    if (!contenido || enviando) return;
-    const conUsuario: ChatMessage[] = [...mensajes, { role: 'user', content: contenido }];
-    setMensajes(conUsuario);
+    if (!contenido || enviandoLocal || ocupado) return;
     setTexto('');
-    setEnviando(true);
+    setEnviandoLocal(true);
     try {
-      const ctx: ChatMessage[] = nombre ? [{ role: 'system', content: `El usuario se llama ${nombre}.` }] : [];
-      const r = await sendChat([...ctx, ...conUsuario]);
-      setMensajes([...conUsuario, { role: 'assistant', content: String(r?.respuesta || '') }]);
-    } catch {
-      setMensajes([...conUsuario, { role: 'assistant', content: TEXTO_ERROR }]);
+      await onEnviar(contenido);
     } finally {
-      setEnviando(false);
+      setEnviandoLocal(false);
     }
   }
 
   const etiqueta = loc(lang, 'Escribe a Laura', 'Write to Laura', 'Escreva à Laura');
+  const enCurso = enviandoLocal || ocupado;
   return (
     <div className="laura-text-chat" style={{ width: 'min(520px, 100%)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {mensajes.length > 0 ? (
+      {historial.length > 0 ? (
         <div aria-live="polite" style={{ maxHeight: 160, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {mensajes.slice(-6).map((m, i) => (
+          {historial.slice(-6).map((m, i) => (
             <p key={i} data-role={m.role} style={{ margin: 0, padding: '8px 12px', borderRadius: 12, color: '#fff', fontSize: 14, alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', background: m.role === 'user' ? 'rgba(0,115,255,.85)' : 'rgba(2,8,23,.75)' }}>{m.content}</p>
           ))}
         </div>
       ) : null}
       <form onSubmit={(e) => void enviarTexto(e)} style={{ display: 'flex', gap: 8 }}>
-        <input type="text" value={texto} onChange={(e) => setTexto(e.target.value)} disabled={enviando} placeholder={etiqueta} aria-label={etiqueta} maxLength={500} style={{ flex: 1, minHeight: 44, padding: '0 14px', borderRadius: 999, border: '1px solid rgba(255,255,255,.3)', background: 'rgba(2,8,23,.8)', color: '#fff' }} />
-        <button type="submit" disabled={enviando || !texto.trim()} style={{ minHeight: 44, padding: '0 18px', borderRadius: 999, border: 'none', background: '#0073FF', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>{enviando ? '…' : loc(lang, 'Enviar', 'Send', 'Enviar')}</button>
+        <input type="text" value={texto} onChange={(e) => setTexto(e.target.value)} disabled={enCurso} placeholder={etiqueta} aria-label={etiqueta} maxLength={500} style={{ flex: 1, minHeight: 44, padding: '0 14px', borderRadius: 999, border: '1px solid rgba(255,255,255,.3)', background: 'rgba(2,8,23,.8)', color: '#fff' }} />
+        <button type="submit" disabled={enCurso || !texto.trim()} style={{ minHeight: 44, padding: '0 18px', borderRadius: 999, border: 'none', background: '#0073FF', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>{enCurso ? '…' : loc(lang, 'Enviar', 'Send', 'Enviar')}</button>
       </form>
     </div>
   );
@@ -3264,7 +3267,7 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
   async function obtenerMicWebCamera() {
     let perm: MediaStream | null = null;
     try {
-      if (!navigator.mediaDevices?.getUserMedia) return { ok: false, reason: 'Micrófono no disponible en este navegador.' };
+      if (!navigator.mediaDevices?.getUserMedia) return { ok: true, deviceId: '', label: '' };
       perm = await navigator.mediaDevices.getUserMedia({ audio: true });
       let devs: MediaDeviceInfo[] = [];
       try { devs = await navigator.mediaDevices.enumerateDevices(); }
@@ -3594,7 +3597,7 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
                   {quickTutorial}
                   {quickConfirmReg}
                 </div>
-                <TextoLaura lang={lang} nombre={firstName || userName} />
+                <TextoLaura lang={lang} historial={historial} ocupado={ocupado} onEnviar={(contenido) => enviar(contenido, true)} />
                 <div className="laura-controls">
                   {(hablando || ocupado) ? (
                     <button type="button" onClick={() => interrumpir('botón detener')} title={lang === 'en' ? 'Interrupt Laura' : 'Interrumpir a Laura'} aria-label={lang === 'en' ? 'Interrupt Laura' : 'Interrumpir a Laura'} className="laura-mic-btn is-stop">

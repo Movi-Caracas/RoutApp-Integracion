@@ -3,8 +3,9 @@ import type { Destination, Lang, NearbyPlace } from '../data/types';
 import { CURRENT_TOTEM, NETWORK_TOTEMS } from '../data/totems';
 import { getDestination } from '../data/destinations';
 import { fetchMapData, fetchRoutePoints, fetchMetro, fetchPois, type MapData, type MetroData, type Poi } from '../lib/api';
-import { project, MAP_WIDTH, MAP_HEIGHT } from '../lib/map';
+import { project, MAP_WIDTH, MAP_HEIGHT, geojsonLinesToSvgPaths } from '../lib/map';
 import { getI18n, pick } from '../data/i18n';
+import { useLiveGps, fetchNearestRoutes, type NearestRouteMatch } from '../../../shared/geo';
 
 interface Props {
   destination: Destination;
@@ -81,6 +82,8 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
   const [metro, setMetro] = useState<MetroData | null>(null);
   const [pois, setPois] = useState<Poi[]>([]);
   const [route, setRoute] = useState<{lat:number;lng:number}[]>([]);
+  const [nearestMatch, setNearestMatch] = useState<NearestRouteMatch | null>(null);
+  const { liveUnits } = useLiveGps({ enabled: true, intervalMs: 5000 });
   const [filtros, setFiltros] = useState({
     ruta: true, paradas: true, metro: true,
     bancos: true, salud: true, comida: true, comercios: true, servicios: true, ocio: true, publico: true,
@@ -99,8 +102,8 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
   panRef.current = pan;
   const t = getI18n(lang);
 
-  useEffect(() => { let on = true; fetchMapData().then(d => { if (on) setMapData(d); }); return () => { on = false; }; }, []);
-  useEffect(() => { let on = true; fetchMetro().then(d => { if (on) setMetro(d); }); return () => { on = false; }; }, []);
+  useEffect(() => { let on = true; fetchMapData().then(d => { if (on) setMapData(d); }).catch(() => {}); return () => { on = false; }; }, []);
+  useEffect(() => { let on = true; fetchMetro().then(d => { if (on) setMetro(d); }).catch(() => {}); return () => { on = false; }; }, []);
   useEffect(() => {
     let on = true;
     const cats: FiltroMapa[] = ['bancos', 'salud', 'comida', 'comercios', 'servicios', 'ocio', 'publico'];
@@ -112,7 +115,7 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
     const centerLat = (oLat + destination.lat) / 2;
     const centerLng = (oLng + destination.lng) / 2;
     const radius = Math.max(1200, Math.min(6000, Math.round(distM({ lat: oLat, lng: oLng }, { lat: destination.lat, lng: destination.lng }) * 0.75 + 900)));
-    fetchPois({ kinds, lat: centerLat, lng: centerLng, radius_m: radius, limit: 350 }).then(r => { if (on) setPois(r.pois || []); });
+    fetchPois({ kinds, lat: centerLat, lng: centerLng, radius_m: radius, limit: 350 }).then(r => { if (on) setPois(r.pois || []); }).catch(() => {});
     return () => { on = false; };
   }, [filtros, destination.lat, destination.lng, desdeId]);
   useEffect(() => {
@@ -125,10 +128,10 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
         return;
       }
       if (place) {
-        const fallbackPts = await fetchRoutePoints(destination.id, routeMode, desdeId);
+        const fallbackPts = await fetchRoutePoints(destination.id, routeMode, desdeId).catch(() => []);
         if (on && fallbackPts.length > 1) setRoute(fallbackPts);
       }
-    });
+    }).catch(() => {});
     return () => { on = false; };
   }, [destination.id, routeMode, desdeId, place?.lat, place?.lng]);
 
@@ -142,6 +145,27 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
     ? { lat: place.lat, lng: place.lng }
     : { lat: destination.lat, lng: destination.lng };
   const destNombre = place ? place.name : pick(destination.name, lang);
+
+  useEffect(() => {
+    let on = true;
+    fetchNearestRoutes(dest.lat, dest.lng, origin.lat, origin.lng, 3).then(res => {
+      if (on) setNearestMatch(res?.matches?.[0] ?? null);
+    }).catch(() => {
+      if (on) setNearestMatch(null);
+    });
+    return () => { on = false; };
+  }, [dest.lat, dest.lng, origin.lat, origin.lng]);
+
+  const geojsonPaths = useMemo(() => {
+    return geojsonLinesToSvgPaths((destination as any).geojson ?? nearestMatch?.geojson);
+  }, [destination, nearestMatch]);
+
+  const walkPath = useMemo(() => {
+    if (nearestMatch?.walk_leg?.needed && nearestMatch.walk_leg.steps && nearestMatch.walk_leg.steps.length > 1) {
+      return pathFromPoints(nearestMatch.walk_leg.steps);
+    }
+    return '';
+  }, [nearestMatch]);
   // Todos los resultados verificados de Laura quedan marcados, no sólo el
   // primero. Hasta 24 para cubrir las búsquedas con "más/todos" sin recargar el SVG.
   const marcadores = (places.length ? places : place ? [place] : []).slice(0, 24);
@@ -306,8 +330,8 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
           <span>{t.mapTitle}</span>
         </span>
         <div className="flex rounded-lg overflow-hidden border text-[10px] font-bold shrink-0" style={{ borderColor: 'var(--border-subtle)' }}>
-          <button type="button" onClick={() => onSetRouteMode('bus')} className="px-2 py-1 cursor-pointer transition-colors" style={{ background: routeMode === 'bus' ? 'var(--accent-cyan)' : 'transparent', color: routeMode === 'bus' ? '#04101e' : 'var(--text-primary)' }}>{t.modeBus}</button>
-          <button type="button" onClick={() => onSetRouteMode('walk')} className="px-2 py-1 cursor-pointer transition-colors" style={{ background: routeMode === 'walk' ? 'var(--accent-emerald)' : 'transparent', color: routeMode === 'walk' ? '#04101e' : 'var(--text-primary)' }}>{t.modeWalk}</button>
+          <button type="button" onClick={() => onSetRouteMode('bus')} className="px-2 py-1 cursor-pointer transition-colors" style={{ background: routeMode === 'bus' ? '#0369a1' : 'rgba(15,23,42,0.92)', color: routeMode === 'bus' ? '#ffffff' : '#f8fafc' }}>{t.modeBus}</button>
+          <button type="button" onClick={() => onSetRouteMode('walk')} className="px-2 py-1 cursor-pointer transition-colors" style={{ background: routeMode === 'walk' ? '#047857' : 'rgba(15,23,42,0.92)', color: routeMode === 'walk' ? '#ffffff' : '#f8fafc' }}>{t.modeWalk}</button>
         </div>
       </div>
 
@@ -485,12 +509,54 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
           )}
 
           {/* Route */}
-          {(() => { const p = filtros.ruta ? routePath : ''; return p ? (
+          {(() => {
+            if (!filtros.ruta) return null;
+            if (geojsonPaths.length > 0 && routeMode !== 'walk') {
+              const activeColor = nearestMatch?.color || strokeColor;
+              return (
+                <g>
+                  {geojsonPaths.map((pStr, i) => (
+                    <g key={i}>
+                      <path d={pStr} fill="none" stroke={activeColor} strokeWidth={7 / Math.max(1, zoom*0.45)} strokeLinecap="round" strokeLinejoin="round" opacity="0.22" />
+                      <path d={pStr} fill="none" stroke={activeColor} strokeWidth={3.5 / Math.max(1, zoom*0.45)} strokeLinecap="round" strokeLinejoin="round" className="route-animated" />
+                    </g>
+                  ))}
+                  {walkPath && (
+                    <path d={walkPath} fill="none" stroke={activeColor} strokeWidth={2.5 / Math.max(1, zoom*0.45)} strokeDasharray="4,4" strokeLinecap="round" strokeLinejoin="round" />
+                  )}
+                </g>
+              );
+            }
+            const p = routePath;
+            return p ? (
+              <g>
+                <path d={p} fill="none" stroke={strokeColor} strokeWidth={7 / Math.max(1, zoom*0.45)} strokeLinecap="round" strokeLinejoin="round" opacity="0.22" />
+                <path d={p} fill="none" stroke={strokeColor} strokeWidth={3.5 / Math.max(1, zoom*0.45)} strokeLinecap="round" strokeLinejoin="round" className="route-animated" />
+                {walkPath && (
+                  <path d={walkPath} fill="none" stroke={strokeColor} strokeWidth={2.5 / Math.max(1, zoom*0.45)} strokeDasharray="4,4" strokeLinecap="round" strokeLinejoin="round" />
+                )}
+              </g>
+            ) : null;
+          })()}
+
+          {/* Live Units projected */}
+          {liveUnits && liveUnits.length > 0 && (
             <g>
-              <path d={p} fill="none" stroke={strokeColor} strokeWidth={7 / Math.max(1, zoom*0.45)} strokeLinecap="round" strokeLinejoin="round" opacity="0.22" />
-              <path d={p} fill="none" stroke={strokeColor} strokeWidth={3.5 / Math.max(1, zoom*0.45)} strokeLinecap="round" strokeLinejoin="round" className="route-animated" />
+              {liveUnits.map((u) => {
+                const pr = project({ lat: u.lat, lng: u.lon });
+                if (pr.x < -20 || pr.x > MAP_WIDTH + 20 || pr.y < -20 || pr.y > MAP_HEIGHT + 20) return null;
+                const label = u.route_name || u.unit_id;
+                return (
+                  <g key={u.unit_id || `${u.lat},${u.lon}`}>
+                    <circle cx={pr.x} cy={pr.y} r={4.5 / Math.max(1, zoom*0.45)} fill="#10b981" stroke="#ffffff" strokeWidth={1.5 / Math.max(1, zoom*0.45)} />
+                    <text x={pr.x} y={pr.y - 7 / Math.max(1, zoom*0.45)} textAnchor="middle" fontSize={Math.max(3, 5.5 / Math.max(1, zoom*0.5))} fontWeight="800" fill="#10b981" style={{ paintOrder: 'stroke', stroke: 'var(--map-bg, #0b1220)', strokeWidth: 2, strokeLinejoin: 'round' }}>
+                      {label}
+                    </text>
+                  </g>
+                );
+              })}
             </g>
-          ) : null; })()}
+          )}
 
           {/* Street labels appear on zoom (alineadas a la calle para reducir ruido visual) */}
           {streetLabels.length > 0 && (
@@ -556,12 +622,15 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
           <g>
             {NETWORK_TOTEMS.map((tt) => {
               const tp = project({ lat: tt.lat, lng: tt.lng });
+              const isOriginActive = (Math.abs(tp.x - o.x) < 28 && Math.abs(tp.y - o.y) < 16) || String(origenDest?.id || '') === String(tt.id);
               return (
                 <g key={tt.id}>
                   <circle cx={tp.x} cy={tp.y} r="3.5" fill="#fbbf24" stroke="#0f172a" strokeWidth="1" />
-                  <text x={tp.x} y={tp.y + 10} textAnchor="middle" fontSize="5.8" fontWeight="700" fill="#fbbf24" style={{ paintOrder:'stroke', stroke:'var(--map-bg,#0b1220)', strokeWidth:2, strokeLinejoin:'round' }}>
-                    {pick(tt.name, lang).replace('Tótem ','').replace(' Totem','')}
-                  </text>
+                  {!isOriginActive && (
+                    <text x={tp.x} y={tp.y + 10} textAnchor="middle" fontSize="5.8" fontWeight="700" fill="#fbbf24" style={{ paintOrder:'stroke', stroke:'var(--map-bg,#0b1220)', strokeWidth:2, strokeLinejoin:'round' }}>
+                      {pick(tt.name, lang).replace('Tótem ','').replace(' Totem','')}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -644,7 +713,7 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mt-2 px-1 text-[10px] font-semibold">
         <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full inline-block" style={{ background: '#0073FF' }} /><span>{t.legendOrigin}</span></div>
         <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" /><span>{t.legendDest}</span></div>
-        {filtros.ruta && <div className="flex items-center gap-1.5"><span className="w-3 h-0.5 inline-block" style={{background:strokeColor}} /><span>{routeMode==='bus'?t.modeBus:t.modeWalk}</span></div>}
+        {filtros.ruta && <div className="flex items-center gap-1.5"><span className="w-3 h-0.5 inline-block" style={{background:strokeColor}} /><span>{routeMode==='bus'?t.modeBus:t.modeWalk} ({liveUnits.length} GPS)</span></div>}
         {filtros.paradas && <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-400 inline-block" /><span>{lang==='es'?'Paradas OSM':'OSM stops'}</span></div>}
         {filtros.metro && <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full inline-block" style={{background:'#ef4444'}} /><span>Metro</span></div>}
         {!soloLugares && (filtros.bancos || filtros.salud || filtros.comida || filtros.comercios || filtros.servicios || filtros.ocio || filtros.publico) && <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block" /><span>{lang==='es'?'POIs locales':'Local POIs'}</span></div>}

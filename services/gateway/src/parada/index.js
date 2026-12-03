@@ -6,12 +6,13 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DESTINOS, TOTEM_ORIGEN, loadRoadGraph } from './routing.js';
+import { DESTINOS, TOTEM_ORIGEN, loadRoadGraph, findDestinationById } from './routing.js';
 import { loadPlacesDirectory, queryPlaces } from './places.js';
 import { checkOllamaHealth, handleParadaChat, resolveOllamaServerConfig } from './chat.js';
 import crypto from 'node:crypto';
 import { ParadaAnalytics } from './analytics.js';
 import { createParadaAdminRouter } from './admin.js';
+import { handleParadaTts } from './tts.js';
 import { getAuthenticatedUser } from '../lib/auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -140,14 +141,14 @@ export function createParadaRouter({ dataDir, adVideosDir } = {}) {
     const destId = String(req.query.destino || '').trim().toLowerCase();
     const desdeId = String(req.query.desde || '').trim().toLowerCase();
     const modo = String(req.query.modo || 'bus').trim().toLowerCase();
-    const dest = DESTINOS[destId];
+    const dest = findDestinationById(destId, resolvedDataDir);
     if (!dest) {
       return res.status(400).json({
         error: 'Destino no válido.',
         destinos_disponibles: Object.keys(DESTINOS)
       });
     }
-    const origen = DESTINOS[desdeId] || TOTEM_ORIGEN;
+    const origen = findDestinationById(desdeId, resolvedDataDir) || TOTEM_ORIGEN;
     if (!graph) {
       return res.status(503).json({ error: 'Grafo vial local no disponible.' });
     }
@@ -155,7 +156,7 @@ export function createParadaRouter({ dataDir, adVideosDir } = {}) {
     return res.json({
       destino: dest.id,
       destino_nombre: dest.nombre,
-      desde: DESTINOS[desdeId] ? DESTINOS[desdeId].id : 'chacao',
+      desde: findDestinationById(desdeId, resolvedDataDir) ? findDestinationById(desdeId, resolvedDataDir).id : 'chacao',
       modo,
       ...result
     });
@@ -235,13 +236,12 @@ export function createParadaRouter({ dataDir, adVideosDir } = {}) {
   });
 
   router.post('/chat', async (req, res) => {
-    const result = await handleParadaChat(req.body, { graph, readDolar });
+    const result = await handleParadaChat(req.body, { graph, readDolar, dataDir: resolvedDataDir });
     res.status(result.status).json(result.payload);
   });
 
-  router.get('/tts', (_req, res) => {
-    res.status(204).end();
-  });
+  router.get('/tts', handleParadaTts);
+  router.post('/tts', handleParadaTts);
 
   router.post('/analitica/evento', async (req, res) => {
     try {

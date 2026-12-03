@@ -77,6 +77,13 @@ function fmtTime(ts) {
   });
 }
 
+let scanUidSeq = 0;
+function nextScanId(ts) {
+  scanUidSeq += 1;
+  const rand = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : String(scanUidSeq);
+  return `${ts}-${rand}`;
+}
+
 function enqueueOfflineBoarding(item) {
   try {
     const prev = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]');
@@ -234,7 +241,7 @@ export default function QrHidValidator({ unitId = 'U-01', routeId = 'R1', onVali
         });
         playBeep('bad');
         pushHistory({
-          id: `${now}-${Math.random()}`,
+          id: nextScanId(now),
           ts: now,
           name: parsed.p && parsed.p.n ? parsed.p.n : 'Lectura rechazada',
           credId: parsed.p && parsed.p.i ? parsed.p.i : '—',
@@ -277,7 +284,7 @@ export default function QrHidValidator({ unitId = 'U-01', routeId = 'R1', onVali
         });
         playBeep('dup');
         pushHistory({
-          id: `${now}-${Math.random()}`,
+          id: nextScanId(now),
           ts: now,
           name: payload.n || 'Pasajero',
           credId: payload.i || '—',
@@ -351,7 +358,7 @@ export default function QrHidValidator({ unitId = 'U-01', routeId = 'R1', onVali
         });
         playBeep('ok');
         pushHistory({
-          id: `${now}-${Math.random()}`,
+          id: nextScanId(now),
           ts: now,
           name: payload.n || 'Pasajero Movi UNC',
           credId: payload.i || '—',
@@ -389,7 +396,7 @@ export default function QrHidValidator({ unitId = 'U-01', routeId = 'R1', onVali
           });
           playBeep('dup');
           pushHistory({
-            id: `${now}-${Math.random()}`,
+            id: nextScanId(now),
             ts: now,
             name: payload.n || 'Pasajero',
             credId: payload.i || '—',
@@ -441,7 +448,7 @@ export default function QrHidValidator({ unitId = 'U-01', routeId = 'R1', onVali
         });
         playBeep('ok');
         pushHistory({
-          id: `${now}-${Math.random()}`,
+          id: nextScanId(now),
           ts: now,
           name: payload.n || 'Pasajero Movi UNC',
           credId: payload.i || '—',
@@ -549,20 +556,61 @@ export default function QrHidValidator({ unitId = 'U-01', routeId = 'R1', onVali
           : undefined;
 
   return (
-    <section data-tour="drv-qr-hid" className="card p-4 md:p-5 grid gap-3.5 content-start">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="lbl">Lector Físico QR HID · MUNC2 (HMAC-SHA256)</div>
-          <h3 className="font-extrabold text-[17px] flex items-center gap-2">
-            <QrCode size={18} className="text-brand" />
-            Validador de Unidad {unitId}
-          </h3>
+    <section
+      data-tour="drv-qr-hid"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+        padding: '20px',
+        background: 'var(--rt-glass-bg, var(--rt-surface))',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
+        border: '1px solid var(--rt-glass-border, var(--rt-line))',
+        borderRadius: 'var(--rt-radius-lg, 20px)',
+        boxShadow: 'var(--rt-shadow-card)'
+      }}
+    >
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifycontent: 'space-between', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: 'var(--rt-radius-md, 14px)',
+              background: 'var(--rt-surface-alt)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--rt-brand-cyan, #0073FF)',
+              flexShrink: 0
+            }}
+          >
+            <QrCode size={22} />
+          </div>
+          <div>
+            <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--rt-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Lector Físico QR HID · MUNC2 (HMAC-SHA256)</div>
+            <h3 style={{ fontFamily: 'var(--rt-font-display)', fontWeight: 700, fontSize: '18px', color: 'var(--rt-text)', lineHeight: 1.2, margin: '2px 0 0 0' }}>
+              Validador de Unidad {unitId}
+            </h3>
+          </div>
         </div>
         <span
-          className={'chip ' + (hidAttached ? 'soft-ok' : 'soft-bad')}
-          style={{ fontSize: 11.5 }}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '6px 12px',
+            borderRadius: 'var(--rt-radius-sm, 8px)',
+            background: hidAttached ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
+            color: hidAttached ? '#047857' : '#B91C1C',
+            border: `1px solid ${hidAttached ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
+            fontWeight: 700,
+            fontSize: '12px',
+            minHeight: '36px'
+          }}
         >
-          <Radio size={12} />
+          <Radio size={14} />
           {hidAttached
             ? 'Lector físico HID: LISTO (esperando escaneo MUNC2...)'
             : 'Módulo QR HID no cargado'}
@@ -571,18 +619,43 @@ export default function QrHidValidator({ unitId = 'U-01', routeId = 'R1', onVali
 
       {/* Pantalla de resultado */}
       <div
-        className="rounded-2xl p-5 text-center grid place-items-center gap-1.5 min-h-[190px] border border-line transition-all"
-        style={screenStyle || { background: 'var(--card2)' }}
+        style={{
+          ...(screenStyle || { background: 'var(--rt-surface-alt)', color: 'var(--rt-text)' }),
+          borderRadius: 'var(--rt-radius-md, 14px)',
+          padding: '24px 16px',
+          textAlign: 'center',
+          display: 'grid',
+          placeItems: 'center',
+          gap: '8px',
+          minHeight: '200px',
+          border: '1px solid var(--rt-line)',
+          transition: 'all 0.2s ease',
+          boxShadow: '0 4px 20px rgba(3, 24, 68, 0.06)'
+        }}
         aria-live="assertive"
       >
         {status.state === 'idle' && (
           <>
-            <ScanLine size={44} className="text-brand" />
-            <div className="font-extrabold text-[17px] mt-1">ESPERANDO ESCANEO MUNC2…</div>
-            <div className="text-[12.5px] text-muted max-w-[36ch]">
-              Acerca el QR del pasajero al lector físico USB/Bluetooth HID. La lectura se procesa automáticamente al recibir Enter.
+            <div
+              style={{
+                width: '56px',
+                height: '56px',
+                borderRadius: '50%',
+                background: 'var(--rt-surface)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--rt-brand-cyan, #0073FF)',
+                boxShadow: '0 4px 12px rgba(0, 115, 255, 0.15)'
+              }}
+            >
+              <ScanLine size={28} />
             </div>
-            <div className="mono text-[11px] text-muted mt-1">
+            <h4 style={{ fontFamily: 'var(--rt-font-display)', fontWeight: 700, fontSize: '18px', color: 'var(--rt-text)', margin: '4px 0 0 0' }}>ESPERANDO ESCANEO MUNC2…</h4>
+            <p style={{ fontSize: '13px', color: 'var(--rt-muted)', maxWidth: '38ch', margin: 0, lineHeight: 1.4 }}>
+              Acerca el QR del pasajero al lector físico USB/Bluetooth HID. La lectura se procesa automáticamente al recibir Enter.
+            </p>
+            <div className="mono" style={{ fontSize: '11.5px', color: 'var(--rt-muted)', marginTop: '4px' }}>
               Unidad {unitId} · Ruta {routeId} · Aforo:{' '}
               {occupancy.aboard != null ? `${occupancy.aboard}/${occupancy.capacity}` : `—/${occupancy.capacity}`}
             </div>
@@ -591,38 +664,38 @@ export default function QrHidValidator({ unitId = 'U-01', routeId = 'R1', onVali
 
         {status.state === 'busy' && (
           <>
-            <ScanLine size={44} className="text-brand animate-pulse" />
-            <div className="font-extrabold text-[17px] mt-1">{status.title}</div>
-            <div className="text-[12.5px] text-muted">{status.sub}</div>
+            <ScanLine size={48} className="animate-pulse" style={{ color: 'var(--rt-brand-cyan)' }} />
+            <h4 style={{ fontFamily: 'var(--rt-font-display)', fontWeight: 700, fontSize: '18px', color: 'var(--rt-text)', margin: '4px 0 0 0' }}>{status.title}</h4>
+            <div style={{ fontSize: '13px', color: 'var(--rt-muted)' }}>{status.sub}</div>
           </>
         )}
 
         {status.state === 'ok' && (
           <>
-            <CheckCircle2 size={50} />
-            <div className="font-extrabold text-[24px] tracking-wide leading-tight">
+            <CheckCircle2 size={54} />
+            <div style={{ fontFamily: 'var(--rt-font-display)', fontWeight: 700, fontSize: '26px', letterSpacing: '-0.02em', lineHeight: 1.1 }}>
               {status.title}
               {status.offline ? ' (OFFLINE)' : ''}
             </div>
-            <div className="font-bold text-[16px]">
+            <div style={{ fontWeight: 700, fontSize: '17px' }}>
               {(status.payload && status.payload.n) || 'Pasajero Movi UNC'}
             </div>
-            <div className="flex flex-wrap justify-center gap-1.5 mt-1 text-[11.5px] font-bold">
-              <span className="px-2 py-0.5 rounded-lg" style={{ background: 'rgba(255,255,255,.18)' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px', marginTop: '4px', fontSize: '12px', fontWeight: 700 }}>
+              <span style={{ padding: '4px 10px', borderRadius: 'var(--rt-radius-sm, 8px)', background: 'rgba(255,255,255,0.2)' }}>
                 CI: {(status.payload && status.payload.c) || '—'}
               </span>
-              <span className="px-2 py-0.5 rounded-lg" style={{ background: 'rgba(255,255,255,.18)' }}>
+              <span style={{ padding: '4px 10px', borderRadius: 'var(--rt-radius-sm, 8px)', background: 'rgba(255,255,255,0.2)' }}>
                 Perfil: {status.perfil || (status.payload && status.payload.r) || 'GENERAL'}
               </span>
-              <span className="px-2 py-0.5 rounded-lg mono" style={{ background: 'rgba(255,255,255,.18)' }}>
+              <span className="mono" style={{ padding: '4px 10px', borderRadius: 'var(--rt-radius-sm, 8px)', background: 'rgba(255,255,255,0.2)' }}>
                 {status.ms} ms
               </span>
-              <span className="px-2 py-0.5 rounded-lg inline-flex items-center gap-1" style={{ background: 'rgba(255,255,255,.22)' }}>
-                <Users size={12} />
+              <span style={{ padding: '4px 10px', borderRadius: 'var(--rt-radius-sm, 8px)', background: 'rgba(255,255,255,0.25)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <Users size={14} />
                 Aforo {status.aboard}/{status.capacity}
               </span>
             </div>
-            <div className="mono text-[11px] opacity-90 mt-1">
+            <div className="mono" style={{ fontSize: '11.5px', opacity: 0.9, marginTop: '4px' }}>
               ID: {(status.payload && status.payload.i) || '—'}
               {status.normalized ? ' · Teclado ES normalizado' : ''}
               {status.offline ? ' · En cola local sin señal' : ''}
@@ -632,10 +705,10 @@ export default function QrHidValidator({ unitId = 'U-01', routeId = 'R1', onVali
 
         {status.state === 'dup' && (
           <>
-            <AlertTriangle size={50} />
-            <div className="font-extrabold text-[19px] tracking-wide leading-tight">{status.title}</div>
-            <div className="text-[13px] font-semibold opacity-95 max-w-[36ch]">{status.sub}</div>
-            <div className="mono text-[11px] opacity-85 mt-1">
+            <AlertTriangle size={54} />
+            <div style={{ fontFamily: 'var(--rt-font-display)', fontWeight: 700, fontSize: '20px', letterSpacing: '-0.02em', lineHeight: 1.1 }}>{status.title}</div>
+            <div style={{ fontSize: '13.5px', fontWeight: 600, opacity: 0.95, maxWidth: '38ch' }}>{status.sub}</div>
+            <div className="mono" style={{ fontSize: '11.5px', opacity: 0.85, marginTop: '4px' }}>
               {status.code} · {status.ms} ms
             </div>
           </>
@@ -643,10 +716,10 @@ export default function QrHidValidator({ unitId = 'U-01', routeId = 'R1', onVali
 
         {status.state === 'bad' && (
           <>
-            <XCircle size={50} />
-            <div className="font-extrabold text-[20px] tracking-wide leading-tight">{status.title}</div>
-            <div className="text-[13px] font-semibold opacity-95 max-w-[36ch]">{status.sub}</div>
-            <div className="mono text-[11px] opacity-85 mt-1">
+            <XCircle size={54} />
+            <div style={{ fontFamily: 'var(--rt-font-display)', fontWeight: 700, fontSize: '22px', letterSpacing: '-0.02em', lineHeight: 1.1 }}>{status.title}</div>
+            <div style={{ fontSize: '13.5px', fontWeight: 600, opacity: 0.95, maxWidth: '38ch' }}>{status.sub}</div>
+            <div className="mono" style={{ fontSize: '11.5px', opacity: 0.85, marginTop: '4px' }}>
               Código: {status.code} · {status.ms} ms
             </div>
           </>
@@ -654,23 +727,35 @@ export default function QrHidValidator({ unitId = 'U-01', routeId = 'R1', onVali
       </div>
 
       {/* Campo enfocable para tablet Android / pegado manual */}
-      <form onSubmit={handleManualSubmit} className="grid gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label htmlFor="qr-hid-input" className="lbl flex items-center gap-1.5">
-            <Keyboard size={13} />
+      <form onSubmit={handleManualSubmit} style={{ display: 'grid', gap: '8px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+          <label htmlFor="qr-hid-input" style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--rt-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Keyboard size={14} />
             Captura HID enfocable / Pegado manual MUNC2
           </label>
           <button
             type="button"
             onClick={focusHidInput}
-            className={'chip ' + (inputFocused ? 'soft-ok' : 'bg-soft text-brand')}
-            style={{ cursor: 'pointer' }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: 'var(--rt-radius-sm, 8px)',
+              background: inputFocused ? 'rgba(16, 185, 129, 0.15)' : 'var(--rt-surface-alt)',
+              color: inputFocused ? '#047857' : 'var(--rt-brand-cyan, #0073FF)',
+              border: `1px solid ${inputFocused ? 'rgba(16, 185, 129, 0.3)' : 'var(--rt-line)'}`,
+              fontWeight: 700,
+              fontSize: '12px',
+              cursor: 'pointer',
+              minHeight: '36px'
+            }}
           >
-            <Keyboard size={12} />
+            <Keyboard size={13} />
             {inputFocused ? 'Lector físico enfocado' : 'Enfocar lector físico'}
           </button>
         </div>
-        <div className="flex gap-2">
+        <div style={{ display: 'flex', gap: '8px' }}>
           <input
             ref={inputRef}
             id="qr-hid-input"
@@ -683,84 +768,191 @@ export default function QrHidValidator({ unitId = 'U-01', routeId = 'R1', onVali
             onFocus={() => setInputFocused(true)}
             onBlur={() => setInputFocused(false)}
             placeholder="Escanea con lector físico o pega MUNC2.xxx.yyy + Enter…"
-            className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-line bg-card2 text-[12.5px] mono"
+            className="mono"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              padding: '10px 14px',
+              borderRadius: 'var(--rt-radius-sm, 8px)',
+              border: '1px solid var(--rt-line)',
+              background: 'var(--rt-surface)',
+              color: 'var(--rt-text)',
+              fontSize: '13.5px',
+              minHeight: '44px',
+              outline: 'none'
+            }}
           />
-          <button type="submit" className="btn-ghost px-3.5 py-2 text-[12.5px] font-bold flex-none">
+          <button
+            type="submit"
+            style={{
+              padding: '10px 18px',
+              borderRadius: 'var(--rt-radius-sm, 8px)',
+              background: 'var(--rt-surface-alt)',
+              color: 'var(--rt-text)',
+              border: '1px solid var(--rt-line)',
+              fontWeight: 700,
+              fontSize: '13.5px',
+              minHeight: '44px',
+              cursor: 'pointer',
+              flex: 'none'
+            }}
+          >
             Validar
           </button>
         </div>
       </form>
 
       {/* Botones de simulación HID real */}
-      <div className="grid sm:grid-cols-2 gap-2">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
         <button
           type="button"
           onClick={simulateValidHid}
-          className="btn-brand py-2.5 px-3 flex items-center justify-center gap-2 text-[13px]"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            padding: '12px 18px',
+            borderRadius: 'var(--rt-radius-sm, 8px)',
+            background: 'var(--rt-brand-cyan, #0073FF)',
+            color: '#FFFFFF',
+            border: 'none',
+            fontWeight: 700,
+            fontSize: '14px',
+            minHeight: '44px',
+            cursor: 'pointer',
+            boxShadow: '0 4px 14px rgba(0, 115, 255, 0.35)'
+          }}
         >
-          <Play size={15} />
+          <Play size={16} />
           Simular escaneo lector HID
         </button>
         <button
           type="button"
           onClick={simulateInvalidSignature}
-          className="btn-ghost py-2.5 px-3 flex items-center justify-center gap-2 text-[13px]"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            padding: '12px 18px',
+            borderRadius: 'var(--rt-radius-sm, 8px)',
+            background: 'var(--rt-surface-alt)',
+            color: 'var(--rt-text)',
+            border: '1px solid var(--rt-line)',
+            fontWeight: 700,
+            fontSize: '14px',
+            minHeight: '44px',
+            cursor: 'pointer'
+          }}
         >
-          <ShieldAlert size={15} />
+          <ShieldAlert size={16} />
           Simular firma inválida
         </button>
       </div>
 
       {/* Diagnóstico último raw */}
-      <div className="rounded-xl bg-card2 border border-line px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-        <div className="min-w-0 flex-1">
-          <span className="text-muted font-bold">Último raw HID: </span>
-          <span className="mono break-all">{maskRaw(lastRaw)}</span>
+      <div
+        style={{
+          borderRadius: 'var(--rt-radius-sm, 8px)',
+          background: 'var(--rt-surface)',
+          border: '1px solid var(--rt-line)',
+          padding: '10px 14px',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          fontSize: '12.5px'
+        }}
+      >
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <span style={{ color: 'var(--rt-muted)', fontWeight: 600 }}>Último raw HID: </span>
+          <span className="mono break-all" style={{ color: 'var(--rt-text)' }}>{maskRaw(lastRaw)}</span>
         </div>
         {offlineCount > 0 && (
-          <span className="chip soft-warn flex-none" style={{ fontSize: 11 }}>
-            <WifiOff size={11} />
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '4px 10px',
+              borderRadius: 'var(--rt-radius-sm, 8px)',
+              background: 'rgba(245, 158, 11, 0.15)',
+              color: '#B45309',
+              border: '1px solid rgba(245, 158, 11, 0.3)',
+              fontWeight: 700,
+              fontSize: '11.5px',
+              flex: 'none'
+            }}
+          >
+            <WifiOff size={13} />
             {offlineCount} en cola offline
           </span>
         )}
       </div>
 
       {/* Historial de últimas 10 lecturas */}
-      <div className="rounded-2xl border border-line overflow-hidden">
-        <div className="lbl px-3 py-2 bg-card2 border-b border-line flex items-center justify-between">
-          <span className="flex items-center gap-1.5">
-            <History size={12} />
+      <div style={{ borderRadius: 'var(--rt-radius-md, 14px)', border: '1px solid var(--rt-line)', overflow: 'hidden', background: 'var(--rt-surface)' }}>
+        <div
+          style={{
+            padding: '10px 14px',
+            background: 'var(--rt-surface-alt)',
+            borderBottom: '1px solid var(--rt-line)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '12.5px',
+            fontWeight: 600,
+            color: 'var(--rt-muted)'
+          }}
+        >
+          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--rt-text)' }}>
+            <History size={14} />
             Últimas 10 lecturas HID
           </span>
-          <span className="mono text-[11px]">{history.length}/10</span>
+          <span className="mono" style={{ fontSize: '11.5px' }}>{history.length}/10</span>
         </div>
-        <ul className="divide-y divide-[var(--line)] text-[12px] max-h-[210px] overflow-y-auto">
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, maxHeight: '220px', overflowY: 'auto' }}>
           {history.length === 0 ? (
-            <li className="px-3 py-3 text-muted text-center">
+            <li style={{ padding: '16px', color: 'var(--rt-muted)', textAlign: 'center', fontSize: '13px' }}>
               Sin lecturas aún. Usa el lector físico o pulsa “Simular escaneo lector HID”.
             </li>
           ) : (
             history.map((item) => (
-              <li key={item.id} className="px-3 py-1.5 flex items-center gap-2 flex-wrap">
-                <span className="mono text-muted text-[11px]">{fmtTime(item.ts)}</span>
-                <span className="font-bold truncate flex-1 min-w-[110px]">{item.name}</span>
-                <span className="mono text-[10.5px] text-muted hidden sm:inline">
+              <li
+                key={item.id}
+                style={{
+                  padding: '10px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  flexWrap: 'wrap',
+                  borderBottom: '1px solid var(--rt-line)',
+                  fontSize: '12.5px'
+                }}
+              >
+                <span className="mono" style={{ color: 'var(--rt-muted)', fontSize: '11.5px' }}>{fmtTime(item.ts)}</span>
+                <span style={{ fontWeight: 700, color: 'var(--rt-text)', flex: 1, minWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name}</span>
+                <span className="mono" style={{ fontSize: '11px', color: 'var(--rt-muted)' }}>
                   {String(item.credId).slice(0, 14)}
                 </span>
                 <span
-                  className={
-                    'chip ' +
-                    (item.kind === 'ok'
-                      ? 'soft-ok'
-                      : item.kind === 'dup'
-                        ? 'soft-warn'
-                        : 'soft-bad')
-                  }
-                  style={{ padding: '1px 7px', fontSize: 10.5 }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '2px 8px',
+                    borderRadius: 'var(--rt-radius-sm, 6px)',
+                    background: item.kind === 'ok' ? 'rgba(16, 185, 129, 0.15)' : item.kind === 'dup' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(239, 68, 68, 0.15)',
+                    color: item.kind === 'ok' ? '#047857' : item.kind === 'dup' ? '#B45309' : '#B91C1C',
+                    border: `1px solid ${item.kind === 'ok' ? 'rgba(16, 185, 129, 0.3)' : item.kind === 'dup' ? 'rgba(245, 158, 11, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
+                    fontWeight: 700,
+                    fontSize: '11px'
+                  }}
                 >
                   {item.kind === 'ok' ? item.code : item.kind === 'dup' ? 'Duplicado' : `Rechazado (${item.code})`}
                 </span>
-                <span className="mono text-[10.5px] text-muted">{item.ms}ms</span>
+                <span className="mono" style={{ fontSize: '11px', color: 'var(--rt-muted)' }}>{item.ms}ms</span>
               </li>
             ))
           )}

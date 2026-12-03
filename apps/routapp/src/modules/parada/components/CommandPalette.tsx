@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useShouldReduceMotion } from '@animate-ui/react/utils/motion';
-import { DESTINATIONS } from '../data/destinations';
+import { DESTINATIONS, upsertGeocodeDestination, registerDynamicDestination } from '../data/destinations';
 import { pick } from '../data/i18n';
 import type { Lang } from '../data/types';
+import { useUnifiedRouteSearch, fetchConsolidatedRouteDetail, type UnifiedRouteSearchItem } from '../../../shared/geo';
 
 interface Props {
   lang: Lang;
@@ -14,8 +15,11 @@ interface Props {
 export function CommandPalette({ lang, onOpenDestination }: Props) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
+  const [selectingId, setSelectingId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const reduce = useShouldReduceMotion();
+
+  const { routes: routeMatches, places: placeMatches, loading: searchLoading, totalCatalog } = useUnifiedRouteSearch(q, { limitRoutes: 8, enabled: open });
 
   useEffect(() => {
     const abrir = () => setOpen(true);
@@ -38,20 +42,82 @@ export function CommandPalette({ lang, onOpenDestination }: Props) {
 
   useEffect(() => {
     if (open) window.setTimeout(() => inputRef.current?.focus(), 60);
-    else setQ('');
+    else {
+      setQ('');
+      setSelectingId(null);
+    }
   }, [open]);
 
-  const resultados = useMemo(() => {
+  const staticDests = useMemo(() => {
     const needle = q.trim().toLocaleLowerCase();
-    return Object.values(DESTINATIONS)
-      .map((d) => ({ id: d.id, name: pick(d.name, lang) || d.id, desc: pick(d.desc, lang) || '' }))
-      .filter((d) => !needle || `${d.name} ${d.desc} ${d.id}`.toLocaleLowerCase().includes(needle))
-      .slice(0, 8);
+    const all = Object.values(DESTINATIONS).map((d) => ({
+      id: d.id,
+      name: pick(d.name, lang) || d.id,
+      desc: pick(d.desc, lang) || ''
+    }));
+    const filtered = needle ? all.filter((d) => `${d.name} ${d.desc} ${d.id}`.toLocaleLowerCase().includes(needle)) : all;
+    return filtered.slice(0, needle ? 6 : 4);
   }, [q, lang]);
 
-  const elegir = (id: string) => {
+  const elegir = async (item: UnifiedRouteSearchItem | { id: string; name: string; desc: string }) => {
+    if ('kind' in item && item.kind === 'consolidated_route' && item.routeCode) {
+      setSelectingId(item.id);
+      try {
+        const detail = await fetchConsolidatedRouteDetail(item.routeCode);
+        let lat = 10.488;
+        let lng = -66.852;
+        const firstStop = detail?.stops?.[0];
+        if (firstStop && typeof firstStop.lat === 'number' && typeof firstStop.lng === 'number') {
+          lat = firstStop.lat;
+          lng = firstStop.lng;
+        } else {
+          const coords = detail?.geojson?.coordinates || item.geoRoute?.geojson?.coordinates;
+          if (Array.isArray(coords) && coords.length > 0) {
+            const firstCoord = coords[0];
+            if (Array.isArray(firstCoord)) {
+              const pt = Array.isArray(firstCoord[0]) ? firstCoord[0] : firstCoord;
+              if (typeof pt[0] === 'number' && typeof pt[1] === 'number') {
+                lng = pt[0];
+                lat = pt[1];
+              }
+            }
+          }
+        }
+        const created = registerDynamicDestination({
+          id: `route_${item.routeCode}`,
+          name: `${item.code || item.routeCode}: ${item.name}`,
+          lat,
+          lng,
+          desc: item.sub,
+          lineColor: item.color || '#2563EB',
+          geojson: detail?.geojson || item.geoRoute?.geojson
+        });
+        setOpen(false);
+        setSelectingId(null);
+        onOpenDestination(created.id);
+      } catch (err) {
+        console.warn('Failed to load consolidated route detail:', err);
+        setSelectingId(null);
+      }
+      return;
+    }
+
+    if ('kind' in item && item.kind === 'place' && item.lat !== undefined && item.lng !== undefined) {
+      const created = upsertGeocodeDestination({
+        id: item.id,
+        name: item.name,
+        lat: item.lat,
+        lng: item.lng,
+        description: item.sub,
+        geojson: item.geojson
+      });
+      setOpen(false);
+      onOpenDestination(created.id);
+      return;
+    }
+
     setOpen(false);
-    onOpenDestination(id);
+    onOpenDestination(item.id);
   };
 
   return (
@@ -86,25 +152,120 @@ export function CommandPalette({ lang, onOpenDestination }: Props) {
                 ref={inputRef}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Escribe un destino o una zona…"
+                placeholder="Buscar cualquier lugar, parada o ruta…"
                 aria-label="Buscar destino"
               />
               <span className="nx-command-key">ESC</span>
             </div>
             <div className="nx-cmd-results" role="listbox">
-              {resultados.map((r) => (
-                <button key={r.id} type="button" role="option" aria-selected={false} onClick={() => elegir(r.id)}>
-                  <span className="nx-cmd-pin" aria-hidden="true">↗</span>
-                  <span>
-                    <strong>{r.name}</strong>
-                    <small>{r.desc}</small>
-                  </span>
-                </button>
-              ))}
-              {resultados.length === 0 ? <p className="nx-cmd-empty">No hay zonas verificadas con ese nombre.</p> : null}
+              {searchLoading && (
+                <div style={{ padding: '16px', textAlign: 'center', opacity: 0.7, fontSize: '13px' }}>
+                  Buscando ubicaciones y direcciones en Caracas…
+                </div>
+              )}
+              {placeMatches.length > 0 && (
+                <div className="nx-cmd-section">
+                  <div className="nx-cmd-section-title" style={{ padding: '6px 12px', fontSize: '11px', textTransform: 'uppercase', opacity: 0.7, fontWeight: 600 }}>
+                    Ubicaciones y paradas en Caracas
+                  </div>
+                  {placeMatches.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={false}
+                      onClick={() => elegir(item)}
+                      style={{ minHeight: 48 }}
+                    >
+                      <span className="nx-cmd-pin" aria-hidden="true">↗</span>
+                      <span>
+                        <strong>{item.name}</strong>
+                        <small>{item.sub}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {routeMatches.length > 0 && (
+                <div className="nx-cmd-section">
+                  <div className="nx-cmd-section-title" style={{ padding: '6px 12px', fontSize: '11px', textTransform: 'uppercase', opacity: 0.7, fontWeight: 600 }}>
+                    Rutas consolidadas de Caracas ({totalCatalog || routeMatches.length})
+                  </div>
+                  {routeMatches.map((item) => {
+                    const pillColor = item.color || '#2563EB';
+                    const codeLabel = item.code || item.routeCode;
+                    const isLoadingThis = selectingId === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        disabled={isLoadingThis}
+                        onClick={() => elegir(item)}
+                        style={{ minHeight: 48, display: 'flex', alignItems: 'center', gap: 10 }}
+                      >
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: '2px 8px',
+                            borderRadius: '9999px',
+                            backgroundColor: pillColor,
+                            color: '#fff',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            minWidth: 36,
+                            flexShrink: 0
+                          }}
+                        >
+                          {codeLabel}
+                        </span>
+                        <span style={{ flex: 1, textAlign: 'left' }}>
+                          <strong>{item.name}</strong>
+                          <small>{item.sub}</small>
+                        </span>
+                        {isLoadingThis && <span style={{ fontSize: '12px', opacity: 0.7 }}>Cargando...</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {staticDests.length > 0 && (
+                <div className="nx-cmd-section">
+                  <div className="nx-cmd-section-title" style={{ padding: '6px 12px', fontSize: '11px', textTransform: 'uppercase', opacity: 0.7, fontWeight: 600 }}>
+                    Zonas del tótem
+                  </div>
+                  {staticDests.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={false}
+                      onClick={() => elegir(item)}
+                      style={{ minHeight: 48 }}
+                    >
+                      <span className="nx-cmd-pin" aria-hidden="true">↗</span>
+                      <span>
+                        <strong>{item.name}</strong>
+                        <small>{item.desc}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {placeMatches.length === 0 && routeMatches.length === 0 && staticDests.length === 0 && (
+                <p className="nx-cmd-empty" style={{ padding: '16px', textAlign: 'center', opacity: 0.7 }}>
+                  {searchLoading ? 'Buscando...' : 'No hay zonas verificadas con ese nombre.'}
+                </p>
+              )}
             </div>
             <div className="nx-cmd-foot">
-              <span>Datos reales OSM · sin conexiones externas</span>
+              <span>Catálogo unificado · {totalCatalog} rutas</span>
               <button type="button" onClick={() => { setOpen(false); document.dispatchEvent(new CustomEvent('totem:laura:control', { detail: { payload: 'open' } })); }}>
                 Preguntarle a Laura →
               </button>
