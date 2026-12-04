@@ -1,6 +1,22 @@
 import { useState, useCallback, useRef } from "react";
 import { LauraMessage, LauraSurface, sendLauraChat, speakLauraText, stopLauraSpeech } from "./lauraClient";
 
+export function resolveSpeechLang(lang?: string): string {
+  const l = (lang || "es").toLowerCase().trim();
+  if (l.includes("-")) return l;
+  switch (l) {
+    case "en": return "en-US";
+    case "pt": return "pt-BR";
+    case "zh": return "zh-CN";
+    case "ru": return "ru-RU";
+    case "fa": return "fa-IR";
+    case "tr": return "tr-TR";
+    case "es":
+    default:
+      return "es-VE";
+  }
+}
+
 export function detectMobileCommand(text: string): { cmd: string; data?: unknown } | null {
   const t = String(text || "")
     .toLowerCase()
@@ -8,6 +24,10 @@ export function detectMobileCommand(text: string): { cmd: string; data?: unknown
     .replace(/[\u0300-\u036f]/g, "")
     .trim();
   if (!t) return null;
+
+  if (/\b(horarios?|schedule|cuando pasa|donde viene|where is|onde vem|aforo)\b/.test(t)) {
+    return null;
+  }
 
   if (/\b(billetera|carteira|wallet|saldo|balance|recargas?|recargar|recarregar|recharge|top up|nfc)\b/.test(t)) {
     return { cmd: "openTab", data: "billetera" };
@@ -41,10 +61,12 @@ export interface UseLauraAssistantOptions {
   speakEnabled?: boolean;
   contextSummary?: string;
   onCommand?: (command: string, data?: unknown) => void;
+  lang?: string;
 }
 
 export function useLauraAssistant(options: UseLauraAssistantOptions) {
-  const { surface, speakEnabled = true, contextSummary, onCommand } = options;
+  const { surface, speakEnabled = true, contextSummary, onCommand, lang = "es" } = options;
+  const speechLang = resolveSpeechLang(lang);
 
   const [messages, setMessages] = useState<LauraMessage[]>([]);
   const messagesRef = useRef<LauraMessage[]>([]);
@@ -88,12 +110,12 @@ export function useLauraAssistant(options: UseLauraAssistantOptions) {
 
         if (speakEnabled) {
           setSpeaking(true);
-          await speakLauraText(replyText, {
-            lang: "es-VE",
+          void speakLauraText(replyText, {
+            lang: speechLang,
             enabled: speakEnabled,
             onStart: () => setSpeaking(true),
             onEnd: () => setSpeaking(false),
-          });
+          }).catch(() => setSpeaking(false));
         }
       } catch (err: any) {
         setError(err?.message || "Error al comunicarse con Laura.");
@@ -101,7 +123,7 @@ export function useLauraAssistant(options: UseLauraAssistantOptions) {
         setBusy(false);
       }
     },
-    [busy, surface, contextSummary, speakEnabled, onCommand]
+    [busy, surface, contextSummary, speakEnabled, onCommand, speechLang]
   );
 
   const clearHistory = useCallback(() => {
@@ -123,7 +145,7 @@ export function useLauraAssistant(options: UseLauraAssistantOptions) {
       }
 
       const recognition = new SpeechRec();
-      recognition.lang = "es-VE";
+      recognition.lang = speechLang;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
 
@@ -161,7 +183,7 @@ export function useLauraAssistant(options: UseLauraAssistantOptions) {
       setError(`No se pudo iniciar el micrófono: ${err?.message || err}`);
       setListening(false);
     }
-  }, [sendMessage]);
+  }, [sendMessage, speechLang]);
 
   const stopListening = useCallback(() => {
     if (recognitionRef.current) {

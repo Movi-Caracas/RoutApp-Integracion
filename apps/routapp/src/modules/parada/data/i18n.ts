@@ -12,7 +12,7 @@ export const I18N = {
     "greetingTitle": "¡Hola!",
     "greetingSubtitle": "¿A dónde quieres ir hoy?",
     "quickStationsBtn": "Ver red de tótems y paradas clave",
-    "eventsTitle": "EVENTOS CERCA DE TI",
+    "eventsTitle": "CONTRATIEMPOS CERCA DE TI",
     "backBtn": "Volver al inicio",
     "routeFromPrefix": "Ruta desde Tótem Chacao hacia",
     "walkLabel": "Caminando",
@@ -31,7 +31,7 @@ export const I18N = {
     "networkTitle": "Otros Tótems Parada Inteligente en Caracas",
     "networkBadge": "Solo ubicación",
     "networkHelper": "Ubicación de los demás tótems activos en la ciudad (sin ruta activa trazada; la ruta se dibuja únicamente hacia el destino seleccionado).",
-    "modalGoBtn": "Trazar ruta al evento",
+    "modalGoBtn": "Trazar ruta al contratiempo",
     "modalCloseBtn": "Cerrar",
     "transportInfo": {
       "metro": {
@@ -65,7 +65,7 @@ export const I18N = {
     "greetingTitle": "Hello!",
     "greetingSubtitle": "Where do you want to go today?",
     "quickStationsBtn": "View totem network & key stops",
-    "eventsTitle": "EVENTS NEAR YOU",
+    "eventsTitle": "INCIDENTS NEAR YOU",
     "backBtn": "Back to Home",
     "routeFromPrefix": "Route from Chacao Totem to",
     "walkLabel": "Walking",
@@ -84,7 +84,7 @@ export const I18N = {
     "networkTitle": "Other Smart Stop Totems in Caracas",
     "networkBadge": "Location only",
     "networkHelper": "Locations of other active totems across the city (no active route drawn to them; route line is shown exclusively to your selected destination).",
-    "modalGoBtn": "Show route to venue",
+    "modalGoBtn": "Show route to incident",
     "modalCloseBtn": "Close",
     "transportInfo": {
       "metro": {
@@ -118,7 +118,7 @@ export const I18N = {
       "greetingTitle": "您好！",
       "greetingSubtitle": "今天您想去哪里？",
       "quickStationsBtn": "查看站点网络与关键停靠点",
-      "eventsTitle": "附近活动",
+      "eventsTitle": "附近突发情况",
       "backBtn": "返回首页",
       "routeFromPrefix": "从 Chacao 站出发前往",
       "walkLabel": "步行",
@@ -137,7 +137,7 @@ export const I18N = {
       "networkTitle": "卡拉卡斯其他智能停靠站点",
       "networkBadge": "仅显示位置",
       "networkHelper": "城市中其他活动站点的位置（不绘制路线；路线仅指向所选目的地）。",
-      "modalGoBtn": "前往场馆绘制路线",
+      "modalGoBtn": "前往事发地绘制路线",
       "modalCloseBtn": "关闭",
       "transportInfo": {
           "metro": {
@@ -171,7 +171,7 @@ export const I18N = {
       "greetingTitle": "Здравствуйте!",
       "greetingSubtitle": "Куда вы хотите поехать сегодня?",
       "quickStationsBtn": "Сеть тотемов и ключевые остановки",
-      "eventsTitle": "СОБЫТИЯ РЯДОМ",
+      "eventsTitle": "ПРОИСШЕСТВИЯ РЯДОМ",
       "backBtn": "На главную",
       "routeFromPrefix": "Маршрут от тотема Chacao в",
       "walkLabel": "Пешком",
@@ -224,7 +224,7 @@ export const I18N = {
       "greetingTitle": "سلام!",
       "greetingSubtitle": "امروز کجا می‌خواهید بروید؟",
       "quickStationsBtn": "شبکه توتم‌ها و ایستگاه‌های کلیدی",
-      "eventsTitle": "رویدادهای نزدیک",
+      "eventsTitle": "حوادث نزدیک",
       "backBtn": "بازگشت به خانه",
       "routeFromPrefix": "مسیر از توتم Chacao به",
       "walkLabel": "پیاده",
@@ -277,7 +277,7 @@ export const I18N = {
       "greetingTitle": "Merhaba!",
       "greetingSubtitle": "Bugün nereye gitmek istersiniz?",
       "quickStationsBtn": "Totem ağı ve ana duraklar",
-      "eventsTitle": "YAKINIZDAKİ ETKİNLİKLER",
+      "eventsTitle": "YAKINIZDAKİ AKSAMALAR",
       "backBtn": "Ana sayfaya dön",
       "routeFromPrefix": "Chacao Totem'den",
       "walkLabel": "Yürüyerek",
@@ -296,7 +296,7 @@ export const I18N = {
       "networkTitle": "Caracas'taki diğer akıllı totemler",
       "networkBadge": "Yalnızca konum",
       "networkHelper": "Şehirdeki diğer aktif totemlerin konumu (rota çizilmez; çizgi yalnızca seçili hedefe).",
-      "modalGoBtn": "Yere rota çiz",
+      "modalGoBtn": "Olay yerine rota çiz",
       "modalCloseBtn": "Kapat",
       "transportInfo": {
           "metro": {
@@ -331,7 +331,7 @@ export const I18N = {
     "greetingTitle": "Olá!",
     "greetingSubtitle": "Para onde você quer ir hoje?",
     "quickStationsBtn": "Ver rede de totens e paradas principais",
-    "eventsTitle": "EVENTOS PERTO DE VOCÊ",
+    "eventsTitle": "CONTRATEMPOS PERTO DE VOCÊ",
     "backBtn": "Voltar ao início",
     "routeFromPrefix": "Rota do Totem Chacao para",
     "walkLabel": "A pé",
@@ -350,7 +350,7 @@ export const I18N = {
     "networkTitle": "Outros totens Parada Inteligente em Caracas",
     "networkBadge": "Apenas localização",
     "networkHelper": "Localização dos outros totens ativos na cidade (sem rota ativa; a rota é desenhada apenas para o destino selecionado).",
-    "modalGoBtn": "Traçar rota para o evento",
+    "modalGoBtn": "Traçar rota para o contratempo",
     "modalCloseBtn": "Fechar",
     "transportInfo": {
       "metro": { "tag": "SISTEMA SUBTERRÂNEO", "title": "Metrô de Caracas", "body": "Linhas 1, 2 e 3 operando das 5:30 às 23:00. Conexão direta de Chacao para Sabana Grande, Plaza Venezuela, La Hoyada, Los Símbolos, El Valle e Coche." },
