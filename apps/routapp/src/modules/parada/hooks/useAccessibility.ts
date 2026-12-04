@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { cargarTTS, cortarVozDe, esperarGesto, registrarCorte } from '../lib/tts';
+import { pickFemaleSpeechVoice } from '../../../shared/laura/lauraClient';
 
 export type A11yProfile = 'none' | 'baja_vision' | 'movilidad' | 'motricidad' | 'cognitivo' | 'sordera' | 'fotosensibilidad';
 
@@ -103,6 +104,10 @@ export function speak(text: string, rate = 1, volume = 1) {
           if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return;
           synth.cancel();
           const u = new SpeechSynthesisUtterance(textoTTS);
+          const voices = synth.getVoices?.() || [];
+          const chosen = pickFemaleSpeechVoice(voices, document.documentElement.lang || 'es-VE');
+          if (chosen) u.voice = chosen;
+          u.pitch = 1.06;
           u.rate = rate;
           u.volume = volume;
           u.lang = document.documentElement.lang || 'es';

@@ -85,10 +85,11 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
   const [nearestMatch, setNearestMatch] = useState<NearestRouteMatch | null>(null);
   const { liveUnits } = useLiveGps({ enabled: true, intervalMs: 5000 });
   const [filtros, setFiltros] = useState({
-    ruta: true, paradas: true, metro: true,
-    bancos: true, salud: true, comida: true, comercios: true, servicios: true, ocio: true, publico: true,
+    ruta: true, paradas: false, metro: true,
+    bancos: false, salud: false, comida: false, comercios: false, servicios: false, ocio: false, publico: false,
   });
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
+  const [modoMinimalista, setModoMinimalista] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [drag, setDrag] = useState<{x:number;y:number;px:number;py:number}|null>(null);
@@ -101,6 +102,15 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
   zoomRef.current = zoom;
   panRef.current = pan;
   const t = getI18n(lang);
+
+  // Toggle filtros when modoMinimalista changes
+  useEffect(() => {
+    if (modoMinimalista) {
+      setFiltros({ ruta: true, paradas: false, metro: true, bancos: false, salud: false, comida: false, comercios: false, servicios: false, ocio: false, publico: false });
+    } else {
+      setFiltros({ ruta: true, paradas: true, metro: true, bancos: true, salud: true, comida: true, comercios: true, servicios: true, ocio: true, publico: true });
+    }
+  }, [modoMinimalista]);
 
   useEffect(() => { let on = true; fetchMapData().then(d => { if (on) setMapData(d); }).catch(() => {}); return () => { on = false; }; }, []);
   useEffect(() => { let on = true; fetchMetro().then(d => { if (on) setMetro(d); }).catch(() => {}); return () => { on = false; }; }, []);
@@ -122,6 +132,18 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
     let on = true; setRoute([]);
     // Si Laura marcó un lugar cercano, intenta la ruta directa y hace fallback a la zona más cercana.
     const destinoRuta = place ? `${place.lat},${place.lng}` : destination.id;
+    // BUG-04: No trazar ruta degenerada cuando origen=destino (sin place, distancia < 25m)
+    const origenDestCalc = desdeId ? getDestination(desdeId) : null;
+    const oLatCalc = origenDestCalc ? origenDestCalc.lat : CURRENT_TOTEM.lat;
+    const oLngCalc = origenDestCalc ? origenDestCalc.lng : CURRENT_TOTEM.lng;
+    const originCalc = { lat: oLatCalc, lng: oLngCalc };
+    const destCalc = place
+      ? { lat: place.lat, lng: place.lng }
+      : { lat: destination.lat, lng: destination.lng };
+    if (!place && distM(originCalc, destCalc) < 25) {
+      if (on) setRoute([]);
+      return () => { on = false; };
+    }
     fetchRoutePoints(destinoRuta, routeMode, desdeId).then(async (pts) => {
       if (pts.length > 1) {
         if (on) setRoute(pts);
@@ -145,9 +167,15 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
     ? { lat: place.lat, lng: place.lng }
     : { lat: destination.lat, lng: destination.lng };
   const destNombre = place ? place.name : pick(destination.name, lang);
+  const sameOriginDest = !place && distM(origin, dest) < 25;
 
   useEffect(() => {
     let on = true;
+    // BUG-04: No buscar rutas cuando origen=destino (sin place, distancia < 25m)
+    if (!place && distM(origin, dest) < 25) {
+      if (on) setNearestMatch(null);
+      return () => { on = false; };
+    }
     fetchNearestRoutes(dest.lat, dest.lng, origin.lat, origin.lng, 3).then(res => {
       if (on) setNearestMatch(res?.matches?.[0] ?? null);
     }).catch(() => {
@@ -168,7 +196,40 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
   }, [nearestMatch]);
   // Todos los resultados verificados de Laura quedan marcados, no sólo el
   // primero. Hasta 24 para cubrir las búsquedas con "más/todos" sin recargar el SVG.
-  const marcadores = (places.length ? places : place ? [place] : []).slice(0, 24);
+  const marcadores = useMemo(() => {
+    const seen = new Set<string>();
+    const out: NearbyPlace[] = [];
+    const fuente = places.length ? places : place ? [place] : [];
+    for (const p of fuente) {
+      const key = p.id || `${(p.name || '').trim().toLowerCase()}|${Number(p.lat).toFixed(4)}|${Number(p.lng).toFixed(4)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(p);
+      if (out.length >= 24) break;
+    }
+    return out;
+  }, [places, place]);
+
+  // Deduplica eventos por id y separa ligeramente los que caen casi en el mismo punto.
+  const eventosRender = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { ev: EventMarker; ox: number; oy: number }[] = [];
+    for (const ev of eventos) {
+      if (seen.has(ev.id)) continue;
+      seen.add(ev.id);
+      const colisiona = out.some(({ ev: otro }) => Math.abs(otro.lat - ev.lat) < 0.0002 && Math.abs(otro.lng - ev.lng) < 0.0002);
+      let ox = 0;
+      let oy = 0;
+      if (colisiona) {
+        const ang = (out.length % 6) * (Math.PI / 3);
+        const r = 4 / Math.max(1, zoom);
+        ox = Math.cos(ang) * r;
+        oy = Math.sin(ang) * r;
+      }
+      out.push({ ev, ox, oy });
+    }
+    return out;
+  }, [eventos, zoom]);
 
   const streetPaths = useMemo(() => {
     if (!mapData) return [];
@@ -350,6 +411,33 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
             style={{ color: filtrosAbiertos ? 'var(--accent-cyan)' : 'var(--text-primary)', border: filtrosAbiertos ? '1px solid var(--accent-cyan)' : undefined }}
           >
             <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+          </button>
+          <button
+            type="button"
+            className="w-8 h-8 rounded-lg glass-panel cursor-pointer flex items-center justify-center"
+            onClick={() => setModoMinimalista((v) => !v)}
+            aria-label={lang === 'es' ? (modoMinimalista ? 'Modo completo' : 'Modo minimalista') : (modoMinimalista ? 'Full mode' : 'Minimal mode')}
+            aria-pressed={modoMinimalista}
+            title={lang === 'es' ? (modoMinimalista ? 'Activar modo completo' : 'Activar modo minimalista') : (modoMinimalista ? 'Enable full mode' : 'Enable minimal mode')}
+            style={{ color: modoMinimalista ? 'var(--accent-amber)' : 'var(--text-primary)', border: modoMinimalista ? '1px solid var(--accent-amber)' : undefined }}
+          >
+            <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              {modoMinimalista ? (
+                <>
+                  <path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
+                  <polyline points="4 12 20 12" />
+                  <polyline points="4 8 20 8" />
+                </>
+              ) : (
+                <>
+                  <path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
+                  <polyline points="4 12 20 12" />
+                  <polyline points="4 8 20 8" />
+                  <polyline points="4 16 20 16" />
+                  <line x1="12" y1="4" x2="12" y2="20" />
+                </>
+              )}
+            </svg>
           </button>
         </div>
 
@@ -623,6 +711,8 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
             {NETWORK_TOTEMS.map((tt) => {
               const tp = project({ lat: tt.lat, lng: tt.lng });
               const isOriginActive = (Math.abs(tp.x - o.x) < 28 && Math.abs(tp.y - o.y) < 16) || String(origenDest?.id || '') === String(tt.id);
+              const isDestActive = !sameOriginDest && (Math.abs(tp.x - d.x) < 12 && Math.abs(tp.y - d.y) < 12);
+              if (isOriginActive || isDestActive) return null;
               return (
                 <g key={tt.id}>
                   <circle cx={tp.x} cy={tp.y} r="3.5" fill="#fbbf24" stroke="#0f172a" strokeWidth="1" />
@@ -645,12 +735,14 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
           </g>
 
           {/* Destination */}
-          <g>
-            <circle cx={d.x} cy={d.y} r={10 / Math.max(1, zoom*0.45)} fill="#f43f5e" className="marker-pulse" />
-            <circle cx={d.x} cy={d.y} r={6 / Math.max(1, zoom*0.45)} fill="#f43f5e" stroke="#fff" strokeWidth={2 / Math.max(1, zoom*0.45)} />
-            <rect x={d.x - 40/Math.max(1,zoom*0.45)} y={destLabelY - 9/Math.max(1,zoom*0.45)} width={80/Math.max(1,zoom*0.45)} height={12/Math.max(1,zoom*0.45)} rx={4/Math.max(1,zoom*0.45)} fill="#f43f5e" opacity="0.95" />
-            <text x={d.x} y={destLabelY} textAnchor="middle" fontSize={Math.max(3.5, 6.5 / Math.max(1, zoom * 0.5))} fontWeight="900" fill="#fff">{destNombre.slice(0,18)}</text>
-          </g>
+          {!sameOriginDest ? (
+            <g>
+              <circle cx={d.x} cy={d.y} r={10 / Math.max(1, zoom*0.45)} fill="#f43f5e" className="marker-pulse" />
+              <circle cx={d.x} cy={d.y} r={6 / Math.max(1, zoom*0.45)} fill="#f43f5e" stroke="#fff" strokeWidth={2 / Math.max(1, zoom*0.45)} />
+              <rect x={d.x - 40/Math.max(1,zoom*0.45)} y={destLabelY - 9/Math.max(1,zoom*0.45)} width={80/Math.max(1,zoom*0.45)} height={12/Math.max(1,zoom*0.45)} rx={4/Math.max(1,zoom*0.45)} fill="#f43f5e" opacity="0.95" />
+              <text x={d.x} y={destLabelY} textAnchor="middle" fontSize={Math.max(3.5, 6.5 / Math.max(1, zoom * 0.5))} fontWeight="900" fill="#fff">{destNombre.slice(0,18)}</text>
+            </g>
+          ) : null}
 
           {/* Lugares cercanos marcados por Laura (farmacia, comida, comercio...).
               Cada punto es un botón: al tocarlo se abre su ficha con imagen. */}
@@ -685,8 +777,9 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
           })}
 
           {/* Eventos que Laura marcó: se agrupan por zona, se pueden tocar. */}
-          {eventos.map((ev) => {
-            const ep = project({ lat: ev.lat, lng: ev.lng });
+          {eventosRender.map(({ ev, ox, oy }) => {
+            const pr = project({ lat: ev.lat, lng: ev.lng });
+            const ep = { x: pr.x + ox, y: pr.y + oy };
             const abrir = () => { if (!arrastroRef.current) onEventClick?.(ev.id); };
             return (
               <g

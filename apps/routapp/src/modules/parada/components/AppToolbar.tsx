@@ -8,6 +8,7 @@ import { Tutorial } from './Tutorial';
 import { AccessibilityPanel } from './AccessibilityPanel';
 import { SecurityPanel } from './SecurityPanel';
 import { Portal } from './Portal';
+import { LanguageWheel } from './LanguageWheel';
 
 interface Props {
   lang: Lang;
@@ -16,6 +17,7 @@ interface Props {
   onA11yChange: (patch: Partial<A11ySettings>) => void;
   onProfile: (p: A11yProfile) => void;
   onReset: () => void;
+  onChangeLang?: (lang: Lang) => void;
 }
 
 type DockAction = 'home' | 'mapa' | 'agenda' | 'laura' | 'tools';
@@ -32,7 +34,7 @@ const ICONS: Record<DockAction, string> = {
  * Dock inferior de RutApp Parada. Mantiene todos los puentes de eventos y los
  * selectores usados por Laura y las pruebas (`data-tut`, `#app-toolbar-menu`).
  */
-export function AppToolbar({ lang, a11y, onA11yChange, onProfile, onReset }: Props) {
+export function AppToolbar({ lang, a11y, onA11yChange, onProfile, onReset, onChangeLang }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<DockAction>('home');
   const reduce = useShouldReduceMotion();
@@ -131,6 +133,12 @@ export function AppToolbar({ lang, a11y, onA11yChange, onProfile, onReset }: Pro
                 <span className="nx-eyebrow">Panel de control</span>
                 <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar">×</button>
               </div>
+              {onChangeLang ? (
+                <div className="nx-tools-lang" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
+                  <span className="nx-eyebrow">Idioma / Language</span>
+                  <LanguageWheel lang={lang} onChange={onChangeLang} compact />
+                </div>
+              ) : null}
               <button
                 type="button"
                 data-tut="tutorial"

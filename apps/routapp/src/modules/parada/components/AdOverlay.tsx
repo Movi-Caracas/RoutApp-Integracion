@@ -57,6 +57,8 @@ export function AdOverlay({ ads, lang, onClose, onClosed, closing = false, onGo,
   const [exiting, setExiting] = useState(false);
   const [muted, setMuted] = useState(false);
   const [audioBlocked, setAudioBlocked] = useState(false);
+  // Pista sin frames visuales (o video irrecuperable): usar fallback visual.
+  const [videoBroken, setVideoBroken] = useState(false);
   const [infoAdId, setInfoAdId] = useState<string | null>(null);
   // Cierre de dos pasos para no cerrar el anuncio accidentalmente.
   const [confirmingClose, setConfirmingClose] = useState(false);
@@ -101,6 +103,7 @@ export function AdOverlay({ ads, lang, onClose, onClosed, closing = false, onGo,
     shownRef.current = { id: ad.id, kind: ad.kind, start: Date.now() };
     videoRecoveriesRef.current = 0;
     videoStuckRef.current = 0;
+    setVideoBroken(false);
     return endView;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ad?.id]);
@@ -118,6 +121,15 @@ export function AdOverlay({ ads, lang, onClose, onClosed, closing = false, onGo,
       onClosed?.();
     }, 420);
   }, [closing, exiting, onClosed]);
+
+  // Silencia y pausa el video al cerrar o al desmontar: nunca deja audio fantasma.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (isClosing && v) { v.muted = true; v.pause(); }
+    return () => {
+      if (v) { v.muted = true; v.pause(); }
+    };
+  }, [isClosing, ad?.id]);
 
   // Watchdog: si el video se congela (currentTime no avanza), recupera reproducción.
   useEffect(() => {
@@ -341,7 +353,12 @@ export function AdOverlay({ ads, lang, onClose, onClosed, closing = false, onGo,
       aria-label={PATROCINADO[lang] ?? PATROCINADO.es}
       aria-hidden={isClosing ? 'true' : undefined}
       onKeyDown={handleKeyDown}
-      style={{ '--ad-accent': ad.accent } as CSSProperties}
+      style={{
+        '--ad-accent': ad.accent,
+        zIndex: 120,
+        opacity: isClosing ? 0 : 1,
+        visibility: 'visible',
+      } as CSSProperties}
       onPointerDown={() => {
         // Cualquier toque en el anuncio activa el audio (política de autoplay).
         if (!isClosing) {
@@ -361,11 +378,12 @@ export function AdOverlay({ ads, lang, onClose, onClosed, closing = false, onGo,
           </svg>
         </div>
       </div>
-      {hasVideo ? (
+      {hasVideo && !videoBroken ? (
         <video
           ref={videoRef}
           key={ad.id}
           className="ad-vertical-img"
+          style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 1, display: 'block' }}
           src={srcVideo(ad)}
           autoPlay
           muted={muted}
@@ -396,9 +414,23 @@ export function AdOverlay({ ads, lang, onClose, onClosed, closing = false, onGo,
                 return;
               }
             }
-            if (total > 1) setIdx((i) => (i + 1) % total);
+            // Recuperaciones agotadas: muestra el fallback visual en vez de una pantalla vacía.
+            setVideoBroken(true);
           }}
-          onPlaying={() => { videoStuckRef.current = 0; }}
+          onLoadedData={() => {
+            if (isClosing) return;
+            const v = videoRef.current;
+            if (!v) return;
+            // videoWidth === 0 => pista solo de audio, sin frames visuales.
+            if (v.videoWidth === 0) { setVideoBroken(true); return; }
+            videoStuckRef.current = 0;
+          }}
+          onPlaying={() => {
+            const v = videoRef.current;
+            if (!v || isClosing) return;
+            if (v.videoWidth === 0) { setVideoBroken(true); return; }
+            videoStuckRef.current = 0;
+          }}
           onCanPlay={() => { const v = videoRef.current; if (v && !isClosing && v.paused) void v.play().catch(() => {}); }}
           onWaiting={() => { const v = videoRef.current; if (v && !isClosing) void v.play().catch(() => {}); }}
           onStalled={() => { const v = videoRef.current; if (v && !isClosing) { try { if (v.currentTime > 0.1) v.currentTime = v.currentTime - 0.01; } catch {} void v.play().catch(() => {}); } }}
@@ -416,7 +448,7 @@ export function AdOverlay({ ads, lang, onClose, onClosed, closing = false, onGo,
       )}
 
       <div aria-hidden="true" style={{ position: 'absolute', top: 14, right: 16, zIndex: 5, display: 'grid', justifyItems: 'end', gap: 2 }}>
-        <span className="nx-label" style={{ color: 'rgba(255,255,255,0.92)' }}>RutApp Parada</span>
+        <span className="nx-label" style={{ color: 'rgba(255,255,255,0.92)' }}>RoutApp Parada</span>
         <span className="nx-eyebrow" style={{ color: 'rgba(255,255,255,0.66)', fontSize: 9, letterSpacing: '.1em' }}>Tu ruta, tu ritmo, tu ciudad</span>
       </div>
       {hasVideo && muted ? (

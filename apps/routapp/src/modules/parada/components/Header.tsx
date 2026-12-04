@@ -3,15 +3,17 @@ import { getI18n } from '../data/i18n';
 import { Logo } from './Logo';
 import { WeatherIcon } from './WeatherIcon';
 import { ThemeToggle } from './ThemeToggle';
+import { LanguageWheel } from './LanguageWheel';
 
 interface HeaderProps {
   lang: Lang;
   hora: string;
   isDayTime: boolean;
   onToggleTheme: () => void;
+  onChangeLang?: (lang: Lang) => void;
 }
 
-export function Header({ lang, hora, isDayTime, onToggleTheme }: HeaderProps) {
+export function Header({ lang, hora, isDayTime, onToggleTheme, onChangeLang }: HeaderProps) {
   const t = getI18n(lang);
   return (
     <header className="header-shell shrink-0">
@@ -49,6 +51,8 @@ export function Header({ lang, hora, isDayTime, onToggleTheme }: HeaderProps) {
             {hora}
             <small>{lang === 'en' ? 'Local time' : 'Hora local'}</small>
           </div>
+
+          {onChangeLang ? <LanguageWheel lang={lang} onChange={onChangeLang} compact /> : null}
 
           <ThemeToggle isDayTime={isDayTime} lang={lang} onToggle={onToggleTheme} />
         </div>

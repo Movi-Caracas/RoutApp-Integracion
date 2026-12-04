@@ -135,6 +135,51 @@ export async function speakLauraText(
   fallbackWebSpeech(text, lang, onStart, onEnd);
 }
 
+export function pickFemaleSpeechVoice(voices: SpeechSynthesisVoice[], lang: string): SpeechSynthesisVoice | undefined {
+  const targetLang = (lang || 'es-VE').toLowerCase();
+  const prefix = targetLang.split('-')[0];
+
+  const femaleRegex = /dalia|sabina|helena|monica|mónica|laura|paloma|paulina|salome|salomé|camila|sofia|sofía|ximena|valeria|elena|lucia|lucía|maría|maria|zira|aria|jenny|samantha|victoria|karen|tessa|luciana|francisca|irina|milena|svetlana|katya|female|mujer|femenin/i;
+  const maleRegex = /raul|raúl|pablo|jorge|diego|carlos|enrique|alvaro|álvaro|david|mark|daniel|andres|andrés|pavel|dmitry|ivan|male|hombre|masculin/i;
+
+  const exactMatch = voices.filter((v) => (v.lang || '').toLowerCase() === targetLang);
+  const prefixMatch = voices.filter((v) => (v.lang || '').toLowerCase().startsWith(prefix));
+
+  // Prioritize specific regional variants if prefix is 'es'
+  const sortEs = (list: SpeechSynthesisVoice[]) => {
+    if (prefix !== 'es') return list;
+    const order = ['es-ve', 'es-419', 'es-mx', 'es-es'];
+    return [...list].sort((a, b) => {
+      const la = (a.lang || '').toLowerCase();
+      const lb = (b.lang || '').toLowerCase();
+      const ia = order.findIndex((o) => la.startsWith(o));
+      const ib = order.findIndex((o) => lb.startsWith(o));
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return 0;
+    });
+  };
+
+  const exactFemale = sortEs(exactMatch.filter((v) => femaleRegex.test(v.name || '')));
+  if (exactFemale.length > 0) return exactFemale[0];
+
+  const prefixFemale = sortEs(prefixMatch.filter((v) => femaleRegex.test(v.name || '')));
+  if (prefixFemale.length > 0) return prefixFemale[0];
+
+  const exactNonMale = sortEs(exactMatch.filter((v) => !maleRegex.test(v.name || '')));
+  if (exactNonMale.length > 0) return exactNonMale[0];
+
+  const prefixNonMale = sortEs(prefixMatch.filter((v) => !maleRegex.test(v.name || '')));
+  if (prefixNonMale.length > 0) return prefixNonMale[0];
+
+  // Fallback to any voice in same lang or prefix
+  if (exactMatch.length > 0) return sortEs(exactMatch)[0];
+  if (prefixMatch.length > 0) return sortEs(prefixMatch)[0];
+
+  return voices[0];
+}
+
 function fallbackWebSpeech(
   text: string,
   lang: string,
@@ -150,16 +195,16 @@ function fallbackWebSpeech(
   utterance.lang = lang;
 
   const voices = window.speechSynthesis.getVoices();
-  const bestVoice =
-    voices.find((v) => v.lang === lang) ||
-    voices.find((v) => v.lang.startsWith("es-VE")) ||
-    voices.find((v) => v.lang.startsWith("es-419")) ||
-    voices.find((v) => v.lang.startsWith("es-MX")) ||
-    voices.find((v) => v.lang.startsWith("es-ES")) ||
-    voices.find((v) => v.lang.startsWith("es"));
+  const bestVoice = pickFemaleSpeechVoice(voices, lang);
 
   if (bestVoice) {
     utterance.voice = bestVoice;
+    const femaleRegex = /dalia|sabina|helena|monica|mónica|laura|paloma|paulina|salome|salomé|camila|sofia|sofía|ximena|valeria|elena|lucia|lucía|maría|maria|zira|aria|jenny|samantha|victoria|karen|tessa|luciana|francisca|irina|milena|svetlana|katya|female|mujer|femenin/i;
+    if (!femaleRegex.test(bestVoice.name || '')) {
+      utterance.pitch = 1.12;
+    } else {
+      utterance.pitch = 1.04;
+    }
   }
 
   utterance.onstart = () => onStart?.();

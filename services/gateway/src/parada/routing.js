@@ -297,12 +297,31 @@ export function loadConsolidatedDestinations(dataDir = DEFAULT_DATA_DIR) {
 }
 
 /**
+ * Convierte un par "lat,lng" en un destino válido dentro del área de Caracas.
+ */
+export function parseCoordDestino(raw) {
+  const m = String(raw || '').trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lng = Number(m[2]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < 10.30 || lat > 10.65 || lng < -67.20 || lng > -66.65) return null;
+  return { id: `${lat.toFixed(6)},${lng.toFixed(6)}`, nombre: 'Destino seleccionado', lat, lng };
+}
+
+/**
  * Busca un destino por ID en el catálogo consolidado.
  */
 export function findDestinationById(id, dataDir = DEFAULT_DATA_DIR) {
   const normalizedId = String(id || '').toLowerCase().trim();
+  if (normalizedId === 'yo') {
+    return { id: 'chacao', ...TOTEM_ORIGEN, nombre: 'Ubicación actual' };
+  }
   // Primero buscar en DESTINOS fijos (compatibilidad)
   if (DESTINOS[normalizedId]) return DESTINOS[normalizedId];
+  // Permitir destinos por coordenadas (comercios/POI seleccionados)
+  const coord = parseCoordDestino(normalizedId);
+  if (coord) return coord;
   // Luego buscar en catálogo consolidado
   const { destinos } = loadConsolidatedDestinations(dataDir);
   return destinos[normalizedId] || null;

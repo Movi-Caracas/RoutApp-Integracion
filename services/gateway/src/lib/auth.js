@@ -11,7 +11,7 @@ export const SESSION_COOKIE = 'routapp_session';
 export const LEGACY_SESSION_COOKIE = 'movi_session';
 export const SESSION_TTL_SEC = 60 * 60 * 24 * 7; // 7 días
 const PBKDF2_ITERATIONS = 100000;
-const PUBLIC_ROLES = new Set(['estudiante', 'docente', 'passenger', 'pasajero', 'conductor']);
+const PUBLIC_ROLES = new Set(['estudiante', 'passenger', 'pasajero', 'conductor']);
 
 // Almacén en memoria para modo demo/offline (cuando Supabase no está configurado)
 const demoUsers = new Map([
@@ -233,7 +233,17 @@ export function findDemoUserById(id) {
   return null;
 }
 
-export async function createDemoUser({ cedula, correo, nombres, apellidos, rol, password }) {
+export async function createDemoUser({
+  cedula,
+  correo,
+  nombres,
+  apellidos,
+  rol,
+  password,
+  es_parada = false,
+  face_embedding = null,
+  totp_secret = null
+}) {
   const email = String(correo || '').trim().toLowerCase();
   if (demoUsers.has(email)) {
     const err = new Error('DUPLICATE');
@@ -255,11 +265,14 @@ export async function createDemoUser({ cedula, correo, nombres, apellidos, rol, 
     nombres,
     apellidos,
     rol,
-    es_parada: false, // Registro público siempre es_parada=false
+    es_parada: Boolean(es_parada),
     kiosk_id: null,
     kiosk_code: null,
     activo: true,
-    password_hash: passwordHash
+    password_hash: passwordHash,
+    face_embedding: face_embedding || null,
+    totp_secret: totp_secret || null,
+    totp_enabled: Boolean(totp_secret)
   };
   demoUsers.set(email, user);
   return user;
@@ -289,6 +302,33 @@ export async function revokeDemoSession(token) {
   demoSessions.delete(tokenHash);
 }
 
+const GUEST_EMAIL = 'invitado@parada.routapp.local';
+
+/** Emite un token de sesión demo para un usuario ya existente. */
+export async function issueDemoToken(user) {
+  const userId = typeof user === 'string' ? user : user?.id;
+  if (!userId) throw new Error('Usuario demo inválido.');
+  return createDemoSession(userId);
+}
+
+/** Crea (o reutiliza) la cuenta demo de invitado del tótem. */
+export async function createGuestSession() {
+  let user = findDemoUserByEmail(GUEST_EMAIL);
+  if (!user) {
+    user = await createDemoUser({
+      cedula: '00000000',
+      correo: GUEST_EMAIL,
+      nombres: 'Invitado',
+      apellidos: '',
+      rol: 'pasajero',
+      password: generateSessionToken(),
+      es_parada: true
+    });
+  }
+  const token = await issueDemoToken(user);
+  return { token, user: sanitizeUser(user) };
+}
+
 export async function createServerSession(userId) {
   const token = generateSessionToken();
   const tokenHash = await sha256Hex(token);
@@ -302,13 +342,16 @@ export async function createServerSession(userId) {
   return token;
 }
 
-export async function getAuthenticatedUser(cookieHeader) {
-  const cookies = parseCookieHeader(cookieHeader);
-  const token = cookies[SESSION_COOKIE] || cookies[LEGACY_SESSION_COOKIE];
-  if (!token) return null;
+/** Extrae el token de un header `Authorization: Bearer <token>`. */
+export function extractBearerToken(authHeader) {
+  const match = /^Bearer\s+(.+)$/i.exec(String(authHeader || '').trim());
+  return match ? match[1].trim() : '';
+}
+
+async function resolveSessionToken(token) {
   const tokenHash = await sha256Hex(token);
 
-  // 1) Verificar primero sesión demo en memoria si está activa
+  // 1) Verificar primero sesión demo/kiosco en memoria si está activa
   const mem = demoSessions.get(tokenHash);
   if (mem) {
     if (mem.expiresAtMs <= Date.now()) {
@@ -331,4 +374,22 @@ export async function getAuthenticatedUser(cookieHeader) {
   const user = session.movi_users;
   if (!user || !user.activo) return null;
   return { sessionId: session.id, tokenHash, user: sanitizeUser(user), source: 'supabase' };
+}
+
+/**
+ * Resuelve el usuario autenticado a partir de cookies y/o `Authorization: Bearer`.
+ * El Bearer token tiene prioridad; si no es válido se intenta con las cookies.
+ */
+export async function getAuthenticatedUser(cookieHeader, authHeader) {
+  const cookies = parseCookieHeader(cookieHeader);
+  const bearer = extractBearerToken(authHeader);
+  const candidates = [bearer, cookies[SESSION_COOKIE], cookies[LEGACY_SESSION_COOKIE]].filter(Boolean);
+  const seen = new Set();
+  for (const token of candidates) {
+    if (seen.has(token)) continue;
+    seen.add(token);
+    const session = await resolveSessionToken(token);
+    if (session) return session;
+  }
+  return null;
 }

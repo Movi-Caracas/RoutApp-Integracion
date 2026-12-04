@@ -43,7 +43,7 @@ function buildSecurityHeaders(req, { isHtml = false } = {}) {
     'X-Frame-Options': 'DENY',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(self), payment=()',
+    'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(self), payment=()',
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Resource-Policy': 'same-origin'
   };

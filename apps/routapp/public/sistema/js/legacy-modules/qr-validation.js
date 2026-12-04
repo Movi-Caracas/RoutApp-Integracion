@@ -185,7 +185,7 @@
     });
     const roleOf = (v) => {
       const s = String(v || '').toLowerCase();
-      if (s.startsWith('doc') || s.includes('invest') || s.includes('profe')) return 'docente';
+      if (s.startsWith('doc') || s.includes('invest') || s.includes('profe')) return 'pasajero';
       if (s.startsWith('adm') || s.includes('obrer') || s.includes('emple') || s.includes('personal')) return 'administrativo';
       return 'estudiante';
     };

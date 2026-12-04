@@ -15,6 +15,13 @@ function unprojectSvg(x: number, y: number): { lat: number; lng: number } {
   };
 }
 
+function finiteSvgPoint(x?: number, y?: number): { lat: number; lng: number } | null {
+  if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) {
+    return null;
+  }
+  return unprojectSvg(x, y);
+}
+
 function parseDistM(dist?: string): number | undefined {
   if (!dist) return undefined;
   const km = dist.match(/([\d.,]+)\s*km/i);
@@ -319,13 +326,49 @@ export function DestinationView({
                 <span>{lang === 'en' ? 'Nearby commerce' : 'Comercios cercanos'}</span>
               </h3>
               <ul className="space-y-2 text-xs">
-                {destination.commerce.map((c, index) => (
-                  <li key={`${c.name.es}-${index}`} className="border-b last:border-b-0 pb-2 last:pb-0" style={{ borderColor: 'var(--nx-line)' }}>
-                    <div className="nx-title text-sm font-semibold leading-tight">{pick(c.name, lang)}</div>
-                    <div className="nx-eyebrow mt-0.5">{c.kind}{c.dist ? ` · ${c.dist}` : ''}</div>
-                    {c.address ? <div className="nx-route-meta mt-0.5">{c.address}</div> : null}
-                  </li>
-                ))}
+                {destination.commerce.map((c, index) => {
+                  const extra = c as typeof c & { x?: number; y?: number };
+                  const coords = finiteSvgPoint(extra.x, extra.y) ?? { lat: destination.lat, lng: destination.lng };
+                  const distanceM = parseDistM(c.dist);
+                  return (
+                    <li key={`${c.name.es}-${index}`} className="border-b last:border-b-0 pb-2 last:pb-0" style={{ borderColor: 'var(--nx-line)' }}>
+                      <div className="flex items-start gap-2.5">
+                        <span className="inline-flex shrink-0 mt-0.5"><Icon name="bag" className="w-4 h-4" /></span>
+                        <div className="min-w-0 flex-1">
+                          <div className="nx-title text-sm font-semibold leading-tight">{pick(c.name, lang)}</div>
+                          <div className="nx-eyebrow mt-0.5">
+                            {c.kind}{c.dist ? ` · ${lang === 'en' ? 'Distance' : 'Distancia'}: ${c.dist}` : ''}
+                          </div>
+                          {c.address ? (
+                            <div className="nx-route-meta mt-0.5">
+                              <span aria-hidden="true">📍</span> {c.address}
+                            </div>
+                          ) : null}
+                          {onPlaceClick ? (
+                            <button
+                              type="button"
+                              className="nx-num mt-1 inline-flex min-h-[44px] items-center rounded-lg px-3 py-2 text-[11px] font-semibold"
+                              style={{ color: 'var(--nx-cyan)', background: 'rgba(56, 189, 248, 0.12)' }}
+                              onClick={() => {
+                                onPlaceClick({
+                                  id: `commerce-${destination.id}-${index}`,
+                                  name: pick(c.name, lang),
+                                  kind: c.kind || 'Comercio',
+                                  lat: coords.lat,
+                                  lng: coords.lng,
+                                  address: c.address,
+                                  distance_m: distanceM,
+                                });
+                              }}
+                            >
+                              {lang === 'en' ? 'Draw route on map' : 'Trazar ruta en el mapa'}
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </>
           ) : null}

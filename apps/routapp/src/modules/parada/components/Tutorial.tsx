@@ -197,6 +197,11 @@ export function Tutorial({ lang, mostrarBoton: _mostrarBoton = false }: { lang: 
   const close = useCallback(() => {
     cancelarAvance();
     ultimoPasoRef.current = '';
+    // Cierre idempotente: avisa a Laura una sola vez aunque haya varios caminos.
+    if (haArrancadoRef.current) {
+      haArrancadoRef.current = false;
+      document.dispatchEvent(new CustomEvent('totem:tutorial:end'));
+    }
     setOpen(false);
     setI(0);
   }, [cancelarAvance]);
@@ -244,17 +249,22 @@ export function Tutorial({ lang, mostrarBoton: _mostrarBoton = false }: { lang: 
   // Un solo evento por paso: Laura habla ese mismo texto desde su widget.
   useEffect(() => {
     if (!open) return;
-    const clave = `${i}:${lang}:${step.body.es}`;
+    const clave = `${i}:${lang}`;
     if (ultimoPasoRef.current === clave) return;
+    // Si cambia el idioma (o el paso) a mitad de la pausa, anula el avance previo
+    // para que no se encadenen dos pasos con el mismo índice.
+    cancelarAvance();
     ultimoPasoRef.current = clave;
     haArrancadoRef.current = true;
     document.dispatchEvent(new CustomEvent('totem:tutorial:step', {
       detail: { index: i, total: STEPS.length, text: texto(step.body, lang) }
     }));
-  }, [open, i, lang, step.body]);
+    return () => cancelarAvance();
+  }, [open, i, lang, step.body, cancelarAvance]);
 
   useEffect(() => {
     if (!open) {
+      cancelarAvance();
       if (haArrancadoRef.current) {
         haArrancadoRef.current = false;
         document.dispatchEvent(new CustomEvent('totem:tutorial:end'));

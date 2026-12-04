@@ -124,7 +124,7 @@
 .routapp-sistema .rt.dim {stroke-opacity:.18}
 .routapp-sistema .node {fill:var(--node);stroke:var(--node-edge)}
 .routapp-sistema .node.pilot {stroke:var(--brand);fill:var(--node)}
-.routapp-sistema .walk {stroke:var(--ink);fill:none}
+.routapp-sistema .walk {stroke:var(--walk-stroke, var(--brand));fill:none}
 .routapp-sistema .mlabel {font-weight:800;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);white-space:nowrap;text-shadow:0 0 3px var(--map-bg),0 0 3px var(--map-bg)}
 .routapp-sistema .mlabel.park {color:var(--mtn1);letter-spacing:.06em;font-size:9.5px;text-transform:none;font-weight:700}
 .routapp-sistema .leaflet-tooltip.stopname {background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;font-weight:700;font-size:10.5px;padding:2px 6px;box-shadow:0 4px 10px -6px var(--shadow)}
@@ -933,3 +933,20 @@
 .routapp-sistema .assistant-label {white-space:nowrap}
 .routapp-sistema .assistant-label small {display:block;font-size:9.5px;font-weight:700;opacity:.78;letter-spacing:.04em;text-transform:uppercase}
 @media (max-width:900px){.routapp-sistema .assistant-fab {right:14px;bottom:calc(86px + env(safe-area-inset-bottom,0px));padding:7px}.routapp-sistema .assistant-label {display:none}}
+
+/* ===== Responsividad móvil · BUG-33 (tablas y grids sin recortes horizontales) ===== */
+@media (max-width:640px){
+  .routapp-sistema, .routapp-sistema *, .routapp-sistema *::before, .routapp-sistema *::after {box-sizing:border-box}
+  .routapp-sistema {overflow-x:hidden}
+  .routapp-sistema .card, .routapp-sistema .hero, .routapp-sistema .sheet {max-width:100%}
+  .routapp-sistema .tbl {display:block;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+}
+@media (max-width:480px){
+  .routapp-sistema .tbl {white-space:normal}
+  .routapp-sistema .tbl th, .routapp-sistema .tbl td {white-space:normal;word-break:break-word;overflow-wrap:anywhere}
+}
+@media (max-width:420px){
+  .routapp-sistema .tiles, .routapp-sistema .kpis, .routapp-sistema .secure-modes {grid-template-columns:1fr;min-width:0}
+  .routapp-sistema .tiles > *, .routapp-sistema .kpis > *, .routapp-sistema .secure-modes > * {min-width:0;max-width:100%}
+  .routapp-sistema .totp-box {flex-wrap:wrap}
+}

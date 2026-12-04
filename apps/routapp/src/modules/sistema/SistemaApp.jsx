@@ -5,6 +5,7 @@ import GpsBlePanel from './components/GpsBlePanel.jsx';
 import QrHidValidator from './components/QrHidValidator.jsx';
 import DriverSingleTabView from './components/DriverSingleTabView.jsx';
 import TripPlannerPanel from './components/TripPlannerPanel.jsx';
+import CameraQrScanner from './components/CameraQrScanner.jsx';
 import { useLiveGps, fetchGeocode, fetchConsolidatedRoutes, fetchConsolidatedRouteDetail, fetchNearestRoutes, geojsonToLatLngLines, useUnifiedRouteSearch, normSearch } from '../../shared/geo';
 import { LauraParadaExperience, AiAuroraBlob } from '../../shared/laura';
 const {useState,useEffect,useRef,useMemo,useCallback,useContext,createContext,useId}=React;
@@ -22,6 +23,7 @@ const PROFILES={
   mayor:{label:'Adulto mayor',short:'EXONERADO ADULTO MAYOR',icon:'Heart',doc:'Cédula de identidad (verificación de edad)',rule:'Exonerado · mujeres ≥ 55, hombres ≥ 60'},
   disc:{label:'Persona con discapacidad',short:'EXONERADO CONAPDIS',icon:'Accessibility',doc:'Carnet CONAPDIS o informe médico certificado',rule:'Exonerado'}
 };
+const SYS_LANGS=[['es','Español'],['en','English'],['pt','Português'],['zh','中文'],['ru','Русский'],['fa','فارسی'],['tr','Türkçe']];
 const nf2=new Intl.NumberFormat('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});
 const nf0=new Intl.NumberFormat('es-VE',{maximumFractionDigits:0});
 const fmtBs=v=>'Bs. '+nf2.format(v);
@@ -468,7 +470,7 @@ const DEMO_PAX=[
 const DEMO_DRIVER={name:'Luis Martínez',cedula:'V-15.330.918',turno:'Turno A · 05:00–13:00'};
 DEMO_PAX.forEach(p=>{p.history=[{ts:Date.now()-86400000*1.2,amount:1000,desc:'Recarga Pago Móvil · Banesco',kind:'in'},{ts:Date.now()-86400000*0.6,amount:-FARES.sup[p.profile],desc:'Pasaje T1 · Unidad 12',kind:'out'}];});
 
-// ============ RutApp · interfaz ============
+// ============ RoutApp · interfaz ============
 const AppCtx=createContext(null);
 const useApp=()=>useContext(AppCtx);
 
@@ -488,7 +490,7 @@ function Mountains({className=''}){
     <path d="M0 108 C80 98 160 114 240 104 C300 97 360 110 400 102 L400 120 L0 120Z" fill="var(--mtn2)"/>
   </svg>);}
 
-function LineChip({r,small}){return <span className="line-chip" style={{background:r.color,height:small?20:24,minWidth:small?28:34,fontSize:small?11:12}}>{r.code}</span>;}
+function LineChip({r,small}){return <span className="line-chip" style={{background:r.color||'#2563EB',height:small?20:24,minWidth:small?28:34,fontSize:small?11:12}}>{r.code}</span>;}
 function OccPill({o,compact}){return <span className={'chip soft-'+o.k}><i className={'bg-'+o.k} style={{width:8,height:8,borderRadius:9,display:'inline-block'}}/>{compact?o.color:o.label}</span>;}
 function Semaforo({k}){return <div className="sem" role="img" aria-label={'Semáforo '+k}><i className={'bg-ok c-ok '+(k==='ok'?'on':'')}/><i className={'bg-warn c-warn '+(k==='warn'?'on':'')}/><i className={'bg-bad c-bad '+(k==='bad'?'on':'')}/></div>;}
 function OccMeter({pax,cap}){const o=occ(pax,cap);return(<div className="meter" aria-hidden="true"><b className={'bg-'+o.k} style={{width:Math.min(100,pax/cap*100)+'%'}}/><span className="tick" style={{left:'60%'}}/><span className="tick" style={{left:'88%'}}/></div>);}
@@ -519,6 +521,7 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
   const liveUnits=liveUnitsProp||(app&&app.liveUnits)||[];
   const liveCenterReq=app&&app.liveCenterReq;
   const trafRef=useRef(null),incM=useRef({});const el=useRef(null),mapRef=useRef(null),liveBusM=useRef({}),routeL=useRef({}),planL=useRef(null),extraL=useRef(null),nearestL=useRef(null);
+  const showNetRef=useRef(false),syncNetRef=useRef(()=>{}),trafficOnRef=useRef(false),routeFocusRef=useRef(false);
   useEffect(()=>{
     const map=L.map(el.current,{zoomControl:false,minZoom:11,maxZoom:17,maxBounds:AREA_BOUNDS,maxBoundsViscosity:1,preferCanvas:false}).setView(center||CENTER,zoom||12);
     map.on('click',e=>{clickRef.current&&clickRef.current([e.latlng.lat,e.latlng.lng]);});
@@ -551,7 +554,7 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
     L.marker([10.4905,-66.95],{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:'<div class="mlabel park" style="transform:translate(-50%,-50%) rotate(-28deg);color:var(--river)">Río Guaire</div>'})}).addTo(map);
     ROUTES.forEach(r=>{
       const casing=L.polyline(r.path,{pane:'routes',className:'rt-case',weight:r.metro?10:8,interactive:false}).addTo(map);
-      const line=L.polyline(r.path,{pane:'routes',color:r.color,weight:r.metro?6:4.5,opacity:.95,className:'rt '+(r.metro?'metro-rt':'bus-rt'),lineJoin:'round'}).addTo(map);
+      const line=L.polyline(r.path,{pane:'routes',color:r.color||'#2563EB',weight:r.metro?6:4.5,opacity:.95,className:'rt '+(r.metro?'metro-rt':'bus-rt'),lineJoin:'round'}).addTo(map);
       const inner=r.metro?L.polyline(r.path,{pane:'routes',className:'metro-inner',weight:1.6,dashArray:'1 7',interactive:false}).addTo(map):null;
       line.bindTooltip(`${r.metro?'Metro ':''}${r.code} · ${r.name}`,{sticky:true,className:'stopname'});
       routeL.current[r.id]={casing,line,inner};
@@ -567,16 +570,20 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
     // capa de tráfico por tramo (se recolorea en cada actualización)
     const rTraffic=L.canvas({pane:'traffic',padding:0.3});const trafL=L.layerGroup();const segs=[];
     busRoutes().forEach(r=>{for(let k=0;k<r.samp.length-1;k+=2){const k2=Math.min(r.samp.length-1,k+2);const pts=[];for(let q=k;q<=k2;q++)pts.push(r.samp[q].ll);const pl=L.polyline(pts,{renderer:rTraffic,weight:4,opacity:.95,interactive:false,lineCap:'round',color:'#3B9EFF'});pl.addTo(trafL);segs.push({pl,r,k:Math.min(k+1,r.samp.length-1)});}});
-    trafRef.current={layer:trafL,segs};trafL.addTo(map);el.current.classList.add('traffic-on');
-    const TC=L.Control.extend({onAdd(){const d=L.DomUtil.create('button','traffic-btn');d.type='button';d.innerHTML='<i></i>Tráfico';d.setAttribute('aria-pressed','true');d.title='Mostrar u ocultar el tráfico';L.DomEvent.disableClickPropagation(d);
-      d.onclick=()=>{const on=!map.hasLayer(trafL);if(on)trafL.addTo(map);else map.removeLayer(trafL);d.setAttribute('aria-pressed',String(on));el.current&&el.current.classList.toggle('traffic-on',on);};return d;}});
+    trafRef.current={layer:trafL,segs};
+    const TC=L.Control.extend({onAdd(){const d=L.DomUtil.create('button','traffic-btn');d.type='button';d.innerHTML='<i></i>Tráfico';d.setAttribute('aria-pressed','false');d.title='Mostrar u ocultar el tráfico';L.DomEvent.disableClickPropagation(d);
+      d.onclick=()=>{const on=!map.hasLayer(trafL);trafficOnRef.current=on;if(on)trafL.addTo(map);else map.removeLayer(trafL);d.setAttribute('aria-pressed',String(on));el.current&&el.current.classList.toggle('traffic-on',on);};return d;}});
     new TC({position:'topleft'}).addTo(map);
-    // paradas con nombre de cada ruta de bus (visibles desde zoom 13)
+    const NC=L.Control.extend({onAdd(){const d=L.DomUtil.create('button','traffic-btn');d.type='button';d.innerHTML='<i></i>Red';d.setAttribute('aria-pressed','false');d.title='Mostrar toda la red de rutas y paradas';L.DomEvent.disableClickPropagation(d);
+      d.onclick=()=>{showNetRef.current=!showNetRef.current;d.setAttribute('aria-pressed',String(showNetRef.current));syncNetRef.current&&syncNetRef.current();};return d;}});
+    new NC({position:'topleft'}).addTo(map);
+    // paradas con nombre de cada ruta de bus (zoom >= 14 y solo con Red o ruta activa)
     const parL=L.layerGroup();busRoutes().forEach(r=>r.P.forEach(p=>{if(p.k)return;const pm=L.circleMarker(p.ll,{pane:'nodes',radius:3.2,weight:1.6,className:'parada',fillOpacity:1});pm.bindTooltip(`${p.n}<br><span style="font-weight:600;color:var(--muted)">Parada · ${r.code}</span>`,{className:'stopname',direction:'top',offset:[0,-4]});pm.addTo(parL);}));
-    const syncPar=()=>{if(map.getZoom()>=13){if(!map.hasLayer(parL))parL.addTo(map);}else if(map.hasLayer(parL))map.removeLayer(parL);};map.on('zoomend',syncPar);syncPar();
+    const syncPar=()=>{const should=(showNetRef.current||routeFocusRef.current)&&map.getZoom()>=14;if(should){if(!map.hasLayer(parL))parL.addTo(map);}else if(map.hasLayer(parL))map.removeLayer(parL);};map.on('zoomend',syncPar);
+    syncNetRef.current=()=>{const minimal=!showNetRef.current&&!routeFocusRef.current;Object.entries(routeL.current).forEach(([id,{casing,line}])=>{const isBus=!(RM[id]&&RM[id].metro);if(isBus){line.setStyle({opacity:minimal?0.08:0.95});casing.setStyle({opacity:minimal?0.05:1});}});syncPar();};syncNetRef.current();
     mapRef.current=map;syncStreets();
     const ro=new ResizeObserver(()=>map.invalidateSize());ro.observe(el.current);
-    return()=>{incM.current={};trafRef.current=null;ro.disconnect();mo.disconnect();if(mq&&mq.removeEventListener)mq.removeEventListener('change',restyle);map.remove();mapRef.current=null;liveBusM.current={};};
+    return()=>{incM.current={};trafRef.current=null;showNetRef.current=false;routeFocusRef.current=false;trafficOnRef.current=false;syncNetRef.current=()=>{};ro.disconnect();mo.disconnect();if(mq&&mq.removeEventListener)mq.removeEventListener('change',restyle);map.remove();mapRef.current=null;liveBusM.current={};};
   },[]);
   // tráfico e incidentes (sin buses ni trenes simulados)
   useEffect(()=>{const map=mapRef.current;if(!map)return;
@@ -657,6 +664,7 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
   // filtro de ruta
   useEffect(()=>{
     const hasFocus=!!(routeFilter||extraGeoRoute||nearestMatch||plan);
+    routeFocusRef.current=hasFocus;
     Object.entries(routeL.current).forEach(([id,{casing,line,inner}])=>{
       const show=!hasFocus||(routeFilter===id)||(extraGeoRoute&&extraGeoRoute.route_code===id)||(plan&&plan.rides.some(l=>l.route===id));
       const map=mapRef.current;
@@ -676,9 +684,10 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
       if(map){
         const trafOn=map.hasLayer(trafRef.current.layer);
         if(hasFocus&&trafOn) map.removeLayer(trafRef.current.layer);
-        else if(!hasFocus&&!trafOn) trafRef.current.layer.addTo(map);
+        else if(!hasFocus&&trafficOnRef.current&&!trafOn) trafRef.current.layer.addTo(map);
       }
     }
+    if(syncNetRef.current)syncNetRef.current();
     if(routeFilter&&mapRef.current&&!plan&&!nearestMatch&&RM[routeFilter]){mapRef.current.fitBounds(L.latLngBounds(RM[routeFilter].path),{padding:[30,30]});}
   },[routeFilter,extraGeoRoute,nearestMatch,plan]);
   // ruta GeoJSON consolidada o PostGIS (soporta LineString y MultiLineString + paradas reales)
@@ -815,7 +824,7 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
     plan.legs.forEach(l=>{
       if(l.type==='ride'){const r=RM[l.route];const pts=pathSlice(r,l.i,l.j);all.push(...pts);
         L.polyline(pts,{pane:'routes',className:'rt-case',weight:13,interactive:false}).addTo(g);
-        L.polyline(pts,{pane:'routes',color:r.color,weight:8,opacity:1,interactive:false,lineCap:'round'}).addTo(g);
+        L.polyline(pts,{pane:'routes',color:r.color||'#2563EB',weight:8,opacity:1,interactive:false,lineCap:'round'}).addTo(g);
         L.circleMarker(r.pts[l.i],{pane:'nodes',radius:7,weight:3,className:'node pilot',fillOpacity:1}).addTo(g);}
       else{const a=NODES[l.from].ll,b=NODES[l.to].ll;all.push(a,b);L.polyline([a,b],{pane:'routes',className:'walk',weight:3.5,dashArray:'2 8',lineCap:'round',interactive:false}).addTo(g);}
     });
@@ -854,7 +863,11 @@ function Header(){
     </div>}
     <div className="flex items-center gap-2">
       <button onClick={toggleOnline} aria-pressed={!online} title="Alternar conexión" className={'chip border '+(online?'soft-ok border-transparent':'border-transparent')} style={online?{}:{background:'var(--orange-soft)',color:'var(--orange)'}}><Ic n={online?'Wifi':'WifiOff'} s={14}/>{online?'Online 4G':'Offline-First Edge'}</button>
-      <ThemeToggle tour/><span className="chip bg-card2 border border-line text-ink num" title="Tasa BCV referencial"><Ic n="Landmark" s={13}/>BCV {nf2.format(bcvRate)} Bs/USD</span>
+      <ThemeToggle tour/>
+      <select aria-label="Idioma" value={lang} onChange={e=>setLang(e.target.value)} className="select-select select-bordered rounded-md py-1.5 px-2 text-[11px] font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-brand">
+        {SYS_LANGS.map(([c,n])=><option key={c} value={c}>{n}</option>)}
+      </select>
+      <span className="chip bg-card2 border border-line text-ink num" title="Tasa BCV referencial"><Ic n="Landmark" s={13}/>BCV {nf2.format(bcvRate)} Bs/USD</span>
       {session&&<button onClick={logout} className="chip bg-card2 border border-line text-muted" title="Cerrar sesión"><Ic n="LogOut" s={13}/><span className="hidden sm:inline">Salir</span></button>}
     </div>
   </div></header>);
@@ -1051,7 +1064,7 @@ function Login({mobile=false}){
   return(<div className={mobile?'native-page login-native':'wrap py-6 md:py-10 max-w-[1180px] mx-auto'}>
     <div className={mobile?'grid':'grid lg:grid-cols-[1.05fr_1fr] gap-6 items-stretch'}>
       <section className="hero login-hero rounded-[28px] p-7 md:p-9 min-h-[300px] flex flex-col">
-        <div className="flex items-center gap-3"><Logo size={52}/><div className="text-[26px] font-extrabold leading-none tracking-tight">RutApp</div></div>
+        <div className="flex items-center gap-3"><Logo size={52}/><div className="text-[26px] font-extrabold leading-none tracking-tight">RoutApp</div></div>
         <h1 className="mt-7 text-[28px] md:text-[34px] font-extrabold leading-[1.1] max-w-[18ch]">Tu movilidad urbana en Caracas, más simple y conectada.</h1>
         <ul className="login-feats mt-6 grid sm:grid-cols-2 gap-3 max-w-[520px] relative z-[1]">
           {[['Navigation','Rutas offline con RAPTOR en el teléfono'],['QrCode','QR dinámico de 30 s, sin conexión'],['Camera','Ocupación en vivo con cámaras 3D'],['Mic','Habla y viaja: pide tu ruta por voz']].map(([i,t])=><li key={t} className="flex gap-2.5 items-center text-[13.5px] font-semibold"><span className="w-9 h-9 rounded-xl grid place-items-center flex-none" style={{background:'rgba(255,255,255,.14)'}}><Ic n={i} s={17}/></span>{t}</li>)}
@@ -1140,7 +1153,7 @@ function RideSheet(){
     <p className="text-[11.5px] text-muted mt-1">{ride.dest!=null?`Pediremos la parada automáticamente al acercarnos a ${r.P[ride.dest].n} y te avisaremos por voz.`:'Elige tu parada y la app pedirá la parada por ti al acercarse.'}</p>
     <div className="lbl mt-3 mb-1.5">Próximas paradas</div>
     <ol className="grid">{prev&&<li className="flex gap-3 opacity-50"><span className="w-3.5 flex justify-center"><span className="w-2.5 h-2.5 rounded-full mt-1" style={{background:'var(--muted)'}}/></span><span className="text-[12.5px] pb-2">{prev.n} · pasada</span></li>}
-      {up.map(({j,p:pp,t},ix)=><li key={j} className="flex gap-3"><div className="flex flex-col items-center w-3.5"><span className="w-3.5 h-3.5 rounded-full border-2 mt-0.5 flex-none" style={{borderColor:r.color,background:ix===0?r.color:'var(--card)'}}/>{ix<up.length-1&&<span className="w-0.5 flex-1" style={{background:r.color,opacity:.35}}/>}</div>
+      {up.map(({j,p:pp,t},ix)=><li key={j} className="flex gap-3"><div className="flex flex-col items-center w-3.5"><span className="w-3.5 h-3.5 rounded-full border-2 mt-0.5 flex-none" style={{borderColor:r.color||'#2563EB',background:ix===0?(r.color||'#2563EB'):'var(--card)'}}/>{ix<up.length-1&&<span className="w-0.5 flex-1" style={{background:r.color||'#2563EB',opacity:.35}}/>}</div>
         <div className="pb-2.5 flex-1 min-w-0 flex items-start gap-2"><div className="flex-1 min-w-0"><div className={'text-[13px] leading-snug '+(ix===0?'font-extrabold':'font-semibold')}>{pp.n}</div>{pp.k&&<div className="flex gap-1 mt-0.5 flex-wrap">{routesAt(pp.k).filter(x=>x.id!==r.id).map(x=><LineChip key={x.id} r={x} small/>)}</div>}</div>
           {ride.req===j&&<Ic n="BellRing" s={14} className="text-orange"/>}{ride.dest===j&&<Ic n="Flag" s={14} className="text-brand"/>}<span className="mono text-[12px] text-muted">{mins(t)}</span></div></li>)}</ol></>}
     <div className="grid grid-cols-2 gap-2 mt-2"><button className="btn-ghost py-3" onClick={endRide}>Terminar viaje</button><button className="py-3 rounded-2xl font-extrabold text-white" style={{background:'#B91C1C'}} onClick={()=>{setRideOpen(false);openSOS();}}>SOS</button></div>
@@ -1175,10 +1188,27 @@ function WeatherCard(){
   const {wxV,clockV}=useApp();const h=Math.floor(modelNow()/60);const H=WX.hours;const cur=H[h]||H[0];const lab=WX_INFO(cur.code)[0];
   const slots=[6,9,12,15,18,21].map(x=>H[x]);const curSlot=slots.findIndex(x=>h>=x.h&&h<x.h+3);
   const soon=H.slice(h+1,h+5).find(x=>x.pp>=60);const ts=H.map(x=>x.t);
+  const minT=Math.min(...slots.map(s=>s.t)), maxT=Math.max(...slots.map(s=>s.t));
+  const rangeT=maxT-minT||1;
+  const pts=slots.map((s,i)=>{
+    const x=20+i*40;
+    const y=34-((s.t-minT)/rangeT)*24;
+    return {x,y,t:s.t};
+  });
+  const polylinePoints=pts.map(p=>`${p.x},${p.y}`).join(' ');
   return(<div className="card p-4">
     <div className="flex items-center justify-between mb-2"><div className="lbl flex items-center gap-1.5"><Ic n="Thermometer" s={12}/>Clima en Caracas · hoy</div><span className="text-[11px] text-muted num">máx {Math.max(...ts)}° · mín {Math.min(...ts)}°</span></div>
     <div className="flex items-center gap-3"><Ic n={wxIcon(cur)} s={40} className="text-brand"/><div><div className="text-[28px] font-extrabold num leading-none">{cur.t}°C</div><div className="text-[12.5px] text-muted">{lab} · probabilidad de lluvia {cur.pp} %</div></div></div>
-    <ol className="grid grid-cols-6 gap-1 mt-3">{slots.map((x,i)=><li key={i} className={'rounded-xl py-2 text-center '+(i===curSlot?'bg-soft':'bg-card2')} style={i===curSlot?{outline:'2px solid var(--brand)'}:(x.h+3<=h?{opacity:.55}:{})}><div className="text-[10px] font-bold text-muted num">{i===curSlot?'Ahora':String(x.h).padStart(2,'0')+':00'}</div><span className="flex justify-center my-1"><Ic n={wxIcon(x)} s={18}/></span><div className="text-[12.5px] font-extrabold num">{x.t}°</div><div className="text-[10px] num font-semibold" style={{color:'var(--blue)'}}>{x.pp} %</div></li>)}</ol>
+    <svg viewBox="0 0 240 44" className="w-full h-11 mt-3" aria-hidden="true">
+      <polyline fill="none" stroke="var(--brand)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" points={polylinePoints}/>
+      {pts.map((p,i)=>(
+        <g key={i}>
+          <circle cx={p.x} cy={p.y} r="3.5" fill="var(--card)" stroke="var(--brand)" strokeWidth="2"/>
+          <text x={p.x} y={p.y-7} fontSize="9" fontWeight="bold" textAnchor="middle" fill="var(--ink)" className="num">{p.t}°</text>
+        </g>
+      ))}
+    </svg>
+    <ol className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 mt-2">{slots.map((x,i)=><li key={i} className={'rounded-xl py-2 text-center '+(i===curSlot?'bg-soft':'bg-card2')} style={i===curSlot?{outline:'2px solid var(--brand)'}:(x.h+3<=h?{opacity:.55}:{})}><div className="text-[10px] font-bold text-muted num">{i===curSlot?'Ahora':String(x.h).padStart(2,'0')+':00'}</div><span className="flex justify-center my-1"><Ic n={wxIcon(x)} s={18}/></span><div className="text-[12.5px] font-extrabold num">{x.t}°</div><div className="inline-block bg-card border border-line rounded-full px-1.5 text-[10px] num font-semibold mt-0.5" style={{color:'var(--blue)'}}>{x.pp} %</div></li>)}</ol>
     {soon&&<p className="text-[12px] font-semibold mt-2.5 soft-warn rounded-xl px-2.5 py-1.5">Lluvia probable hacia las {String(soon.h).padStart(2,'0')}:00 ({soon.pp} %): espera más tráfico y sal con tiempo.</p>}
     <p className="text-[10.5px] text-muted mt-2">Pronóstico general del día para el valle de Caracas (no por parada) · {WX.src==='open-meteo'?'Fuente: Open-Meteo, actualizado hoy':'Estimado con la climatología de la temporada (sin conexión al servicio de pronóstico)'}</p>
   </div>);
@@ -1208,9 +1238,9 @@ function EventsSheet(){
   const m=modelNow();const act=activeIncidents();
   const F={todos:()=>true,trancas:x=>['accidente','tranca','alcabala','obras','lluvia'].includes(x.type),cierres:x=>!!INC_TYPES[x.type].closure,incendios:x=>x.type==='incendio',eventos:x=>x.type==='evento',transporte:x=>!!(INC_TYPES[x.type].bus||INC_TYPES[x.type].metro)};
   const list=act.filter(F[flt]);const up=upcomingSched(m);
-  return(<div className="sheet-bg" onClick={e=>{if(e.target===e.currentTarget)setEventsOpen(false);}}><div className="sheet" style={{maxHeight:'97%'}} role="dialog" aria-label="Eventos en la ciudad">
+  return(<div className="sheet-bg" onClick={e=>{if(e.target===e.currentTarget)setEventsOpen(false);}}><div className="sheet" style={{maxHeight:'97%'}} role="dialog" aria-label="Contratiempos en la ciudad">
     <div className="grab"/>
-    <div className="flex items-center justify-between mb-1"><h3 className="text-[18px] font-extrabold flex items-center gap-2"><Ic n="AlertTriangle" s={18} className="text-orange"/>Eventos en la ciudad</h3><button onClick={()=>setEventsOpen(false)} className="w-9 h-9 rounded-full bg-card2 border border-line grid place-items-center" aria-label="Cerrar"><Ic n="X" s={17}/></button></div>
+    <div className="flex items-center justify-between mb-1"><h3 className="text-[18px] font-extrabold flex items-center gap-2"><Ic n="AlertTriangle" s={18} className="text-orange"/>Contratiempos en la ciudad</h3><div className="flex items-center gap-2"><button type="button" className="btn-brand text-[12px] py-1.5 px-3" onClick={()=>{setEventsOpen(false);setReportOpen(true);}}>Reportar contratiempo</button><button onClick={()=>setEventsOpen(false)} className="w-9 h-9 rounded-full bg-card2 border border-line grid place-items-center" aria-label="Cerrar"><Ic n="X" s={17}/></button></div></div>
     <p className="text-[12px] text-muted mb-2">Trancas, incendios, festivales y cierres en tiempo real · {fmtClock(m)}</p>
     <label className="flex items-center gap-2.5 rounded-xl bg-card2 border border-line px-3 py-2 mb-2.5 text-[12.5px] font-semibold"><Ic n="Car" s={16}/><span className="flex-1">Vista para vehículo particular<span className="block text-[11px] text-muted font-medium">Oculta buses y Metro; muestra tráfico, cierres y autopistas afectadas</span></span>
       <button role="switch" aria-checked={priv} onClick={()=>setPriv(!priv)} className="w-11 h-6 rounded-full relative flex-none transition" style={{background:priv?'var(--brand)':'var(--line)'}}><span className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all" style={{left:priv?22:2}}/></button></label>
@@ -1226,26 +1256,42 @@ function TerminalsTeaser(){const {setTermId,setEventsOpen}=useApp();
   return(<div className="grid gap-2 mt-1">
     <div className="flex items-center justify-between"><div className="lbl flex items-center gap-1.5"><Ic n="Building2" s={12}/>Terminales principales</div><button className="text-[12px] font-bold text-brand" onClick={()=>setTermId('list')}>Ver los {TERMINALS.length}</button></div>
     <div className="grid grid-cols-2 gap-2">{TERMINALS.slice(0,4).map(t=><button key={t.id} onClick={()=>setTermId(t.id)} className="card p-3 text-left"><div className="font-bold text-[12.5px] leading-snug">{t.name}</div><div className="text-[11px] text-muted mt-0.5">{routesAt(t.node).length+t.ext.length} rutas · {MUNI[t.muni].name}</div></button>)}</div>
-    <button className="btn-ghost py-2.5 flex items-center justify-center gap-2 text-[13px]" onClick={()=>setEventsOpen(true)}><Ic n="AlertTriangle" s={15}/>Mapa de eventos y trancas</button>
+    <button className="btn-ghost py-2.5 flex items-center justify-center gap-2 text-[13px]" onClick={()=>setEventsOpen(true)}><Ic n="AlertTriangle" s={15}/>Mapa de contratiempos</button>
   </div>);}
 const KIND_LBL={metrobus:'Metrobús',suburbana:'Suburbana',privada:'Asociación / línea privada'};
 function TerminalSheet(){
-  const {termId,setTermId,pubBuses,clockV}=useApp();const t=TERMINALS.find(x=>x.id===termId);const m=modelNow();
+  const {termId,setTermId,pubBuses,clockV,locateAndGuide,setHere,setTab,toast}=useApp();const t=TERMINALS.find(x=>x.id===termId);const m=modelNow();
+  const extHours=(t&&t.ext?t.ext:[]).map(x=>x[5]||[300,1260]);
+  const opFrom=extHours.length?Math.min(...extHours.map(h=>h[0])):330;
+  const opTo=extHours.length?Math.max(...extHours.map(h=>h[1])):1380;
   const close=()=>setTermId(null);
   const near=t?activeIncidents().filter(x=>!INC_TYPES[x.type].bus&&hav(x.ll,NODES[t.node].ll)<Math.max(0.9,x.radius)):[];
   return(<div className="sheet-bg" onClick={e=>{if(e.target===e.currentTarget)close();}}><div className="sheet" style={{maxHeight:'97%'}} role="dialog" aria-label="Terminales">
     <div className="grab"/>
     {!t?<>
       <div className="flex items-center justify-between mb-1"><h3 className="text-[18px] font-extrabold flex items-center gap-2"><Ic n="Building2" s={18} className="text-brand"/>Terminales de Caracas</h3><button onClick={close} className="w-9 h-9 rounded-full bg-card2 border border-line grid place-items-center" aria-label="Cerrar"><Ic n="X" s={17}/></button></div>
-      <p className="text-[12px] text-muted mb-2.5">Rutas que salen de cada terminal, con datos en vivo cuando la línea está en RutApp.</p>
+      <p className="text-[12px] text-muted mb-2.5">Rutas que salen de cada terminal, con datos en vivo cuando la línea está en RoutApp.</p>
       <ul className="grid gap-2">{TERMINALS.map(x=>{const nb=activeIncidents().filter(i=>!INC_TYPES[i.type].bus&&hav(i.ll,NODES[x.node].ll)<Math.max(0.9,i.radius)).length;return(<li key={x.id}><button onClick={()=>setTermId(x.id)} className="card w-full p-3 text-left flex items-center gap-3"><span className="w-10 h-10 rounded-xl grid place-items-center bg-soft text-brand flex-none"><Ic n="Building2" s={19}/></span><span className="flex-1 min-w-0"><span className="block font-bold text-[13px] leading-snug">{x.name}</span><span className="block text-[11.5px] text-muted">{MUNI[x.muni].name} · {routesAt(x.node).length} en vivo · {x.ext.length} más</span></span>{nb>0&&<span className="chip soft-warn">{nb} alerta{nb>1?'s':''}</span>}<Ic n="ChevronRight" s={16} className="text-muted"/></button></li>);})}</ul>
     </>:<>
       <div className="flex items-center gap-2 mb-1"><button onClick={()=>setTermId('list')} className="w-9 h-9 rounded-full bg-card2 border border-line grid place-items-center flex-none" aria-label="Volver a la lista"><Ic n="ChevronRight" s={17} className="rotate-180"/></button><h3 className="text-[17px] font-extrabold leading-tight flex-1">{t.name}</h3><button onClick={close} className="w-9 h-9 rounded-full bg-card2 border border-line grid place-items-center flex-none" aria-label="Cerrar"><Ic n="X" s={17}/></button></div>
       <div className="flex gap-1.5 mb-2"><span className="chip bg-soft text-brand">{MUNI[t.muni].name}</span><span className="chip bg-card2 border border-line">{fmtClock(m)} · {periodLabel(m)}</span></div>
       <p className="text-[12.5px] text-muted mb-2.5 leading-snug">{t.note}</p>
       <MapView buses={pubBuses} height={180} center={NODES[t.node].ll} zoom={15}/>
+      <div className="mt-2.5 rounded-2xl border border-line bg-card2 p-3 grid gap-2">
+        <div className="lbl flex items-center gap-1.5"><Ic n="Info" s={12}/>Especificaciones del terminal</div>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-[12px]">
+          <div><span className="block text-[10.5px] text-muted font-semibold">Ubicación / nodo</span><b className="block leading-snug">{NODES[t.node].n}</b></div>
+          <div><span className="block text-[10.5px] text-muted font-semibold">Municipio</span><b className="block leading-snug">{MUNI[t.muni].name}</b></div>
+          <div><span className="block text-[10.5px] text-muted font-semibold">Rutas conectadas</span><b className="block leading-snug">{routesAt(t.node).length+t.ext.length} <span className="font-semibold text-muted">({routesAt(t.node).length} en vivo · {t.ext.length} externas)</span></b></div>
+          <div><span className="block text-[10.5px] text-muted font-semibold">Horario operativo</span><b className="block leading-snug">{fmtClock(opFrom)}–{fmtClock(opTo)}</b></div>
+        </div>
+        <div className="grid grid-cols-2 gap-2 mt-1">
+          <button type="button" className="btn-brand py-2.5 text-[12.5px] flex items-center justify-center gap-1.5" onClick={()=>{locateAndGuide(NODES[t.node].ll[0],NODES[t.node].ll[1],t.name);close();}}><Ic n="Navigation" s={15}/>Ir hacia este terminal</button>
+          <button type="button" className="btn-ghost py-2.5 text-[12.5px] flex items-center justify-center gap-1.5" onClick={()=>{setHere(t.node);setTab('rutas');close();toast(`Origen fijado: ${t.name}`,'ok');}}><Ic n="MapPin" s={15}/>Salir desde aquí</button>
+        </div>
+      </div>
       {near.length>0&&<div className="mt-2.5 grid gap-2">{near.map(inc=><div key={inc.id} className="soft-warn rounded-xl px-2.5 py-2 text-[12px] font-semibold flex items-center gap-2"><Ic n={INC_TYPES[inc.type].icon} s={15}/>{INC_TYPES[inc.type].label} · {inc.place}</div>)}</div>}
-      <div className="lbl mt-3 mb-1.5">En RutApp · en vivo</div>
+      <div className="lbl mt-3 mb-1.5">En RoutApp · en vivo</div>
       <ul className="grid gap-1.5">{routesAt(t.node).map(r=>{const i=r.stops.indexOf(t.node);
         if(r.metro){const a=metroNext(r,i,1,0),b=metroNext(r,i,-1,0);return <li key={r.id} className="flex items-center gap-2.5 rounded-xl bg-card2 border border-line px-2.5 py-2 text-[12px]"><LineChip r={r} small/><span className="flex-1 min-w-0 leading-tight"><b className="block truncate">{r.name}</b>{a.bus?`→ ${r.P[r.P.length-1].n} ${mins(a.dep)}`:''}{a.bus&&b.bus?' · ':''}{b.bus?`→ ${r.P[0].n} ${mins(b.dep)}`:''}{!a.bus&&!b.bus?'Sin servicio ahora':''}</span></li>;}
         const nb=nextBusAt(pubBuses,r.id,t.node);const o=nb?occ(nb.b.pax,r.cap):null;return <li key={r.id} className="flex items-center gap-2.5 rounded-xl bg-card2 border border-line px-2.5 py-2 text-[12px]"><LineChip r={r} small/><span className="flex-1 min-w-0 leading-tight"><b className="block truncate">{r.name}</b>{nb?`Unidad ${nb.b.unit} · ${mins(nb.t)}${(nb.b.delay||0)>=2?` · +${Math.round(nb.b.delay)} min de retraso`:''}`:'Fuera de servicio'}</span>{o&&<OccPill o={o} compact/>}</li>;})}
@@ -1283,7 +1329,7 @@ function SosSheet(){
         <button className="sos-hold" style={{'--p':hold*360+'deg'}} onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onKeyDown={e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();start();}}} onKeyUp={stop} aria-label="Mantén presionado para enviar la alerta SOS"><span>SOS</span></button>
         <div className="text-[12.5px] font-bold mt-2">Mantén presionado 1,5 s para enviar</div>
       </div>
-      <p className="text-[11.5px] text-muted leading-snug">Se envía tu ubicación GPS{' '}(o la de la unidad si vas a bordo), la línea y la unidad, tu nombre y perfil al centro de control de RutApp, al chofer y a tu contacto de confianza. Demostración: no se contacta a ningún servicio real.</p>
+      <p className="text-[11.5px] text-muted leading-snug">Se envía tu ubicación GPS{' '}(o la de la unidad si vas a bordo), la línea y la unidad, tu nombre y perfil al centro de control de RoutApp, al chofer y a tu contacto de confianza. Demostración: no se contacta a ningún servicio real.</p>
     </>}
   </div></div>);
 }
@@ -1345,9 +1391,10 @@ function SubHeader({title,sub,onBack,right}){
 function nearestNodeKey(lat,lng){let best='chacao',bestD=Infinity;for(const [k,n] of Object.entries(NODES)){const d=hav([lat,lng],n.ll);if(d<bestD){bestD=d;best=k;}}return best;}
 
 function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-2 pl-2.5',placeholder='Buscar cualquier lugar de Caracas o cualquiera de las 280 rutas…'}){
-  const {setTab,setVoiceOpen,here,setTrip,setRouteFilter,postgisRoutes,consolidatedRoutes,consolidatedMeta,setExtraGeoRoute,openConsolidatedRoute,locateAndGuide,setTermId,toast}=useApp();
+  const {setTab,setVoiceOpen,here,userLocation,customOrigin,setTrip,setRouteFilter,postgisRoutes,consolidatedRoutes,consolidatedMeta,setExtraGeoRoute,openConsolidatedRoute,locateAndGuide,setTermId,toast}=useApp();
   const [query,setQuery]=useState('');
   const [open,setOpen]=useState(false);
+  const [activeIdx,setActiveIdx]=useState(0);
   const {routes:unifiedRoutes,places:unifiedPlaces,loading:geoLoading,totalCatalog:unifiedTotalCatalog}=useUnifiedRouteSearch(query,{limitRoutes:8,enabled:open||query.trim().length>=2});
   const boxRef=useRef(null);
 
@@ -1385,7 +1432,7 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
     ROUTES.forEach(r=>{
       if(allRoutesMap.has(r.id))return;
       allRoutesMap.set(r.id,{
-        kind:'route',id:r.id,code:r.code,name:r.name,color:r.color,
+        kind:'route',id:r.id,code:r.code,name:r.name,color:r.color||'#2563EB',
         sub:`${MODE_LABEL[r.mode]||r.mode} · ${r.P.length} paradas · ${r.op}`,
         hay:normSearch(`${r.id} ${r.code} ${r.name} ${r.tag} ${r.op} ${r.mode} ${r.P.map(p=>p.n).join(' ')}`),
         localRoute:r,geoRoute:null
@@ -1404,10 +1451,30 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
       });
     });
     const allRoutes=[...allRoutesMap.values()];
-    const extraRoutes=tokens.length
-      ? allRoutes.filter(r=>!allRoutesMap.has(r.routeCode||r.id) || !unifiedRoutes.some(ur=>(ur.routeCode||ur.id)===(r.routeCode||r.id))).filter(r=>r.hay && tokens.every(tok=>r.hay.includes(tok)))
-      : allRoutes.filter(r=>!unifiedRoutes.some(ur=>(ur.routeCode||ur.id)===(r.routeCode||r.id)));
-    const matchedRoutes=[...(unifiedRoutes||[]), ...extraRoutes].slice(0,8);
+    const unifiedKeys=new Set((unifiedRoutes||[]).map(ur=>ur.routeCode||ur.id));
+    const extraRoutes=allRoutes
+      .filter(r=>!unifiedKeys.has(r.routeCode||r.id))
+      .filter(r=>!tokens.length||(r.hay&&tokens.every(tok=>r.hay.includes(tok))));
+    const routeScore=r=>{
+      if(!tokens.length)return 0;
+      const qn=normSearch(query);
+      const code=normSearch(r.code||r.ref||'');
+      const ref=normSearch(r.routeCode||r.id||'');
+      const name=normSearch(r.name||'');
+      let score=0;
+      if(qn&&(code===qn||ref===qn))score+=1000;
+      if(qn&&name===qn)score+=800;
+      if(qn&&(code.startsWith(qn)||ref.startsWith(qn)))score+=400;
+      if(qn&&name.startsWith(qn))score+=250;
+      if(tokens.every(tok=>code.includes(tok)||ref.includes(tok)))score+=90;
+      if(tokens.every(tok=>name.includes(tok)))score+=60;
+      return score;
+    };
+    const matchedRoutes=[...(unifiedRoutes||[]), ...extraRoutes]
+      .map(r=>({r,score:routeScore(r)}))
+      .sort((a,b)=>b.score-a.score)
+      .map(x=>x.r)
+      .slice(0,8);
 
     // 2 & 3. Ubicaciones geocodificadas en Caracas usando unifiedPlaces
     const matchedPlaces=unifiedPlaces;
@@ -1429,9 +1496,41 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
     const matchedTerms=q?TERMINALS.filter(t=>tokens.every(tok=>normSearch(`${t.name} ${t.note||''}`).includes(tok))).slice(0,3).map(t=>({kind:'terminal',id:t.id,name:t.name,sub:t.note||'Terminal terrestre'})):[];
 
     return {routes:matchedRoutes,places:matchedPlaces,nodes:matchedNodes,terms:matchedTerms,totalCatalog:unifiedTotalCatalog||allRoutes.length};
-  },[query,unifiedRoutes,unifiedPlaces,unifiedTotalCatalog,postgisRoutes]);
+  },[query,unifiedRoutes,unifiedPlaces,unifiedTotalCatalog,postgisRoutes,consolidatedRoutes]);
+
+  const flatResults=useMemo(()=>[...results.places,...results.routes,...results.nodes,...results.terms],[results]);
+  const exactIdx=useMemo(()=>{
+    const qn=normSearch(query);
+    if(!qn)return -1;
+    return flatResults.findIndex(item=>{
+      const name=normSearch(item.name||'');
+      const code=normSearch(item.code||'');
+      const ref=normSearch(item.routeCode||item.id||'');
+      return name===qn||code===qn||ref===qn;
+    });
+  },[query,flatResults]);
+  useEffect(()=>{setActiveIdx(exactIdx>=0?exactIdx:0);},[query,exactIdx]);
+  useEffect(()=>{setActiveIdx(i=>Math.max(0,Math.min(i,flatResults.length-1)));},[flatResults.length]);
+
+  const originLl=()=>{
+    if(customOrigin&&Number.isFinite(Number(customOrigin.lat))&&Number.isFinite(Number(customOrigin.lng)))return [Number(customOrigin.lat),Number(customOrigin.lng)];
+    if(userLocation&&Number.isFinite(Number(userLocation.lat))&&Number.isFinite(Number(userLocation.lng)))return [Number(userLocation.lat),Number(userLocation.lng)];
+    return NODES[here]?NODES[here].ll:null;
+  };
 
   const selectItem=item=>{
+    if(item.kind==='place'||item.kind==='node'){
+      const lat=Number(item.lat),lng=Number(item.lng);
+      const origin=originLl();
+      if(origin&&Number.isFinite(lat)&&Number.isFinite(lng)&&hav(origin,[lat,lng])<0.025){
+        toast('El origen y el destino son el mismo punto (0 m). Elige otro destino.','bad');
+        return;
+      }
+      setOpen(false);
+      setQuery(item.name);
+      locateAndGuide(lat,lng,item.name);
+      return;
+    }
     setOpen(false);
     if(item.kind==='consolidated_route'){
       openConsolidatedRoute(item.routeCode);
@@ -1451,18 +1550,15 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
       toast(`Ruta seleccionada: ${item.code} · ${item.name}`);
       return;
     }
-    if(item.kind==='place'||item.kind==='node'){
-      setQuery(item.name);
-      locateAndGuide(item.lat,item.lng,item.name);
-      return;
-    }
     if(item.kind==='terminal'){
       setTermId(item.id);
     }
   };
 
-  const firstItem=results.places[0]||results.routes[0]||results.nodes[0]||results.terms[0]||null;
+  const firstItem=flatResults[0]||null;
   const totalCount=results.routes.length+results.places.length+results.nodes.length+results.terms.length;
+  const isActive=item=>flatResults.indexOf(item)===activeIdx;
+  const rowClass=item=>'w-full flex items-center gap-2.5 p-2 rounded-xl text-left transition '+(isActive(item)?'bg-[var(--brand-soft)] ring-1 ring-[var(--brand)]':'hover:bg-[var(--card2)]');
 
   return(<div ref={boxRef} data-tour="search" className="relative flex-1 min-w-0">
     <div className={className}>
@@ -1472,7 +1568,18 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
         value={query}
         onFocus={()=>setOpen(true)}
         onChange={e=>{setQuery(e.target.value);setOpen(true);}}
-        onKeyDown={e=>{if(e.key==='Escape')setOpen(false);if(e.key==='Enter'&&firstItem){e.preventDefault();selectItem(firstItem);}}}
+        onKeyDown={e=>{
+          if(e.key==='Escape'){setOpen(false);return;}
+          if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+            e.preventDefault();
+            if(!open)setOpen(true);
+            const n=flatResults.length;
+            if(!n)return;
+            setActiveIdx(i=>e.key==='ArrowDown'?(i+1)%n:(i-1+n)%n);
+            return;
+          }
+          if(e.key==='Enter'){e.preventDefault();const item=flatResults[activeIdx]||firstItem;if(item)selectItem(item);}
+        }}
         placeholder={placeholder}
         aria-label="Buscar cualquier dirección, parada o ruta de Caracas"
         className="flex-1 min-w-0 bg-transparent border-0 outline-none text-[14px] font-semibold text-ink placeholder:text-muted"
@@ -1485,7 +1592,7 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
       {!totalCount&&!geoLoading&&<div className="p-3 text-[13px] text-muted text-center">No se encontraron coincidencias para “{query}”. También puedes hacer clic directo en cualquier punto del mapa.</div>}
       {results.places.length>0&&<>
         <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">Ubicaciones en Caracas (busca ruta más cercana + tramo a pie)</div>
-        {results.places.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-[var(--card2)] transition">
+        {results.places.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className={rowClass(item)}>
           <span className="w-7 h-7 rounded-lg grid place-items-center bg-[var(--brand-soft)] text-brand flex-none"><Ic n="MapPin" s={14}/></span>
           <span className="flex-1 min-w-0"><span className="block text-[13px] font-bold truncate">{item.name}</span><span className="block text-[11px] text-muted truncate">{item.sub}</span></span>
           <span className="text-[11px] font-bold text-brand flex-none">Guiar</span>
@@ -1493,7 +1600,7 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
       </>}
       {results.routes.length>0&&<>
         <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">{query?'Rutas registradas encontradas':`Rutas consolidadas de Caracas (${consolidatedMeta.total_rutas||results.totalCatalog})`}</div>
-        {results.routes.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-[var(--card2)] transition">
+        {results.routes.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className={rowClass(item)}>
           <span className="px-2 py-0.5 rounded-lg text-[11px] font-extrabold text-white flex-none" style={{background:item.color}}>{item.code}</span>
           <span className="flex-1 min-w-0"><span className="block text-[13px] font-bold truncate">{item.name}</span><span className="block text-[11px] text-muted truncate">{item.sub}</span></span>
           <Ic n="ChevronRight" s={15} className="text-muted flex-none"/>
@@ -1501,7 +1608,7 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
       </>}
       {results.nodes.length>0&&<>
         <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">Estaciones y nodos</div>
-        {results.nodes.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-[var(--card2)] transition">
+        {results.nodes.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className={rowClass(item)}>
           <span className="w-7 h-7 rounded-lg grid place-items-center bg-[var(--card2)] text-brand flex-none"><Ic n="Navigation" s={14}/></span>
           <span className="flex-1 min-w-0"><span className="block text-[13px] font-bold truncate">{item.name}</span><span className="block text-[11px] text-muted truncate">{item.sub}</span></span>
           <span className="text-[11px] font-bold text-brand flex-none">Ruta cercana</span>
@@ -1509,7 +1616,7 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
       </>}
       {results.terms.length>0&&<>
         <div className="px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-muted">Terminales</div>
-        {results.terms.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className="w-full flex items-center gap-2.5 p-2 rounded-xl text-left hover:bg-[var(--card2)] transition">
+        {results.terms.map(item=><button key={item.id} type="button" onClick={()=>selectItem(item)} className={rowClass(item)}>
           <span className="w-7 h-7 rounded-lg grid place-items-center bg-[var(--card2)] text-ink flex-none"><Ic n="Building2" s={14}/></span>
           <span className="flex-1 min-w-0"><span className="block text-[13px] font-bold truncate">{item.name}</span><span className="block text-[11px] text-muted truncate">{item.sub}</span></span>
         </button>)}
@@ -1551,7 +1658,7 @@ function HomeTab(){
   const tiles=[
     ['QrCode','Pagar pasaje',()=>setPayOpen(true),'pay'],
     ['Map','Planificar ruta',()=>setTab('rutas'),'rutas'],
-    ['AlertTriangle','Eventos',()=>setEventsOpen(true),'eventos'],
+    ['AlertTriangle','Contratiempos',()=>setEventsOpen(true),'eventos'],
     ['Building2','Terminales',()=>setTermId('list'),'terminales'],
     ['Wallet','Recargar',()=>{setWalletFocus('recarga');setTab('billetera');},'recarga'],
     ['Megaphone','Reportar',()=>setReportOpen(true),'reportar']
@@ -1560,10 +1667,11 @@ function HomeTab(){
   return(<div>
     <div className="hero home-hero px-5 pt-4 pb-24 mx-3 rounded-[26px]">
       <div className="flex items-center justify-between relative z-[1]">
-        <div className="flex items-center gap-2"><Logo size={34}/><span className="font-extrabold text-[17px] leading-[1.05]">RutApp</span></div>
+        <div className="flex items-center gap-2"><Logo size={34}/><span className="font-extrabold text-[17px] leading-[1.05]">RoutApp</span></div>
         <span className="flex items-center gap-2">
           <button onClick={()=>window.dispatchEvent(new Event('movi:tour'))} className="theme-btn" title="Ver guía rápida" aria-label="Ver guía rápida"><Ic n="HelpCircle" s={17}/></button>
           <ThemeToggle tour/>
+          <select aria-label="Idioma" value={lang} onChange={e=>setLang(e.target.value)} className="rounded-lg px-2 py-1 text-[11px] font-bold bg-white/15 text-white border border-white/25">{SYS_LANGS.map(([c,n])=><option key={c} value={c} className="text-ink bg-card">{n}</option>)}</select>
           <span className="chip" style={{background:'rgba(255,255,255,.16)',color:'#fff'}}><Ic n={online?'Wifi':'WifiOff'} s={12}/>{online?'En línea':'Offline'}</span>
         </span>
       </div>
@@ -1689,7 +1797,7 @@ function MetroLines(){
       <div className="flex items-center gap-2.5"><LineChip r={r}/><div className="flex-1 min-w-0"><div className="font-bold text-[13px] truncate">{r.name}</div><div className="text-[11.5px] text-muted">{r.P.length} estaciones · {r.L.toFixed(1).replace('.',',')} km · Bs. 160</div></div></div>
       <div className="flex gap-2 mt-2 flex-wrap text-[11.5px]">{open?<span className="chip soft-ok"><Ic n="Train" s={12}/>Frecuencia cada {hw} min</span>:<span className="chip soft-bad">Cerrado · primer tren 05:30</span>}<span className="text-muted self-center">Horario 05:30 – 23:00</span></div>
       {routeIncidents(r).map(inc=><span key={inc.id} className="flex items-center gap-1.5 text-[11.5px] font-semibold mt-1.5" style={{color:INC_TYPES[inc.type].color}}><Ic n={INC_TYPES[inc.type].icon} s={13}/>{INC_TYPES[inc.type].label} · {incImpact(inc,r)}</span>)}
-      {routeFilter===r.id&&<span className="block mt-2 pt-2 border-t border-line">{r.P.map((pp,ix)=>{const a=metroNext(r,ix,1,0),b=metroNext(r,ix,-1,0);return <span key={ix} className="flex items-center gap-2 text-[12px] py-0.5"><span className="w-2.5 h-2.5 rounded-full flex-none" style={{background:'#fff',border:`2.5px solid ${r.color}`}}/><span className="flex-1 min-w-0 font-semibold truncate">{pp.n}</span><span className="mono text-muted text-[11px]">{a.bus?'→'+mins(a.dep):''}{a.bus&&b.bus?' · ':''}{b.bus?'←'+mins(b.dep):''}</span></span>;})}</span>}
+      {routeFilter===r.id&&<div className="block mt-2 pt-2 border-t border-line border-l-2 border-l-brand" style={{borderLeftColor: r.color}}>{r.P.map((pp,ix)=>{const a=metroNext(r,ix,1,0),b=metroNext(r,ix,-1,0);return <div key={ix} className="grid grid-cols-[12px_1fr_auto] items-center gap-x-2 text-[11.5px] py-0.5 pl-2"><span className="w-2.5 h-2.5 rounded-full flex-none" style={{background:'#fff',border:`2px solid ${r.color}`,paddingLeft:10}}/><span className="flex-1 min-w-0 font-semibold truncate text-[11px]">{pp.n}</span></div>;})}</div>}
     </button>);})}
   </div>);
 }
@@ -1699,6 +1807,7 @@ function RoutesTab(){
   const [sec,setSec]=useState('plan');
   const [o,setO]=useState(trip?.o||here);const [d,setD]=useState(trip?.d||'mercedes');
   const [lineFilter,setLineFilter]=useState('');
+  const [opFilter,setOpFilter]=useState('todas');
   const [lineLimit,setLineLimit]=useState(35);
   useEffect(()=>{if(trip){setO(trip.o);setD(trip.d);setSec('plan');}},[trip?.o,trip?.d]);
   useEffect(()=>{if(pickedLocation||extraGeoRoute)setSec('plan');},[pickedLocation,extraGeoRoute]);
@@ -1709,13 +1818,17 @@ function RoutesTab(){
   const filteredConsolidated=useMemo(()=>{
     const q=normSearch(lineFilter);
     const list=consolidatedRoutes||[];
-    if(!q)return list;
-    const toks=q.split(/\s+/).filter(Boolean);
+    const op=(!opFilter||opFilter==='todas')?null:opFilter;
+    if(!q&&!op)return list;
+    const toks=q?q.split(/\s+/).filter(Boolean):[];
     return list.filter(r=>{
       const hay=normSearch(`${r.route_code} ${r.ref||''} ${r.name} ${r.operadora||''} ${r.parroquia||''} ${r.sentido||''} ${(r.paradas_texto||[]).join(' ')}`);
-      return toks.every(t=>hay.includes(t));
+      const matchesQ=!q||toks.every(t=>hay.includes(t));
+      const matchesOp=!op||r.operadora===op||r.modo===op||r.name.toLowerCase().includes(op.toLowerCase());
+      return matchesQ&&matchesOp;
     });
-  },[consolidatedRoutes,lineFilter]);
+  },[consolidatedRoutes,lineFilter,opFilter]);
+
 
   return(<div className="px-4 pt-2 grid gap-3.5">
     <div className="flex items-center justify-between">
@@ -1728,6 +1841,10 @@ function RoutesTab(){
       <button role="tab" aria-selected={sec==='lineas'} onClick={()=>setSec('lineas')}>Líneas ({consolidatedRoutes.length||busRoutes().length})</button>
       <button role="tab" aria-selected={sec==='metro'} onClick={()=>setSec('metro')}>Metro</button>
     </div>
+
+    {sec==='lineas'&&<div className="flex gap-2 mb-3 flex-wrap">
+      {[['todas','Todas'],['metrobus','Metrobús'],['urbana','Urbana'],['suburbana','Suburbana']].map(([v,l])=><button key={v} role="switch" aria-checked={opFilter===v} onClick={()=>setOpFilter(v)} className={'flex-1 rounded-xl border p-2 text-[11px] font-semibold text-center '+(opFilter===v?'border-brand bg-soft text-brand':'border-line bg-card2 text-muted')} style={{minWidth:72}}>{l}</button>)}
+    </div>}
 
     {sec==='plan'&&<>
       <TripPlannerPanel userLocation={userLocation} onRefreshUserGps={locateUserGps} customOrigin={customOrigin} setCustomOrigin={setCustomOrigin} pickedLocation={pickedLocation} nearestState={nearestState} matches={matches} activeNearest={activeNearest} liveUnits={liveUnits} onLocateAndGuide={locateAndGuide} onClearNearest={clearNearest} onSelectNearestMatch={selectNearestMatch} pickupRequest={pickupRequest} onRequestPickup={requestPickup} onCancelPickup={cancelPickup} consolidatedMeta={consolidatedMeta} toast={toast}/>
@@ -1832,6 +1949,7 @@ function Countdown({exp,total=30}){const [now,setNow]=useState(Date.now());useEf
 function PaySheet(){
   const {user,token,genToken,setPayOpen,buses,kitId,lastReceipt,online,toast}=useApp();
   const [copied,setCopied]=useState(false);
+  const [camOpen,setCamOpen]=useState(false);
   const kit=buses.find(b=>b.id===kitId);const r=(kit&&RM[kit.r])||RM.R1;const ep=effProfile(user);const fare=FARES[r.mode][ep];
   const rc=token&&token.status==='used'?lastReceipt:null;
   const copyMunc2=async()=>{
@@ -1873,6 +1991,9 @@ function PaySheet(){
         <Ic n={copied?'CheckCircle2':'Copy'} s={15}/>
         {copied?'Token MUNC2 copiado':'Copiar token MUNC2 (prueba)'}
       </button>
+      <button type="button" onClick={()=>{const q=qrcode(0,'M');q.addData(token?.data||'');q.make();const svg=q.createSvgTag({cellSize:6,margin:2,scalable:true});const blob=new Blob([svg],{type:'image/svg+xml'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='routapp-pase-qr.svg';a.click();URL.revokeObjectURL(url);}} className="btn-ghost py-2.5 px-3 flex items-center justify-center gap-2 text-[12.5px] font-bold"><Ic n="Download" s={15}/>Descargar QR</button>
+      <button type="button" onClick={()=>setCamOpen(true)} className="btn-ghost py-2.5 px-3 flex items-center justify-center gap-2 text-[12.5px] font-bold"><Ic n="Camera" s={15}/>Escanear QR con cámara</button>
+      {camOpen&&<CameraQrScanner title="Escanear código QR de unidad" onClose={()=>setCamOpen(false)} onScan={(raw)=>{setCamOpen(false);if(toast)toast('Código QR leído: '+String(raw).slice(0,28),'ok');}}/>}
       <p className="text-[12px] text-muted">Muestra este QR al lector físico HID de la unidad (o pulsa “Escanear QR activo” en Kit Bus).</p>
     </div>
     :<Receipt rc={rc} token={token}/>}
@@ -1890,13 +2011,25 @@ function Receipt({rc,token}){const {setPayOpen,genToken,setRideOpen}=useApp();if
 
 // ----- Asistente de voz -----
 function VoiceSheet(){
-  const {setVoiceOpen,voiceQuery,setTab,here,liveUnits,consolidatedRoutes}=useApp();
-  const contextSummary = `Ubicación actual: ${NODES[here]?.n || here} | Unidades GPS en vivo: ${liveUnits?.length || 0} | Rutas consolidadas: ${consolidatedRoutes?.length || 0}`;
+  const {lang,setLang,setVoiceOpen,voiceQuery,setTab,setPayOpen,setEventsOpen,setTermId,here,liveUnits,consolidatedRoutes}=useApp();
+  const contextSummary = `Idioma: ${lang} | Ubicación actual: ${NODES[here]?.n || here} | Unidades GPS en vivo: ${liveUnits?.length || 0} | Rutas consolidadas: ${consolidatedRoutes?.length || 0}`;
   const handleCommand = (command, data) => {
     if (command === 'query' && data) {
       voiceQuery(data);
     } else if (command === 'openTab' && data) {
       setTab(data);
+    } else if (command === 'openPay' && data) {
+      setVoiceOpen(false);
+      setPayOpen(true);
+    } else if (command === 'openContratiempos' && data) {
+      setVoiceOpen(false);
+      setEventsOpen(true);
+    } else if (command === 'openTerminales' && data) {
+      setVoiceOpen(false);
+      setTermId('list');
+    } else if (command === 'openTour' && data) {
+      setVoiceOpen(false);
+      window.dispatchEvent(new Event('movi:tour'));
     }
   };
   return <LauraParadaExperience isOpen={true} onClose={() => setVoiceOpen(false)} contextSummary={contextSummary} onCommand={handleCommand} />;
@@ -1905,7 +2038,7 @@ function VoiceSheet(){
 // ----- Billetera -----
 const BANKS=['Banesco','Mercantil','Banco de Venezuela','BBVA Provincial','BNC'];
 function WalletTab(){
-  const {user,setUser,online,setPayOpen,toast,walletFocus,setWalletFocus}=useApp();
+  const {user,setUser,online,setPayOpen,toast,walletFocus,setWalletFocus,bcvRate}=useApp();
   const ep=effProfile(user);
   const [sub,setSub]=useState(null);
   const [bank,setBank]=useState(BANKS[0]);const [amt,setAmt]=useState(1000);const [busy,setBusy]=useState(false);const [linking,setLinking]=useState(false);
@@ -1923,9 +2056,13 @@ function WalletTab(){
     <section className="card p-4 grid gap-3">
       <div className="flex items-center gap-2"><Ic n="Smartphone" s={18} className="text-brand"/><h3 className="font-extrabold">Datos de la recarga</h3>{!online&&<span className="chip ml-auto" style={{background:'var(--orange-soft)',color:'var(--orange)'}}>Requiere 4G</span>}</div>
       <label htmlFor="w-bank" className="grid gap-1 text-[12px] font-semibold">Banco emisor<select id="w-bank" value={bank} onChange={e=>setBank(e.target.value)} className="px-3 py-2.5 rounded-xl border border-line bg-card2 text-[14px] font-medium">{BANKS.map(b=><option key={b}>{b}</option>)}</select></label>
-      <div className="grid gap-1 text-[12px] font-semibold">Monto en bolívares<div className="grid grid-cols-4 gap-2">{[500,1000,2300,5000].map(v=><button key={v} onClick={()=>setAmt(v)} aria-pressed={amt===v} className={'py-2 rounded-xl border text-[13px] font-bold num '+(amt===v?'border-brand bg-soft text-brand':'border-line bg-card2')}>{nf0.format(v)}</button>)}</div></div>
-      <div className="text-[12px] text-muted num">Pagas {fmtBs(amt)} (≈ {fmtUsd(amt/BCV)}) a RutApp · 0102 · J-50123456-7 · tel. 0414-000 0000</div>
-      <button className="btn-brand py-3 flex items-center justify-center gap-2" onClick={recharge} disabled={busy||!online}>{busy?<><Ic n="RefreshCw" s={16} className="animate-spin"/>Confirmando con el banco…</>:<>Confirmar recarga</>}</button>
+      <div className="grid gap-1 text-[12px] font-semibold">Monto en bolívares
+        <div className="grid grid-cols-4 gap-2">
+          {[500,1000,2300,5000].map(v=><button key={v} onClick={()=>setAmt(v)} aria-pressed={amt===v} className={'py-2 rounded-xl border text-[13px] font-bold num '+(amt===v?'border-brand bg-soft text-brand':'border-line bg-card2')}>{nf0.format(v)}</button>)}</div>
+        <input type="number" min="100" max="500000" step="50" value={amt} onChange={e=>setAmt(Math.max(0, Number(e.target.value)))} className="col-span-2 py-2 rounded-xl border border-line bg-card2 text-[13px] font-bold num w-full focus:outline-none focus:ring-2 focus:ring-brand" style={{borderColor:Number.isFinite(amt)&&amt>=100?'var(--brand)':'var(--line)'}}/>
+      </div>
+      <div className="text-[12px] text-muted num">Banco destino: Banco de Venezuela <br/>RIF: J-50123456-7 <br/>Teléfono: 0414-000 0000 <br/>Monto a transferir: {fmtBs(amt)} · equivalente en USD: {Number.isFinite(bcvRate) && amt>0 ? fmtUsd(amt/bcvRate) : '—'} <br/>Saldo después: {fmtBs(user.balance+amt)}</div>
+      <button className="btn-brand py-3 flex items-center justify-center gap-2" onClick={recharge} disabled={busy||!online||!Number.isFinite(amt)||amt<100}>{busy?<><Ic n="RefreshCw" s={16} className="animate-spin"/>Confirmando con el banco…</>:<>Confirmar recarga</>}</button>
     </section>
   </div>);
 
@@ -1933,7 +2070,7 @@ function WalletTab(){
     <SubHeader title="Tarjeta física NFC" sub={user.nfc.linked?'Vinculada':'Sin vincular'} onBack={()=>setSub(null)}/>
     <section className="card p-4 grid gap-3">
       <div className="rounded-2xl p-4 text-white relative overflow-hidden" style={{background:'linear-gradient(135deg,#0A2A4A,#1D6FE8)',aspectRatio:'1.7',maxWidth:'100%'}}>
-        <div className="flex justify-between"><span className="font-extrabold">RutApp</span><Ic n="Nfc" s={22}/></div>
+        <div className="flex justify-between"><span className="font-extrabold">RoutApp</span><Ic n="Nfc" s={22}/></div>
         <div className="absolute left-4 bottom-4 right-4"><div className="mono text-[13px] tracking-wider">{user.nfc.linked?user.nfc.uid:'••:••:••:••:••:••'}</div><div className="flex justify-between text-[11px] opacity-85 mt-1"><span>{user.name}</span><span>{PROFILES[ep].label}</span></div></div>
         <div className="absolute w-9 h-7 rounded-md left-4 top-12" style={{background:'linear-gradient(135deg,#F6D98A,#C9A04A)'}}/>
       </div>
@@ -2035,19 +2172,46 @@ function ProfileTab(){
     <section className="card p-4 grid gap-3">
       <ThemeToggle variant="switch"/>
       <TourReplay/>
+      <select aria-label="Idioma" value={lang} onChange={e=>setLang(e.target.value)} className="select-select select-bordered w-full rounded-xl py-2 px-3 text-[12px] font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-brand">
+        {SYS_LANGS.map(([c,n])=><option key={c} value={c}>{n}</option>)}
+      </select>
     </section>
   </div>);
+
+  if(sub==='datos')return(<div className="px-4 pt-2 grid gap-4">
+    <SubHeader title="Editar datos de perfil" sub="Actualizar phone, sexo, edad y trusted" onBack={()=>setSub(null)}/>
+    <section className="card p-4 grid gap-3">
+      <div className="grid grid-cols-2 gap-3">
+        <Field id="p-phone" label="Teléfono"><input id="p-phone" type="tel" inputMode="tel" value={user.phone || ''} onChange={e=>setUser(u=>({...u,phone:e.target.value.replace(/\D/g,'').slice(0,11)}))} className={FIELD}/></Field>
+        <Field id="p-sexo" label="Sexo"><select id="p-sexo" value={user.sexo} onChange={e=>setUser(u=>({...u,sexo:e.target.value}))} className={FIELD}><option value="">Seleccione</option><option value="F">Femenino</option><option value="M">Masculino</option></select></Field>
+        <Field id="p-edad" label="Edad"><input id="p-edad" inputMode="numeric" value={user.edad ? String(user.edad) : ''} onChange={e=>setUser(u=>({...u,edad:parseInt(e.target.value,10)||0}))} className={FIELD}/></Field>
+        <Field id="p-trusted" label="Trusted"><input id="p-trusted" value={user.trusted || ''} onChange={e=>setUser(u=>({...u,trusted:e.target.value}))} className={FIELD}/></Field>
+      </div>
+      <div className="text-[12px] text-muted mt-3">Los cambios se guardan automáticamente. <span className="font-semibold text-brand">trusted</span> es el contacto de emergencia para alertas SOS.</div>
+      <button className="btn-brand py-3 w-full" onClick={()=>setSub(null)}>Guardar cambios</button>
+    </section>
+  </div>);
+
+  // Determina qué datos del perfil mostrar en la tarjeta superior
+  const perfilData = user.sexo && user.edad !== null
+    ? <div className="text-[12.5px] text-muted">{user.cedula} · {user.sexo==='F'?'Mujer':'Hombre'}, {user.edad} años</div>
+    : <div className="text-[12.5px] text-muted">{user.email} · Rol: {user.rol || 'pasajero'}</div>;
 
   return(<div className="px-4 pt-2 grid gap-4">
     <h2 className="text-[19px] font-extrabold">Perfil</h2>
     <div className="card p-4 flex items-center gap-3.5"><span className="w-14 h-14 rounded-2xl grid place-items-center text-white text-[20px] font-extrabold flex-none" style={{background:'linear-gradient(135deg,var(--brand),var(--brand-deep))'}}>{user.name.split(' ').map(s=>s[0]).slice(0,2).join('')}</span>
-      <div className="min-w-0 flex-1"><div className="font-extrabold text-[16px] truncate">{user.name}</div><div className="text-[12.5px] text-muted">{user.cedula} · {user.sexo==='F'?'Mujer':'Hombre'}, {user.edad} años</div><div className="flex gap-1.5 mt-1.5 flex-wrap"><span className="chip bg-soft text-brand"><Ic n={PROFILES[user.profile].icon} s={12}/>{PROFILES[user.profile].label}</span><span className={'chip '+vchip[0]}><Ic n={vchip[2]} s={12}/>{vchip[1]}</span></div></div></div>
+      <div className="min-w-0 flex-1"><div className="font-extrabold text-[16px] truncate">{user.name}</div>{perfilData}<div className="flex gap-1.5 mt-1.5 flex-wrap"><span className="chip bg-soft text-brand"><Ic n={PROFILES[user.profile].icon} s={12}/>{PROFILES[user.profile].label}</span><span className={'chip '+vchip[0]}><Ic n={vchip[2]} s={12}/>{vchip[1]}</span></div></div></div>
 
     <div className="lbl">Configuración de cuenta</div>
     <div className="menu-list">
       <button onClick={()=>setSub('tarifa')} className="menu-row">
         <span className="menu-ic"><Ic n={PROFILES[user.profile].icon} s={20}/></span>
         <span className="flex-1 min-w-0"><span className="block font-extrabold text-[14px]">Verificación de perfil de tarifa</span><span className="block text-[12px] text-muted truncate">{PROFILES[user.profile].label} · {vchip[1]}</span></span>
+        <Ic n="ChevronRight" s={18} className="text-muted"/>
+      </button>
+      <button onClick={()=>setSub('datos')} className="menu-row">
+        <span className="menu-ic"><Ic n="Settings" s={20}/></span>
+        <span className="flex-1 min-w-0"><span className="block font-extrabold text-[14px]">Editar datos de perfil</span><span className="block text-[12px] text-muted truncate">Actualizar phone, sexo, edad y trusted</span></span>
         <Ic n="ChevronRight" s={18} className="text-muted"/>
       </button>
       <button onClick={()=>setSub('seguridad')} className="menu-row">
@@ -2202,7 +2366,8 @@ function UnitBar(){
 }
 
 function ValidatorPanel(){
-  const {valid,validate,usedTokens,token,user,buses,kitId}=useApp();
+  const {valid,validate,usedTokens,token,user,buses,kitId,toast}=useApp();
+  const [camOpen,setCamOpen]=useState(false);
   const b=buses.find(x=>x.id===kitId)||{unit:'U-01',r:'R1'};const r=RM[b.r]||RM.R1;
   const st=valid.state;
   return(<section data-tour="drv-val" className="card p-4 md:p-5 grid gap-4 content-start">
@@ -2219,7 +2384,9 @@ function ValidatorPanel(){
     <div className="grid sm:grid-cols-2 gap-2">
       <button className="btn-brand py-3 flex items-center justify-center gap-2" onClick={()=>validate('qr')} disabled={st==='busy'}><Ic n="QrCode" s={17}/>Escanear QR activo del pasajero</button>
       <button className="py-3 rounded-2xl font-bold flex items-center justify-center gap-2 text-white" style={{background:'var(--blue)'}} onClick={()=>validate('nfc')} disabled={st==='busy'}><Ic n="Nfc" s={17}/>Acercar tarjeta NFC</button>
+      <button className="btn-ghost py-3 flex items-center justify-center gap-2" onClick={()=>setCamOpen(true)} disabled={st==='busy'}><Ic n="Camera" s={17}/>Escanear con cámara</button>
     </div>
+    <CameraQrScanner title="Escanear código QR de unidad" onClose={()=>setCamOpen(false)} onScan={(raw)=>{setCamOpen(false);validate('qr',raw)}}/>
     <dl className="grid grid-cols-2 gap-2 text-[12px]">
       <div className="rounded-xl bg-card2 border border-line p-2.5"><dt className="text-muted">QR en el teléfono</dt><dd className="font-bold">{!token?'Sin generar':token.status==='active'?<span style={{color:'var(--ok-ink)'}}>Activo · {Math.max(0,Math.ceil((token.exp-Date.now())/1000))} s</span>:token.status==='used'?'Usado':'Expirado'}</dd></div>
       <div className="rounded-xl bg-card2 border border-line p-2.5"><dt className="text-muted">Tarjeta NFC</dt><dd className="font-bold">{user.nfc.linked?<span className="mono">{user.nfc.uid.slice(0,8)}…</span>:'No vinculada'}</dd></div>
@@ -2302,7 +2469,7 @@ const TOUR_PAX_KEY='movi_tour_pax_v2',TOUR_DRV_KEY='movi_tour_drv_v2';
 const TOUR_PAX=[
   {sel:['[data-tour="search"]'],ic:'Search',title:'Buscador inteligente y voz',text:'Escribe tu destino o toca el micrófono para planificar tu ruta por Caracas (superficie + Metro), incluso sin conexión.'},
   {sel:['[data-tour="pay"]'],ic:'QrCode',title:'Pagar pasaje con QR',text:'Genera tu código QR cifrado aquí para validar tu pasaje en menos de 1 segundo, sin necesitar internet.'},
-  {sel:['[data-tour="eventos"]'],ic:'AlertTriangle',title:'Eventos y alertas viales',text:'Consulta en vivo alertas de tráfico, lluvia, desvíos y el estado de las líneas del Metro.'},
+  {sel:['[data-tour="eventos"]'],ic:'AlertTriangle',title:'Contratiempos y alertas viales',text:'Consulta en vivo alertas de tráfico, lluvia, desvíos y el estado de las líneas del Metro.'},
   {sel:['[data-tour="reportar"]','[data-tour="terminales"]'],ic:'Megaphone',title:'Reportes y terminales',text:'Reporta incidencias en la vía o consulta salidas desde los terminales de la ciudad.'},
   {sel:['[data-tour="aforo"]'],ic:'Users',title:'Aforo en vivo',text:'Mira cuántos asientos libres y preferenciales trae la próxima unidad antes de que llegue a tu parada.'},
   {sel:['[data-tour="voice-fab"]'],ic:'Mic',title:'Habla y viaja',text:'Toca este botón azul para pedir tu ruta hablando de forma rápida y accesible.'},
@@ -2377,7 +2544,7 @@ function TourReplay(){
 }
 
 const HINTS={
-  inicio:['Sparkles','Bienvenido a RutApp','Consulta tu saldo, el aforo en vivo y paga tu pasaje con QR desde aquí.'],
+  inicio:['Sparkles','Bienvenido a RoutApp','Consulta tu saldo, el aforo en vivo y paga tu pasaje con QR desde aquí.'],
   rutas:['Map','Planifica tu viaje','Elige origen y destino o usa tu voz para calcular la mejor ruta combinando superficie y Metro, incluso sin conexión.'],
   billetera:['Wallet','Tu billetera digital','Consulta tu saldo en bolívares/USD, recarga al instante por Pago Móvil C2B y vincula tu tarjeta física NFC.'],
   perfil:['User','Tu perfil y ajustes','Verifica tu perfil de tarifa de Gaceta, bloquea tu billetera, cambia el tema claro/oscuro o repite la guía.'],
@@ -2425,7 +2592,7 @@ function DesktopDash(){
   const {tab,setTab,user,setPayOpen,setVoiceOpen,setEventsOpen,setTermId,setWalletFocus}=useApp();
   const cur=tab==='billetera'||tab==='perfil'?tab:'rutas';
   const panes=[['rutas','Planificador'],['billetera','Billetera'],['perfil','Perfil']];
-  const quick=[['QrCode','Pagar pasaje',()=>setPayOpen(true),'pay',true],['Map','Rutas',()=>setTab('rutas')],['Wallet','Recargas',()=>{setWalletFocus('recarga');setTab('billetera');}],['Nfc','Tarjeta NFC',()=>{setWalletFocus('nfc');setTab('billetera');}],['User','Mi perfil',()=>setTab('perfil')],['AlertTriangle','Eventos',()=>setEventsOpen(true),'eventos'],['Building2','Terminales',()=>setTermId('list'),'terminales']];
+  const quick=[['QrCode','Pagar pasaje',()=>setPayOpen(true),'pay',true],['Map','Rutas',()=>setTab('rutas')],['Wallet','Recargas',()=>{setWalletFocus('recarga');setTab('billetera');}],['Nfc','Tarjeta NFC',()=>{setWalletFocus('nfc');setTab('billetera');}],['User','Mi perfil',()=>setTab('perfil')],['AlertTriangle','Contratiempos',()=>setEventsOpen(true),'eventos'],['Building2','Terminales',()=>setTermId('list'),'terminales']];
   return(<div className="dash">
     <section className="card glow dash-top">
       <div className="min-w-0"><h2 className="text-[22px] font-extrabold leading-tight">¡Hola, {user.name.split(' ')[0]}!</h2><p className="text-muted text-[13.5px]">¿A dónde te movemos hoy?</p></div>
@@ -2467,7 +2634,26 @@ function resolveUnifiedAuth(authUser,isMobile){
   return{
     session:{role:isDriver?'conductor':rol==='admin'?'admin':'pasajero',correo:authUser.correo},
     view:isDriver?'conductor':'panel',
-    user:{...DEMO_PAX[0],id:authUser.id||'auth',name:fullName,nombres:authUser.nombres||'',apellidos:authUser.apellidos||'',rol,cedula:authUser.cedula?'V-'+authUser.cedula:DEMO_PAX[0].cedula,email:authUser.correo,profile,verif:'ok'},
+    user:{
+      id: authUser.id || 'auth',
+      name: fullName,
+      nombres: authUser.nombres || '',
+      apellidos: authUser.apellidos || '',
+      rol,
+      cedula: authUser.cedula ? 'V-' + authUser.cedula : '',
+      email: authUser.correo || '',
+      phone: authUser.telefono || '',
+      sexo: authUser.sexo || '',
+      edad: authUser.edad || null,
+      profile,
+      verif: 'ok',
+      balance: 2500,
+      wallet: 'RT-' + (authUser.cedula || '0000'),
+      nfc: { linked: false, uid: '' },
+      history: [],
+      locked: false,
+      trusted: authUser.trusted || ''
+    },
     driver:{name:fullName,cedula:authUser.cedula?'V-'+authUser.cedula:DEMO_DRIVER.cedula,turno:DEMO_DRIVER.turno}
   };
 }
@@ -2549,6 +2735,8 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
   },[]);
   const [voiceResult,setVoiceResult]=useState(null);
   const [speakOn,setSpeakOn]=useState(true);
+  const [lang,setLangS]=useState(()=>{try{return localStorage.getItem('movi_lang')||'es';}catch{return 'es';}});
+  const setLang=useCallback(l=>{setLangS(l);try{localStorage.setItem('movi_lang',l);}catch{}if(typeof document!=='undefined')document.documentElement.lang=l;},[]);
   const [token,setTokenS]=useState(null);
   const [usedTokens,setUsed]=useState([]);
   const [lastReceipt,setLastReceipt]=useState(null);
@@ -2579,7 +2767,7 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
 
   // temporizador ligero sin simulación de buses (solo expiración de QR y agenda)
   useEffect(()=>{const id=setInterval(()=>{
-    const tk=tokenRef.current;if(tk&&tk.status==='active'&&Date.now()>tk.exp){setToken({...tk,status:'expired'});}
+    const tk=tokenRef.current;if(tk&&tk.status==='active'&&Date.now()>tk.exp){const shouldRefund=Boolean(tk.prepaid&&!tk.refunded&&tk.fare>0);if(shouldRefund){setUser(x=>({...x,balance:x.balance+tk.fare,history:[{ts:Date.now(),amount:tk.fare,desc:'Reembolso pase QR expirado',kind:'in'},...x.history]}));}setToken({...tk,status:'expired',refunded:tk.refunded||shouldRefund});};
   },1000);return()=>clearInterval(id);},[]);
 
   const clearNearest=useCallback(()=>{
@@ -2648,32 +2836,33 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
 
   const toggleOnline=()=>{const v=!online;setOnline(v);if(v){setPub(busesRef.current);setPubTs(Date.now());toast('Conexión 4G restablecida. Publicando ocupación y sincronizando lote…','ok');setTimeout(()=>syncRef.current(true),1200);}else toast('Modo Offline-First Edge: QR, ruteo y validación siguen funcionando');};
 
-  const genToken=()=>{const u=R.current.user;if(u.locked){toast('Billetera bloqueada','bad');return;}ctrRef.current+=1;const t=makeToken(u,ctrRef.current);setToken(t);setLastReceipt(null);setPayOpen(true);};
+  const genToken=()=>{const u=R.current.user;if(u.locked){toast('Billetera bloqueada','bad');return;}const kit=busesRef.current.find(x=>x.id===R.current.kitId)||{id:'U-01',unit:'U-01',r:'R1'};const r=(kit&&RM[kit.r])||RM.R1;const ep=effProfile(u);const fare=FARES[r.mode][ep];if(u.balance<fare){toast(`Saldo insuficiente: necesitas ${fmtBs(fare)}, tienes ${fmtBs(u.balance)}`,'bad');return;}ctrRef.current+=1;const ts=Date.now();const txId=uid('TX-');const nb=u.balance-fare;setUser(x=>({...x,balance:nb,history:[{ts,amount:-fare,desc:`Pase QR emitido · ${r.code}`,kind:'out'},...x.history]}));const t={...makeToken(u,ctrRef.current),prepaid:true,fare,route:r.id};setToken(t);setLastReceipt(null);setPayOpen(true);};
 
-  const validate=(method)=>{
+  const validate=(method,scannedRaw)=>{
     if(valid.state==='busy')return;clearTimeout(validTimer.current);
     setValid({state:'busy',method});
     const ms=170+Math.random()*450;
     setTimeout(()=>{
       const u=R.current.user;const b=busesRef.current.find(x=>x.id===R.current.kitId)||{id:'U-01',unit:'U-01',r:'R1'};const r=RM[b.r]||RM.R1;const ep=effProfile(u);
       const reject=(title,sub)=>{setValid({state:'bad',title,sub,ms,method});beep(false);validTimer.current=setTimeout(()=>setValid({state:'idle'}),4200);};
-      let tk=null;
+      let tk=tokenRef.current;
+      let alreadyPaid=false;
       if(method==='qr'){
-        tk=tokenRef.current;
         if(!tk)return reject('SIN CÓDIGO','El pasajero no tiene un QR activo. Debe tocar “Pagar pasaje”.');
-        if(tk.status==='used'||R.current.usedTokens.includes(tk.id))return reject('TOKEN YA USADO','Anti-doble gasto: el código figura en la lista local de tokens usados.');
+        if(R.current.usedTokens.includes(tk.id))return reject('TOKEN YA USADO','Anti-doble gasto: el código figura en la lista local de tokens usados.');
         if(tk.status==='expired'||Date.now()>tk.exp){if(tk.status!=='expired')setToken({...tk,status:'expired'});return reject('QR VENCIDO','El código superó los 30 s. El pasajero debe generar uno nuevo.');}
-        if(!verifyToken(tk))return reject('FIRMA INVÁLIDA','El token no fue firmado por una billetera RutApp.');
+        if(!verifyToken(tk))return reject('FIRMA INVÁLIDA','El token no fue firmado por una billetera RoutApp.');
+        alreadyPaid=Boolean(tk&&tk.prepaid&&!tk.refunded);
       } else {
         if(!u.nfc.linked)return reject('TARJETA NO VINCULADA','Vincula una tarjeta física NFC en Billetera.');
       }
       if(u.locked)return reject('BILLETERA BLOQUEADA','El titular bloqueó esta billetera.');
       const fare=FARES[r.mode][ep];
-      if(u.balance<fare)return reject('SALDO INSUFICIENTE',`Saldo ${fmtBs(u.balance)} · tarifa ${fmtBs(fare)}.`);
-      const ts=Date.now();const txId=uid('TX-');const nb=u.balance-fare;
+      if(!(method==='qr'&&alreadyPaid)){if(u.balance<fare)return reject('SALDO INSUFICIENTE',`Saldo ${fmtBs(u.balance)} · tarifa ${fmtBs(fare)}.`);}
+      const ts=Date.now();const txId=uid('TX-');const nb=method==='qr'&&alreadyPaid?u.balance:u.balance-fare;
       const tx={id:txId,ts,method:method==='qr'?'QR':'NFC',profile:ep,fare,unit:b.unit,route:r.id,token:method==='qr'?tk.id:u.nfc.uid,who:u.name,synced:false,me:true};
-      setUser(x=>({...x,balance:x.balance-fare,history:[{ts,amount:-fare,desc:`Pasaje ${r.code} · Unidad ${b.unit} · ${tx.method}`,kind:'out'},...x.history]}));
-      const rc={...tx,balance:nb};setLastReceipt(rc);
+      if(!(method==='qr'&&alreadyPaid)){setUser(x=>({...x,balance:nb,history:[{ts,amount:-fare,desc:`Pasaje ${r.code} · Unidad ${b.unit} · ${tx.method}`,kind:'out'},...x.history]}));}
+      setLastReceipt({id:txId,ts,method,profile:ep,fare,unit:b.unit,route:r.id,token:tx.token,who:u.name,synced:false,me:true,balance:nb});
       if(method==='qr'){setToken({...tk,status:'used',usedAt:ts});setUsed(us=>[tk.id,...us]);}
       setRide({busId:b.id,req:null,dest:null,start:ts,status:'onboard'});
       const next=busesRef.current.map(x=>x.id===b.id?{...x,pax:x.pax+1,load:x.load+rnd(66,74),comp:{...x.comp,[ep]:(x.comp[ep]||0)+1},din:x.din.map((v,i)=>i===0?v+1:v)}:x);commitBuses(next);
@@ -2702,7 +2891,7 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
     const s={id:uid('SOS-'),type,label:lab,silent,ts,ll,place,busId,unit,route,user:u.name,profile:PROFILES[effProfile(u)].label,status:'active',steps:[{ts,t:'Alerta enviada con tu ubicación GPS'+(busId?', la unidad y la línea':'')}]};
     setSos(s);sosTimers.current.forEach(clearTimeout);sosTimers.current=[];
     const add=(ms,t)=>sosTimers.current.push(setTimeout(()=>setSos(x=>x&&x.id===s.id&&x.status==='active'?{...x,steps:[...x.steps,{ts:Date.now(),t}]}:x),ms));
-    add(1500,'El centro de control RutApp recibió la alerta');if(busId)add(2600,`El chofer de la Unidad ${unit} fue notificado en su tablero`);
+    add(1500,'El centro de control RoutApp recibió la alerta');if(busId)add(2600,`El chofer de la Unidad ${unit} fue notificado en su tablero`);
     add(4000,`Contacto de confianza avisado por SMS: ${u.trusted||'Familiar · 0414-555 0199'}`);
     add(5500,type==='medica'?'Caso escalado a VEN 911 · ambulancia solicitada':'Caso escalado a VEN 911 · patrulla más cercana alertada');
     if(!silent)beep(false);toast(silent?'Alerta silenciosa enviada':'Alerta SOS enviada','bad');};
@@ -2786,7 +2975,7 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
 
   useEffect(()=>{document.documentElement.classList.toggle('is-native',mobile);return()=>{document.documentElement.classList.remove('is-native');};},[mobile]);
   useEffect(()=>{if(mobile&&(view==='split'||view==='panel'))setView('pasajero');},[mobile,view]);
-  const ctx={wxV,eventsOpen,setEventsOpen,termId,setTermId,reportOpen,setReportOpen,submitReport,votes,vote,sosOpen,setSosOpen,sos,sendSOS,ackSOS,sosHelp,closeSOS,incV,autoInc,setAutoInc,reportIncident,toggleRain,resolveInc,ride,rideOpen,setRideOpen,requestStop,cancelStop,setRideDest,endRide,clockV,setClock,mobile,prio:prio&&!prio.dismissed?prio:null,requestPriority,cancelPriority,resolvePriority,dismissPriority,compliance,session,view,setView,online,toggleOnline,bcvRate,user,setUser,driver,tab,setTab,payOpen,setPayOpen,voiceOpen,setVoiceOpen,walletFocus,setWalletFocus,here,setHere,trip,setTrip,runPlan,routeFilter,setRouteFilter,postgisRoutes,consolidatedRoutes,consolidatedMeta,extraGeoRoute,setExtraGeoRoute,openConsolidatedRoute,pickedLocation,nearestState,locateAndGuide,clearNearest,selectNearestMatch,voiceResult,voiceQuery,speakOn,setSpeakOn,token,genToken,usedTokens,lastReceipt,buses,pubBuses,pubTs,kitId,setKitId,peak,valid,validate,batch,syncBatch:()=>syncBatch(false),syncing,settled,toast,loginPassenger,loginDriver,registerPassenger,logout,liveUnits,gpsLastSyncAt,gpsError,refreshLiveGps,onlyLiveGps,setOnlyLiveGps,liveCenterReq,focusLiveUnit,userLocation,locateUserGps,customOrigin,setCustomOrigin,pickupRequest,requestPickup,cancelPickup};
+  const ctx={wxV,eventsOpen,setEventsOpen,termId,setTermId,reportOpen,setReportOpen,submitReport,votes,vote,sosOpen,setSosOpen,sos,sendSOS,ackSOS,sosHelp,closeSOS,incV,autoInc,setAutoInc,reportIncident,toggleRain,resolveInc,ride,rideOpen,setRideOpen,requestStop,cancelStop,setRideDest,endRide,clockV,setClock,mobile,prio:prio&&!prio.dismissed?prio:null,requestPriority,cancelPriority,resolvePriority,dismissPriority,compliance,session,view,setView,online,toggleOnline,bcvRate,user,setUser,driver,tab,setTab,payOpen,setPayOpen,voiceOpen,setVoiceOpen,walletFocus,setWalletFocus,here,setHere,trip,setTrip,runPlan,routeFilter,setRouteFilter,postgisRoutes,consolidatedRoutes,consolidatedMeta,extraGeoRoute,setExtraGeoRoute,openConsolidatedRoute,pickedLocation,nearestState,locateAndGuide,clearNearest,selectNearestMatch,voiceResult,voiceQuery,speakOn,setSpeakOn,token,genToken,usedTokens,lastReceipt,buses,pubBuses,pubTs,kitId,setKitId,peak,valid,validate,batch,syncBatch:()=>syncBatch(false),syncing,settled,toast,loginPassenger,loginDriver,registerPassenger,logout,liveUnits,gpsLastSyncAt,gpsError,refreshLiveGps,onlyLiveGps,setOnlyLiveGps,liveCenterReq,focusLiveUnit,userLocation,locateUserGps,customOrigin,setCustomOrigin,pickupRequest,requestPickup,cancelPickup,lang,setLang};
 
   if(mobile)return(<AppCtx.Provider value={ctx}>
     <div className="sistema-avila-backdrop" aria-hidden="true"><img src="/parada/assets/avila.webp" alt="" /></div><AmbientBackground />

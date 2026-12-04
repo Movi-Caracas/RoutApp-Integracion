@@ -4,7 +4,7 @@
  */
 
 export type Surface = 'sistema' | 'parada';
-export type UserRole = 'pasajero' | 'conductor' | 'admin' | 'parada' | 'estudiante' | 'docente';
+export type UserRole = 'pasajero' | 'conductor' | 'admin' | 'parada' | 'estudiante';
 export type RedirectTarget = '/parada' | '/sistema' | '/login';
 export type ChatSource = 'intent-local' | 'ollama-local' | 'ollama-cloud';
 export type OccupancyLevel = 'low' | 'medium' | 'high' | 'critical';

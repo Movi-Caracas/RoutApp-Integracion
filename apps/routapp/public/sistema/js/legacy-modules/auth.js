@@ -10,7 +10,7 @@
   const ACCOUNTS_KEY = 'movi_accounts';
   const DRIVER_SESSION_KEY = 'movi_driver_session';
   const PBKDF2_ITERATIONS = 100000;
-  const PUBLIC_ROLES = new Set(['estudiante', 'docente', 'passenger', 'pasajero']);
+  const PUBLIC_ROLES = new Set(['estudiante', 'passenger', 'pasajero']);
 
   function getCrypto() {
     return (typeof globalThis !== 'undefined' && globalThis.crypto) || null;

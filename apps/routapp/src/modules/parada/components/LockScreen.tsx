@@ -68,7 +68,8 @@ function captureFrame(video: HTMLVideoElement) {
 
 async function postJSON(path: string, body: unknown) {
   const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  return (await r.json().catch(() => ({}))) as Record<string, unknown>;
+  const data = await r.json().catch(() => ({}));
+  return { ...data, httpStatus: String(r.status) };
 }
 
 function NumericKeypad({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
@@ -409,17 +410,29 @@ export function LockScreen({ lang = 'es', onSuccess, onLangChange: _onLangChange
         : { video: { width: { ideal: 960 }, height: { ideal: 540 }, facingMode: 'user' }, audio: false };
       let st: MediaStream;
       try { st = await navigator.mediaDevices.getUserMedia(constraints); }
-      catch { st = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+      catch (err: any) {
+        const errName = (err.name || '').toString();
+        if (errName === 'NotAllowedError' || errName === 'NotFoundError' || errName === 'NotReadableError') {
+          setMsg('No se pudo acceder a la cámara: se denegó el permiso o no se encontró el dispositivo. ' +
+            'Por favor, habilita los permisos de cámara en tu navegador o usa el acceso TOTP.');
+        } else if (!window.isSecureContext || errName === 'SecurityError') {
+          setMsg('La cámara requiere un entorno seguro (HTTPS o localhost). Usa acceso TOTP o invitado.');
+        } else {
+          setMsg('No se pudo acceder a la cámara: ' + (err.message || err.name) + '. Usa TOTP o invitado.');
+        }
+        return;
+      }
       const track = st.getVideoTracks()[0];
       const label = track?.label ?? '';
       setCamLabel(label);
-      const prev = streamRef.current as MediaStream | null; if (prev) prev.getTracks().forEach((t: MediaStreamTrack) => t.stop());
+      const prev = streamRef.current as MediaStream | null;
+      if (prev) prev.getTracks().forEach((t: MediaStreamTrack) => t.stop());
       streamRef.current = st;
       for (let i = 0; i < 12 && !videoRef.current; i++) await new Promise((r) => setTimeout(r, 80));
       if (videoRef.current) { videoRef.current.srcObject = st; await videoRef.current.play().catch(() => {}); }
       try { localStorage.setItem('totem.faceCam', JSON.stringify({ id: track?.getSettings().deviceId || deviceId, label })); } catch {}
     } catch {
-      setMsg('No se pudo acceder a la cámara. Revisa permisos o usa captura backend.');
+      setMsg('Error inesperado al iniciar la cámara. Por favor, usa TOTP o acceso invitado.');
     }
   }
 
@@ -441,8 +454,20 @@ export function LockScreen({ lang = 'es', onSuccess, onLangChange: _onLangChange
         onSuccess?.(String(res.token));
         return true;
       }
-      if (res.reason) setMsg(String(res.reason));
-    } catch {}
+      // Servidor respondió error: mostrar res.error de forma acción
+      const status = String(res.httpStatus || res.status || '');
+      if (status.startsWith('4')) {
+        setMsg('Error de validación en el tótem: ' + (res.error || 'Datos inválidos.'));
+      } else if (status.startsWith('5')) {
+        setMsg('Error del servidor en el tótem: ' + (res.error || 'Intenta más tarde.'));
+      } else if (res.reason) {
+        setMsg(String(res.reason));
+      } else {
+        setMsg('No se pudo iniciar sesión con la cámara del tótem. Usa TOTP o invitado.');
+      }
+    } catch {
+      setMsg('No se pudo contactar con el tótem. Verifica la conexión o usa TOTP/invitado.');
+    }
     return false;
   }
 
@@ -487,7 +512,18 @@ export function LockScreen({ lang = 'es', onSuccess, onLangChange: _onLangChange
               setMsg('Rostro no reconocido. Intentando de nuevo...');
               await new Promise((r) => setTimeout(r, 700));
             }
-          } else { stable = 0; setMsg(String(res.error || 'Mira a la cámara y mantente quieto...')); }
+          } else {
+            // Servidor respondió con error (400/401/403/5xx): mostrar res.error de forma clara
+            const status = String(res.httpStatus || res.status || '');
+            if (status.startsWith('4')) {
+              setMsg('Error de validación: ' + (res.error || 'Datos inválidos. Por favor, intenta de nuevo.'));
+            } else if (status.startsWith('5')) {
+              setMsg('Error del servidor: ' + (res.error || 'Error interno. Intenta de nuevo más tarde.'));
+            } else {
+              setMsg((res.error || 'Mira a la cámara y mantente quieto...'));
+            }
+            stable = 0;
+          }
         }
         // Fallback a cámara USB del tótem solo si el navegador no logra detectar nada útil.
         if (!backendTried && attempts === 18 && stable === 0) { backendTried = true; if (await entrarFaceBackend()) return; }
@@ -521,7 +557,17 @@ export function LockScreen({ lang = 'es', onSuccess, onLangChange: _onLangChange
     try {
       const res = await postJSON('/api/auth/2fa/login', { code: code.trim() });
       if (res.token) { localStorage.setItem('totem.token', String(res.token)); onSuccess?.(String(res.token)); return; }
-      setMsg(String(res.error || t.badCode));
+      // Servidor respondió error HTTP: mostrar mensajeacciónable
+      const status = String(res.httpStatus || res.status || '');
+      if (status.startsWith('4')) {
+        setMsg('Error de validación: ' + (res.error || 'Código inválido o sesión expirada.'));
+      } else if (status.startsWith('5')) {
+        setMsg('Error del servidor: ' + (res.error || 'Intenta más tarde.'));
+      } else {
+        setMsg(String(res.error || t.badCode));
+      }
+    } catch {
+      setMsg('Error de conexión con el servidor. Revisa la red e intenta de nuevo.');
     } finally { setBusy(false); }
   }
 
@@ -632,7 +678,7 @@ export function LockScreen({ lang = 'es', onSuccess, onLangChange: _onLangChange
       </div>
       <div className="lock-card glass-panel nx-panel" style={{ overflowY: 'auto' }}>
         <div className="nx-lock-rail" aria-hidden="true" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <span className="nx-eyebrow">RutApp Parada — Acceso</span>
+          <span className="nx-eyebrow">RoutApp Parada — Acceso</span>
           <span className="nx-chip"><span style={{ color: '#3b9eff' }}>●</span> En servicio</span>
         </div>
         <div className="lock-brand">

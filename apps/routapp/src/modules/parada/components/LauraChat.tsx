@@ -14,6 +14,7 @@ import { pick } from '../data/i18n';
 import { idiomaDeFraseCatalogo, matchUiCatalog, respuestaUiCatalog } from '../lib/uiVoiceCatalog';
 import { QuickReplies } from './QuickReplies';
 import { cancelarEsperaGesto, cancelarTTS, cargarTTS, cortarVozDe, esperarGesto, registrarCorte, urlTTS } from '../lib/tts';
+import { pickFemaleSpeechVoice } from '../../../shared/laura/lauraClient';
 
 const STRINGS: Record<Lang, { title: string; placeholder: string; send: string; close: string; listen: string; stop: string; listening: string; noVoice: string }> = {
   es: { title: 'Laura', placeholder: 'Pregúntame por rutas, eventos o lugares cerca…', send: 'Enviar', close: 'Cerrar', listen: 'Hablar con Laura', stop: 'Detener', listening: 'Escuchando… toca para enviar', noVoice: 'Voz no disponible en este navegador.' },
@@ -162,11 +163,15 @@ function fallbackSpeech(text: string, langCode: string, onEnd?: () => void, gen 
     u.rate = VOICE_RATE;
     try {
       const voices = window.speechSynthesis.getVoices?.() || [];
-      const prefix = (u.lang || 'es').split('-')[0].toLowerCase();
-      const matchedVoice = voices.find((v) => (v.lang || '').toLowerCase() === (u.lang || '').toLowerCase()) ||
-                           voices.find((v) => (v.lang || '').toLowerCase().startsWith(prefix));
+      const matchedVoice = pickFemaleSpeechVoice(voices, u.lang || 'es-VE');
       if (matchedVoice) {
         u.voice = matchedVoice;
+        const femaleRegex = /dalia|sabina|helena|monica|mónica|laura|paloma|paulina|salome|salomé|camila|sofia|sofía|ximena|valeria|elena|lucia|lucía|maría|maria|zira|aria|jenny|samantha|victoria|karen|tessa|luciana|francisca|irina|milena|svetlana|katya|female|mujer|femenin/i;
+        if (!femaleRegex.test(matchedVoice.name || '')) {
+          u.pitch = 1.12;
+        } else {
+          u.pitch = 1.04;
+        }
       }
     } catch { /* noop */ }
     u.onend = () => { if (gen >= 0 && gen !== speechGeneration) return; terminar(); };
@@ -439,7 +444,7 @@ function detectLangFromText(text: string, uiLang: Lang): Lang | null {
   const pt = score(['convidado','obrigado','obrigada','quero','perto','rotas','criar conta','sessao','sessão','entrar sem conta','por favor','onde está','como chegar']);
   const zh = score(['你好','请问','怎么','路线','附近','谢谢','请','地铁','公交','酒店','医院','药店']);
   const ru = score(['привет','где','как','маршрут','автобус','поблизости','пожалуйста','спасибо','гостиница','больница','аптека']);
-  const fa = score(['سلام','کجاست','چگونه','مسیر','اتوبوس','نزدیک','لطفا','ممنون','旅馆','بيمارستان','داروخانه']);
+  const fa = score(['سلام','کجاست','چگونه','مسیر','اتوبوس','نزدیک','لطفا','ممنون','هتل','بیمارستان','داروخانه']);
   const tr = score(['merhaba','nerede','nasıl','rota','otobüs','yakında','lütfen','teşekkür','otel','hastane','eczane']);
   const scores: Record<string, number> = { en, es, pt, zh, ru, fa, tr };
   const best = Math.max(en, es, pt, zh, ru, fa, tr);
@@ -1042,6 +1047,9 @@ function detectarAcciones(texto: string, lang: Lang): AccionVoz[] {
       if (!esLugarReal || pideTutorialEspecifico) {
         push({ type: 'tutorial', topic: tema, payload: tema });
       }
+    } else if (pideTutorialEspecifico) {
+      // Usuario pidió tutorial sin tema específico (no es lugar real).
+      push({ type: 'tutorial' });
     }
   }
 
@@ -1219,10 +1227,18 @@ function localAnswer(text: string, lang: Lang, firstName = ''): { answer: string
   }
 
   if (/(quienes somos|quien(es)? son|who are (you|we)|quienes son ustedes)/.test(q)) {
-    return { answer: 'Fumadores de lumpia!' };
+    return { answer: loc7({
+      es: 'Soy Laura, la asistente virtual de RoutApp Parada Inteligente en Caracas. Puedo ayudarte con rutas, paradas, eventos y accesibilidad.',
+      en: 'I am Laura, the virtual assistant of RoutApp Smart Stop in Caracas. I can help you with routes, stops, events and accessibility.',
+      pt: 'Sou a Laura, a assistente virtual do RoutApp Parada Inteligente em Caracas. Posso ajudar com rotas, paradas, eventos e acessibilidade.',
+      zh: '我是 Laura，RoutApp 智能车站的虚拟助手。我可以帮助您查询路线、车站、活动和无障碍设置。',
+      ru: 'Я Лаура, виртуальный помощник RoutApp Умная Остановка в Каракасе. Могу помочь с маршрутами, остановками, событиями и доступностью.',
+      fa: 'من لورا هستم، دستیار مجازی RoutApp ایستگاه هوشمند در کاراکاس. میتوانم در مسیرها، ایستگاهها، رویدادها و دسترسپذیری کمکتان کنم.',
+      tr: 'Ben Laura, Caracas\'taki RoutApp Akıllı Durağın sanal asistanıyım. Rotalar, duraklar, etkinlikler ve erişilebilirlik konusunda yardımcı olabilirim.',
+    }, lang) };
   }
 
-  if (/(hola|buenas|hello|hi|merhaba|olá|привет)/.test(q)) return { answer: loc7({
+  if (q.split(/\s+/).filter(Boolean).length <= 5 && /\b(hola|buenas|hello|hi|merhaba|olá|ola|привет)\b/i.test(q)) return { answer: loc7({
     es: `Hola${firstName ? `, ${firstName}` : ''}, soy Laura. Puedo ayudarte con rutas, eventos, promociones, cine, restaurantes, cafeterías, lugares cercanos y conectividad temporal.`,
     en: `Hi${firstName ? `, ${firstName}` : ''}, I am Laura. I can help with routes, events, promotions, nearby places and temporary connectivity.`,
     pt: `Olá${firstName ? `, ${firstName}` : ''}, sou a Laura. Posso ajudar com rotas, eventos, promoções, lugares próximos e conectividade temporária.`,
@@ -1231,7 +1247,7 @@ function localAnswer(text: string, lang: Lang, firstName = ''): { answer: string
     fa: `سلام${firstName ? `، ${firstName}` : ''}، من لورا هستم. میتوانم مسیر، رویداد، تخفیف، مکان نزدیک و اینترنت موقت پیدا کنم.`,
     tr: `Merhaba${firstName ? `, ${firstName}` : ''}, ben Laura. Rotalar, etkinlikler, promosyonlar, yakındaki yerler ve geçici bağlantı konusunda yardım ederim.`,
   }, lang) };
-  if (/(inicio|home|volver)/.test(q)) return { answer: loc7({
+  if (/^(ir al |volver al |go |back )?(inicio|home|volver|pantalla principal)$/i.test(q)) return { answer: loc7({
     es: 'Volviendo al inicio.', en: 'Going home.', pt: 'Voltando ao início.',
     zh: '正在返回首页。', ru: 'Возвращаюсь на главную.', fa: 'در حال بازگشت به خانه.', tr: 'Ana sayfaya dönüyorum.',
   }, lang), action: { type: 'home' } };
@@ -1247,7 +1263,7 @@ function localAnswer(text: string, lang: Lang, firstName = ''): { answer: string
         en: `Here are the available events: ${listaEventos}. I marked them on the map with pink pins; tap one to see its photo and details.`,
         pt: `Estes são os eventos disponíveis: ${listaEventos}. Marquei no mapa com pontos rosa; toque em um para ver a foto e os detalhes.`,
         zh: `以下是可参加的活动：${listaEventos}。我已在地图上用粉色标记标出，点击可查看照片和详情。`,
-        ru: `Вот доступные события: ${listaEventos}. Я отметил их на карте розовыми метками; нажмите, чтобы увидеть фото и подробности.`,
+        ru: `Вот доступные события: ${listaEventos}. Я отметила их на карте розовыми метками; нажмите, чтобы увидеть фото и подробности.`,
         fa: `این رویدادهای موجود هستند: ${listaEventos}. آنها را با نشانگرهای صورتی روی نقشه مشخص کردم؛ برای دیدن عکس و جزئیات روی یکی بزنید.`,
         tr: `İşte mevcut etkinlikler: ${listaEventos}. Haritada pembe işaretlerle gösterdim; fotoğraf ve ayrıntılar için birine dokunun.`,
       }, lang),
@@ -1417,7 +1433,7 @@ function localAnswer(text: string, lang: Lang, firstName = ''): { answer: string
       pt: 'Claro, vou te dar um tour rápido pelo totem.', zh: '当然，我会带您快速浏览服务亭。',
       ru: 'Конечно, я проведу быстрый тур по терминалу.', fa: 'البته، تور سریعی از کیوسک به شما میدهم.',
       tr: 'Tabii, totemi hızlıca gezdireceğim.',
-    }, lang) };
+    }, lang), action: { type: 'tutorial' } };
   }
 
   const d = findDest();
@@ -1633,6 +1649,7 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
   const [open, setOpen] = useState(true);
   const autenticadoRef = useRef(autenticado);
   autenticadoRef.current = autenticado;
+  const langRef = useRef(lang);
   const [historial, setHistorial] = useState<ChatMessage[]>([]);
   const [ocupado, setOcupado] = useState(false);
   const [escuchando, setEscuchando] = useState(false);
@@ -1707,6 +1724,7 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
   const firstName = (userName || '').trim().split(/\s+/)[0] || '';
 
   useEffect(() => { openRef.current = open; }, [open]);
+  useEffect(() => { langRef.current = lang; }, [lang]);
   useEffect(() => { ocultaPorAnuncioRef.current = ocultaPorAnuncio; }, [ocultaPorAnuncio]);
   useEffect(() => { escuchandoRef.current = escuchando; }, [escuchando]);
   useEffect(() => { ocupadoRef.current = ocupado; }, [ocupado]);
@@ -1920,9 +1938,9 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
     // volver a arrancarlo en vez de esperar a que el usuario recargue.
     const watchdog = window.setInterval(() => {
       if (cancelled || suprimidaRef.current || escuchandoRef.current || startingListenRef.current) return;
-      // Mientras Laura habla o piensa no iniciamos un recognizer nuevo: el
-      // micrófono puede estar ocupado y además estorbaría la respuesta en curso.
-      if (hablandoRef.current || ocupadoRef.current) return;
+      // Mientras Laura habla, piensa o hay tutorial activo no iniciamos un recognizer nuevo:
+      // el micrófono puede estar ocupado y además estorbaría la respuesta en curso.
+      if (hablandoRef.current || ocupadoRef.current || tutorialActivoRef.current) return;
       if (!wakeVivo && wakeRetry === null) {
         logDebug({ method: 'VOZ', url: 'wake:watchdog', body: 'recognizer caido, reiniciando' });
         startWake();
@@ -1953,10 +1971,15 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
   const greetedRef = useRef(false);
 
   function mensajeAcceso() {
-    return loc(lang,
-      '¡Hola! Bienvenido a la Parada Inteligente. Soy Laura. ¿Quieres iniciar sesión, crear una cuenta o entrar como invitado? Toca una opción grande o dímelo.',
-      "Hi! Welcome to the Smart Stop. I'm Laura. Do you want to sign in, create an account, or enter as a guest? Touch a large option or tell me.",
-      'Olá! Bem-vindo à Parada Inteligente. Eu sou a Laura. Quer iniciar sessão, criar uma conta ou entrar como convidado? Toque numa opção grande ou diga-me.');
+    return loc7({
+      es: '¡Hola! Bienvenido a la Parada Inteligente. Soy Laura. ¿Quieres iniciar sesión, crear una cuenta o entrar como invitado? Toca una opción grande o dímelo.',
+      en: "Hi! Welcome to the Smart Stop. I'm Laura. Do you want to sign in, create an account, or enter as a guest? Touch a large option or tell me.",
+      pt: 'Olá! Bem-vindo à Parada Inteligente. Eu sou a Laura. Quer iniciar sessão, criar uma conta ou entrar como convidado? Toque numa opção grande ou diga-me.',
+      zh: '你好！欢迎来到智能车站。我是 Laura。你想登录、创建账户还是以访客身份进入？点击大按钮或告诉我。',
+      ru: 'Привет! Добро пожаловать на Умную Остановку. Я Лаура. Хотите войти, создать аккаунт или зайти как гость? Нажмите большую кнопку или скажите мне.',
+      fa: 'سلام! به ایستگاه هوشمند خوش آمدید. من لورا هستم. میخواهید وارد شوید، حساب بسازید یا به عنوان مهمان وارد شوید؟ یک گزینه بزرگ را بزنید یا به من بگویید.',
+      tr: 'Merhaba! Akıllı Durağa hoş geldiniz. Ben Laura. Giriş yapmak, hesap oluşturmak ya da misafir olarak girmek ister misiniz? Büyük bir seçeneğe dokunun ya da bana söyleyin.',
+    }, lang);
   }
 
   function hablarSaludoAcceso() {
@@ -1986,10 +2009,11 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
   useEffect(() => {
     const onWelcome = (e: Event) => {
       const detail = (e as CustomEvent).detail as { name?: string; isNew?: boolean; tutorial?: boolean } | undefined;
+      const curLang = langRef.current;
       let nm = (detail?.name || firstName || '').trim().split(/\s+/)[0] || '';
       // El backend guarda el invitado como "Invitado" en todos los idiomas.
-      if (nm === 'Invitado' && lang === 'pt') nm = 'Convidado';
-      else if (nm === 'Invitado' && lang === 'en') nm = 'Guest';
+      if (nm === 'Invitado' && curLang === 'pt') nm = 'Convidado';
+      else if (nm === 'Invitado' && curLang === 'en') nm = 'Guest';
       const isNew = detail?.isNew ?? detail?.tutorial ?? false;
       setOpen(true);
       setMinimized(false);
@@ -2002,17 +2026,27 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
         } catch {}
         esperandoTutorialRef.current = offer;
         setEsperandoTutorialUi(offer);
-        msg = loc(lang,
-          `¡Hola${nm ? `, ${nm}` : ''}! Bienvenido a la Parada Inteligente. Soy Laura. ¿Quieres ver el tutorial rápido? Di "sí" para empezar o "no" para continuar.`,
-          `Hi${nm ? `, ${nm}` : ''}! Welcome to the Smart Stop. I am Laura. Would you like to see the quick tutorial? Say "yes" to start or "no" to continue.`,
-          `Olá${nm ? `, ${nm}` : ''}! Bem-vindo à Parada Inteligente. Eu sou a Laura. Quer ver o tutorial rápido? Diga "sim" para começar ou "não" para continuar.`);
+        msg = loc7({
+          es: `¡Hola${nm ? `, ${nm}` : ''}! Bienvenido a la Parada Inteligente. Soy Laura. ¿Quieres ver el tutorial rápido? Di "sí" para empezar o "no" para continuar.`,
+          en: `Hi${nm ? `, ${nm}` : ''}! Welcome to the Smart Stop. I am Laura. Would you like to see the quick tutorial? Say "yes" to start or "no" to continue.`,
+          pt: `Olá${nm ? `, ${nm}` : ''}! Bem-vindo à Parada Inteligente. Eu sou a Laura. Quer ver o tutorial rápido? Diga "sim" para começar ou "não" para continuar.`,
+          zh: `你好${nm ? `，${nm}` : ''}！欢迎来到智能车站。我是 Laura。想看快速教程吗？说"是"开始或"不"继续。`,
+          ru: `Привет${nm ? `, ${nm}` : ''}! Добро пожаловать на Умную Остановку. Я Лаура. Хотите посмотреть быстрый урок? Скажите «да», чтобы начать, или «нет», чтобы продолжить.`,
+          fa: `سلام${nm ? `، ${nm}` : ''}! به ایستگاه هوشمند خوش آمدید. من لورا هستم. میخواهید آموزش سریع ببینید؟ بگویید «بله» برای شروع یا «نه» برای ادامه.`,
+          tr: `Merhaba${nm ? `, ${nm}` : ''}! Akıllı Durağa hoş geldiniz. Ben Laura. Hızlı turu görmek ister misiniz? Başlamak için "evet", devam için "hayır" deyin.`,
+        }, curLang);
       } else {
         esperandoTutorialRef.current = false;
         setEsperandoTutorialUi(false);
-        msg = loc(lang,
-          `¡Hola${nm ? `, ${nm}` : ''}! Bienvenido de nuevo a la Parada Inteligente. Soy Laura, lista para ayudarte.`,
-          `Hi${nm ? `, ${nm}` : ''}! Welcome back to the Smart Stop. I am Laura, ready to help you.`,
-          `Olá${nm ? `, ${nm}` : ''}! Bem-vindo de volta à Parada Inteligente. Eu sou a Laura, pronta para ajudar.`);
+        msg = loc7({
+          es: `¡Hola${nm ? `, ${nm}` : ''}! Bienvenido de nuevo a la Parada Inteligente. Soy Laura, lista para ayudarte.`,
+          en: `Hi${nm ? `, ${nm}` : ''}! Welcome back to the Smart Stop. I am Laura, ready to help you.`,
+          pt: `Olá${nm ? `, ${nm}` : ''}! Bem-vindo de volta à Parada Inteligente. Eu sou a Laura, pronta para ajudar.`,
+          zh: `你好${nm ? `，${nm}` : ''}！欢迎回到智能车站。我是 Laura，准备帮助你。`,
+          ru: `Привет${nm ? `, ${nm}` : ''}! С возвращением на Умную Остановку. Я Лаура, готова помочь.`,
+          fa: `سلام${nm ? `، ${nm}` : ''}! دوباره به ایستگاه هوشمند خوش آمدید. من لورا هستم، آماده کمک.`,
+          tr: `Merhaba${nm ? `, ${nm}` : ''}! Tekrar Akıllı Durağa hoş geldiniz. Ben Laura, yardıma hazırım.`,
+        }, curLang);
       }
       setCaption(msg);
       setHistorial((h) => [...h, { role: 'assistant', content: msg }]);
@@ -2027,7 +2061,7 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
         ru: 'Здравствуйте, добро пожаловать на умную остановку. Я Лаура.',
         fa: 'سلام، به ایستگاه هوشمند خوش آمدید. من لورا هستم.',
         tr: 'Merhaba, Akıllı Durağa hoş geldiniz. Ben Laura.',
-      }, lang);
+      }, curLang);
       // El micro de acceso suele seguir abierto cuando llega la bienvenida:
       // cerrarlo aquí evita que se trague el "Laura" del usuario.
       cerrarEscuchaActiva('bienvenida');
@@ -2045,7 +2079,7 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
       document.removeEventListener('totem:laura:welcome', onWelcome as EventListener);
       document.removeEventListener('totem:laura:prompt-login', onPromptLogin as EventListener);
     };
-  }, [firstName, lang]);
+  }, [firstName]);
 
   // Al cerrar sesión Laura vuelve al widget mínimo: si la bienvenida dejó la
   // ventana centrada y el micro abierto, tapaba los botones de la pantalla de
@@ -2593,7 +2627,7 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
                 en: `Top ${lugaresMostrar.length}${enZona}: ${nombres}. I marked only those on the map to avoid clutter.${avisoZona}`,
                 pt: `Top ${lugaresMostrar.length}${enZona}: ${nombres}. Marquei só esses no mapa para não amontoar.${avisoZona}`,
                 zh: `前${lugaresMostrar.length}个${enZona}：${nombres}。我只在地图上标出这些，避免拥挤。${avisoZona}`,
-                ru: `Топ ${lugaresMostrar.length}${enZona}: ${nombres}. Отметил только их на карте, чтобы не перегружать.${avisoZona}`,
+                ru: `Топ ${lugaresMostrar.length}${enZona}: ${nombres}. Отметила только их на карте, чтобы не перегружать.${avisoZona}`,
                 fa: `${lugaresMostrar.length} مورد برتر${enZona}: ${nombres}. فقط همین‌ها را روی نقشه نشان دادم تا شلوغ نشود.${avisoZona}`,
                 tr: `İlk ${lugaresMostrar.length}${enZona}: ${nombres}. Kalabalık olmasın diye haritada sadece bunları işaretledim.${avisoZona}`,
               }, useLang));
@@ -2603,7 +2637,7 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
                 en: `I found ${lugar.name}${direccion}${dist}${enZona}: ${nombres}${otros}. I marked them all on the map; tap a yellow pin to see its photo and details.${avisoZona}`,
                 pt: `Encontrei ${lugar.name}${direccion}${dist}${enZona}: ${nombres}${otros}. Marquei todos no mapa; toque um ponto amarelo para ver a foto e os detalhes.${avisoZona}`,
                 zh: `找到${lugar.name}${direccion}${dist}${enZona}：${nombres}${otros}。我已在地图上标出全部；点黄色标记可看照片和详情。${avisoZona}`,
-                ru: `Нашёл ${lugar.name}${direccion}${dist}${enZona}: ${nombres}${otros}. Я отметил все на карте; нажмите жёлтую метку, чтобы увидеть фото и детали.${avisoZona}`,
+                ru: `Нашла ${lugar.name}${direccion}${dist}${enZona}: ${nombres}${otros}. Я отметила все на карте; нажмите жёлтую метку, чтобы увидеть фото и детали.${avisoZona}`,
                 fa: `پیدا کردم ${lugar.name}${direccion}${dist}${enZona}: ${nombres}${otros}. همه را روی نقشه علامت زدم؛ برای عکس و جزئیات روی علامت زرد بزنید.${avisoZona}`,
                 tr: `${lugar.name}${direccion}${dist}${enZona} bulundu: ${nombres}${otros}. Tümünü haritada işaretledim; fotoğraf ve ayrıntılar için sarı işarete dokunun.${avisoZona}`,
               }, useLang));
@@ -2661,7 +2695,7 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
               en: `I’m showing you how to get to ${evName}${donde}${cuando}.${distInfo} I marked it on the map and traced the ${modeEv === 'walk' ? 'walking' : modeEv === 'drive' ? 'driving' : 'bus'} route.`,
               pt: `Estou mostrando como chegar a ${evName}${donde}${cuando}.${distInfo} Já marquei no mapa e tracei a rota de ${modeEv === 'walk' ? 'a pé' : modeEv === 'drive' ? 'carro' : 'ônibus'}.`,
               zh: `我正在显示如何前往${evName}${donde}${cuando}。${distInfo}我已在地图上标出并规划${modeEv === 'walk' ? '步行' : modeEv === 'drive' ? '驾车' : '公交'}路线。`,
-              ru: `Показываю, как добраться до ${evName}${donde}${cuando}.${distInfo} Отметил на карте и построил маршрут ${modeEv === 'walk' ? 'пешком' : modeEv === 'drive' ? 'на машине' : 'на автобусе'}.`,
+              ru: `Показываю, как добраться до ${evName}${donde}${cuando}.${distInfo} Отметила на карте и построила маршрут ${modeEv === 'walk' ? 'пешком' : modeEv === 'drive' ? 'на машине' : 'на автобусе'}.`,
               fa: `مسیر رسیدن به ${evName}${donde}${cuando} را نشان میدهم.${distInfo} روی نقشه علامت زدم و مسیر ${modeEv === 'walk' ? 'پیاده' : modeEv === 'drive' ? 'با ماشین' : 'با اتوبوس'} را رسم کردم.`,
               tr: `${evName}${donde}${cuando} etkinliğine nasıl gideceğini gösteriyorum.${distInfo} Haritada işaretledim ve ${modeEv === 'walk' ? 'yürüyerek' : modeEv === 'drive' ? 'arabayla' : 'otobüsle'} rotayı çizdim.`,
             }, useLang));
@@ -3228,12 +3262,18 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
         } else {
           // Si la misma frase pidió algo más (idioma, accesibilidad...), Laura
           // confirma primero y luego Tutorial.tsx narra el paso 1 desde el
-          // widget. Antes la respuesta se descartaba por completo.
-          if (answer && answer !== '[LANG:' + speakLang + ']') {
-            await speakNow(answer, () => document.dispatchEvent(new CustomEvent('totem:tutorial:start')));
-          } else {
-            document.dispatchEvent(new CustomEvent('totem:tutorial:start'));
-          }
+          // widget. Usamos una confirmación corta del tutorial para no depender
+          // de la respuesta del backend (que podría ser una ruta/Sabana Grande).
+          const tourConfirm = loc7({
+            es: 'Claro, te doy un tour rápido.',
+            en: 'Sure, giving you a quick tour.',
+            pt: 'Claro, vou te dar um tour rápido.',
+            zh: '当然，带您快速浏览一下。',
+            ru: 'Конечно, проведу быстрый тур.',
+            fa: 'البته، تور سریعی به شما میدهم.',
+            tr: 'Tabii, hızlı bir tur yapalım.',
+          }, lang);
+          await speakNow(tourConfirm, () => document.dispatchEvent(new CustomEvent('totem:tutorial:start')));
         }
       } else {
         await speakNow(answer, () => {

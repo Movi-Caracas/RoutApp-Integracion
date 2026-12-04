@@ -46,7 +46,7 @@ export default function LoginPage() {
   const [regApellidos, setRegApellidos] = useState('');
   const [regCorreo, setRegCorreo] = useState('');
   const [regPassword, setRegPassword] = useState('');
-  const [regRol, setRegRol] = useState<'pasajero' | 'estudiante' | 'docente'>('pasajero');
+  const [regRol, setRegRol] = useState<'pasajero' | 'estudiante'>('pasajero');
 
   useEffect(() => {
     document.title = 'RoutApp';
@@ -309,12 +309,11 @@ export default function LoginPage() {
                     <select
                       id="reg-rol"
                       value={regRol}
-                      onChange={(e) => setRegRol(e.target.value as 'pasajero' | 'estudiante' | 'docente')}
+                      onChange={(e) => setRegRol(e.target.value as 'pasajero' | 'estudiante')}
                       className="w-full rounded-xl border border-[var(--routapp-border)] bg-[var(--routapp-surface-alt)] px-3.5 py-2.5 text-sm outline-none focus:border-[#2563EB]"
                     >
                       <option value="pasajero">Pasajero</option>
                       <option value="estudiante">Estudiante</option>
-                      <option value="docente">Docente</option>
                     </select>
                   </div>
                 </div>

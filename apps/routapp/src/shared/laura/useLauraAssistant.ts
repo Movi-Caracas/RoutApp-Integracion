@@ -1,6 +1,41 @@
 import { useState, useCallback, useRef } from "react";
 import { LauraMessage, LauraSurface, sendLauraChat, speakLauraText, stopLauraSpeech } from "./lauraClient";
 
+export function detectMobileCommand(text: string): { cmd: string; data?: unknown } | null {
+  const t = String(text || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+  if (!t) return null;
+
+  if (/\b(billetera|carteira|wallet|saldo|balance|recargas?|recargar|recarregar|recharge|top up|nfc)\b/.test(t)) {
+    return { cmd: "openTab", data: "billetera" };
+  }
+  if (/\b(perfil|cuenta|conta|account|idioma|language|ajustes|configuracoes|settings)\b/.test(t)) {
+    return { cmd: "openTab", data: "perfil" };
+  }
+  if (/\b(pagar|pay|pago|codigo qr|qr code|generar qr|gerar qr|generate qr)\b/.test(t)) {
+    return { cmd: "openPay" };
+  }
+  if (/\b(contratiempos?|tranca|trafico|traffic|transito|incidentes?|incident|reportar|relatar|report|eventos?|event)\b/.test(t)) {
+    return { cmd: "openContratiempos" };
+  }
+  if (/\b(terminales?|terminals?)\b/.test(t)) {
+    return { cmd: "openTerminales" };
+  }
+  if (/\b(tutorial|tour|guia|guide|como funciona|how it works)\b/.test(t)) {
+    return { cmd: "openTour" };
+  }
+  if (/\b(llevame|leve me|leve-me|como llego|how do i get|como chego|ir a|go to|ruta a|route to|rota a|quiero ir|i want to go|quero ir)\b/.test(t)) {
+    return { cmd: "query", data: text };
+  }
+  if (/\b(rutas?|routes?|rotas?|mapa|map|planificar|plan|planejar)\b/.test(t)) {
+    return { cmd: "openTab", data: "rutas" };
+  }
+  return null;
+}
+
 export interface UseLauraAssistantOptions {
   surface: LauraSurface;
   speakEnabled?: boolean;
@@ -12,6 +47,8 @@ export function useLauraAssistant(options: UseLauraAssistantOptions) {
   const { surface, speakEnabled = true, contextSummary, onCommand } = options;
 
   const [messages, setMessages] = useState<LauraMessage[]>([]);
+  const messagesRef = useRef<LauraMessage[]>([]);
+  messagesRef.current = messages;
   const [listening, setListening] = useState<boolean>(false);
   const [speaking, setSpeaking] = useState<boolean>(false);
   const [busy, setBusy] = useState<boolean>(false);
@@ -32,8 +69,11 @@ export function useLauraAssistant(options: UseLauraAssistantOptions) {
       setBusy(true);
 
       const userMsg: LauraMessage = { role: "user", content: text };
-      const updatedMessages = [...messages, userMsg];
+      const updatedMessages = [...messagesRef.current, userMsg];
       setMessages(updatedMessages);
+
+      const localCmd = detectMobileCommand(text);
+      if (localCmd) onCommand?.(localCmd.cmd, localCmd.data);
 
       try {
         const res = await sendLauraChat(updatedMessages, { surface, contextSummary });
@@ -61,7 +101,7 @@ export function useLauraAssistant(options: UseLauraAssistantOptions) {
         setBusy(false);
       }
     },
-    [messages, busy, surface, contextSummary, speakEnabled, onCommand]
+    [busy, surface, contextSummary, speakEnabled, onCommand]
   );
 
   const clearHistory = useCallback(() => {

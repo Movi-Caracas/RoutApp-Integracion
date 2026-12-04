@@ -6,7 +6,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DESTINOS, TOTEM_ORIGEN, loadRoadGraph, findDestinationById } from './routing.js';
+import { DESTINOS, TOTEM_ORIGEN, loadRoadGraph, findDestinationById, metros } from './routing.js';
 import { loadPlacesDirectory, queryPlaces } from './places.js';
 import { checkOllamaHealth, handleParadaChat, resolveOllamaServerConfig } from './chat.js';
 import crypto from 'node:crypto';
@@ -148,15 +148,30 @@ export function createParadaRouter({ dataDir, adVideosDir } = {}) {
         destinos_disponibles: Object.keys(DESTINOS)
       });
     }
-    const origen = findDestinationById(desdeId, resolvedDataDir) || TOTEM_ORIGEN;
+    const origen = findDestinationById(desdeId, resolvedDataDir) || { id: 'chacao', ...TOTEM_ORIGEN };
     if (!graph) {
       return res.status(503).json({ error: 'Grafo vial local no disponible.' });
+    }
+    if (metros(origen, dest) < 20) {
+      return res.json({
+        destino: dest.id,
+        destino_nombre: dest.nombre,
+        desde: origen.id,
+        modo,
+        puntos: [],
+        distancia_m: 0,
+        duracion_min: 0,
+        calles: [],
+        paradas: [],
+        fuente: 'osm-local',
+        misma_ubicacion: true
+      });
     }
     const result = graph.calcularRuta(origen, dest, modo);
     return res.json({
       destino: dest.id,
       destino_nombre: dest.nombre,
-      desde: findDestinationById(desdeId, resolvedDataDir) ? findDestinationById(desdeId, resolvedDataDir).id : 'chacao',
+      desde: origen.id,
       modo,
       ...result
     });
@@ -216,7 +231,7 @@ export function createParadaRouter({ dataDir, adVideosDir } = {}) {
       .readdirSync(resolvedVideosDir)
       .filter((f) => /\.mp4$/i.test(f))
       .sort()
-      .map((f) => ({ nombre: f, url: `/ad-videos/${encodeURIComponent(f)}` }));
+      .map((f) => ({ nombre: f, url: `/parada/ad-videos/${encodeURIComponent(f)}` }));
     res.json({ videos });
   });
 

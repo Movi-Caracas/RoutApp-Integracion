@@ -15,7 +15,7 @@ export interface RegisterInput {
   apellidos: string;
   correo: string;
   password: string;
-  rol?: Extract<UserRole, 'pasajero' | 'estudiante' | 'docente'>;
+  rol?: Extract<UserRole, 'pasajero' | 'estudiante'>;
 }
 
 export interface AuthActionResult {

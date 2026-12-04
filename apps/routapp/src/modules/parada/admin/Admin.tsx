@@ -195,7 +195,7 @@ export function Admin() {
         <button className="ad-icon-btn" onClick={() => setSidebarOpen((v) => !v)} aria-expanded={sidebarOpen} aria-controls="ad-sidebar" aria-label={sidebarOpen ? 'Cerrar menú' : 'Abrir menú'}>
           {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
         </button>
-        <div className="ad-mobile-title">Observatorio RutApp</div>
+        <div className="ad-mobile-title">Observatorio RoutApp</div>
         <button className="ad-icon-btn" onClick={() => load()} disabled={loading} aria-label="Actualizar"><RefreshCw size={18} className={loading ? 'ad-spin' : ''} /></button>
       </div>
 

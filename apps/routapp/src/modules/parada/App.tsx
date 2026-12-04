@@ -476,13 +476,21 @@ export default function App({ unifiedUser = null, onUnifiedLogout }: ParadaAppPr
           lat: d.lat, lng: d.lng, address: d.address,
           image: d.image, maps_url: d.maps_url, link: d.link
         };
-        const todos: NearbyPlace[] = Array.isArray(d.lugares) && d.lugares.length
+        const todosBase: NearbyPlace[] = Array.isArray(d.lugares) && d.lugares.length
           ? d.lugares.map((p) => ({
               id: p.id || lugar.id, name: p.name, kind: p.kind || lugar.kind,
               lat: p.lat, lng: p.lng, address: p.address, image: p.image,
               maps_url: p.maps_url, link: p.link
             }))
           : [lugar];
+        const vistos = new Set<string>();
+        const todos: NearbyPlace[] = [];
+        for (const p of todosBase) {
+          const clave = p.id || `${(p.name || '').toLowerCase()}|${Number(p.lat).toFixed(4)}|${Number(p.lng).toFixed(4)}`;
+          if (vistos.has(clave)) continue;
+          vistos.add(clave);
+          todos.push(p);
+        }
         setPlacesMarcados(todos);
         setSoloLugares(!!d.soloEstos);
         setEventosMarcados([]);
@@ -557,6 +565,9 @@ export default function App({ unifiedUser = null, onUnifiedLogout }: ParadaAppPr
   const abrirDestino = (destId: string) => {
     setRouteDesdeId(undefined); // desde donde estoy, al abrir manualmente
     setPlaceMarcado(null);
+    setPlacesMarcados([]);
+    setSoloLugares(false);
+    setEventosMarcados([]);
     setSelectedDestId(destId);
   };
 
@@ -705,6 +716,7 @@ export default function App({ unifiedUser = null, onUnifiedLogout }: ParadaAppPr
         hora={clock.hora}
         isDayTime={theme.isDayTime}
         onToggleTheme={theme.toggleManual}
+        onChangeLang={cambiarLang}
       />
 
       <div
@@ -756,7 +768,7 @@ export default function App({ unifiedUser = null, onUnifiedLogout }: ParadaAppPr
 
       <CommandPalette lang={lang} onOpenDestination={abrirDestino} />
 
-      <AppToolbar lang={lang} userName={userName} a11y={a11y} onA11yChange={setA11y} onProfile={applyProfile} onReset={resetA11y} />
+      <AppToolbar lang={lang} userName={userName} a11y={a11y} onA11yChange={setA11y} onProfile={applyProfile} onReset={resetA11y} onChangeLang={cambiarLang} />
       {debugEnabled ? <DebugPanel /> : null}
 
       <ToastHost />
