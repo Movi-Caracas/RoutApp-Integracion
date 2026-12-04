@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/AuthContext';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
+import '../../shared/laura/laura.css';
 
 type SistemaAppComponent = React.ComponentType<{
   authUser?: ReturnType<typeof useAuth>['user'];

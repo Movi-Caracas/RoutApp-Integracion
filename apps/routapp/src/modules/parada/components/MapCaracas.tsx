@@ -84,6 +84,16 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
   const [route, setRoute] = useState<{lat:number;lng:number}[]>([]);
   const [nearestMatch, setNearestMatch] = useState<NearestRouteMatch | null>(null);
   const { liveUnits } = useLiveGps({ enabled: true, intervalMs: 5000 });
+  const [isDay, setIsDay] = useState(() => typeof document !== 'undefined' && document.body.classList.contains('theme-day'));
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const observer = new MutationObserver(() => {
+      setIsDay(document.body.classList.contains('theme-day'));
+    });
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
   const [filtros, setFiltros] = useState({
     ruta: true, paradas: false, metro: true,
     bancos: false, salud: false, comida: false, comercios: false, servicios: false, ocio: false, publico: false,
@@ -157,7 +167,9 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
     return () => { on = false; };
   }, [destination.id, routeMode, desdeId, place?.lat, place?.lng]);
 
-  const strokeColor = routeMode === 'bus' ? '#0073FF' : routeMode === 'drive' ? '#f59e0b' : '#3b9eff';
+  const strokeColor = isDay
+    ? (routeMode === 'bus' ? '#0052CC' : routeMode === 'drive' ? '#d97706' : '#031844')
+    : (routeMode === 'bus' ? '#0073FF' : routeMode === 'drive' ? '#f59e0b' : '#3b9eff');
   const origenDest = desdeId ? getDestination(desdeId) : null;
   const origin = origenDest
     ? { lat: origenDest.lat, lng: origenDest.lng }

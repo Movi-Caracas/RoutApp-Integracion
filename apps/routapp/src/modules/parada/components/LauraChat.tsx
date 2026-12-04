@@ -17,13 +17,13 @@ import { cancelarEsperaGesto, cancelarTTS, cargarTTS, cortarVozDe, esperarGesto,
 import { pickFemaleSpeechVoice } from '../../../shared/laura/lauraClient';
 
 const STRINGS: Record<Lang, { title: string; placeholder: string; send: string; close: string; listen: string; stop: string; listening: string; noVoice: string }> = {
-  es: { title: 'Laura', placeholder: 'Pregúntame por rutas, eventos o lugares cerca…', send: 'Enviar', close: 'Cerrar', listen: 'Hablar con Laura', stop: 'Detener', listening: 'Escuchando… toca para enviar', noVoice: 'Voz no disponible en este navegador.' },
-  en: { title: 'Laura', placeholder: 'Ask about routes, events or nearby places…', send: 'Send', close: 'Close', listen: 'Talk to Laura', stop: 'Stop', listening: 'Listening… tap to send', noVoice: 'Voice not available in this browser.' },
-  zh: { title: 'Laura', placeholder: '询问路线、活动或附近地点…', send: '发送', close: '关闭', listen: '与 Laura 交谈', stop: '停止', listening: '正在聆听…点击发送', noVoice: '浏览器不支持语音。' },
-  ru: { title: 'Laura', placeholder: 'Спросите о маршрутах, событиях или местах рядом…', send: 'Отправить', close: 'Закрыть', listen: 'Говорить с Лаурой', stop: 'Стоп', listening: 'Слушаю… нажмите, чтобы отправить', noVoice: 'Голос недоступен.' },
-  fa: { title: 'Laura', placeholder: 'درباره مسیرها، رویدادها یا مکان‌های نزدیک بپرسید…', send: 'ارسال', close: 'بستن', listen: 'با لورا صحبت کنید', stop: 'توقف', listening: 'در حال گوش دادن… برای ارسال ضربه بزنید', noVoice: 'صدا در دسترس نیست.' },
-  tr: { title: 'Laura', placeholder: 'Rotalar, etkinlikler veya yakındaki yerler hakkında sorun…', send: 'Gönder', close: 'Kapat', listen: "Laura ile konuş", stop: 'Durdur', listening: 'Dinleniyor… göndermek için dokun', noVoice: 'Ses desteklenmiyor.' },
-  pt: { title: 'Laura', placeholder: 'Pergunte sobre rotas, eventos ou lugares próximos…', send: 'Enviar', close: 'Fechar', listen: 'Falar com a Laura', stop: 'Parar', listening: 'Ouvindo… toque para enviar', noVoice: 'Voz não disponível neste navegador.' }
+  es: { title: 'Laura', placeholder: 'Pregúntame por rutas, contratiempos o lugares cerca…', send: 'Enviar', close: 'Cerrar', listen: 'Hablar con Laura', stop: 'Detener', listening: 'Escuchando… toca para enviar', noVoice: 'Voz no disponible en este navegador.' },
+  en: { title: 'Laura', placeholder: 'Ask about routes, incidents or nearby places…', send: 'Send', close: 'Close', listen: 'Talk to Laura', stop: 'Stop', listening: 'Listening… tap to send', noVoice: 'Voice not available in this browser.' },
+  zh: { title: 'Laura', placeholder: '询问路线、突发情况或附近地点…', send: '发送', close: '关闭', listen: '与 Laura 交谈', stop: '停止', listening: '正在聆听…点击发送', noVoice: '浏览器不支持语音。' },
+  ru: { title: 'Laura', placeholder: 'Спросите о маршрутах, происшествиях или местах рядом…', send: 'Отправить', close: 'Закрыть', listen: 'Говорить с Лаурой', stop: 'Стоп', listening: 'Слушаю… нажмите, чтобы отправить', noVoice: 'Голос недоступен.' },
+  fa: { title: 'Laura', placeholder: 'درباره مسیرها، حوادث یا مکان‌های نزدیک بپرسید…', send: 'ارسال', close: 'بستن', listen: 'با لورا صحبت کنید', stop: 'توقف', listening: 'در حال گوش دادن… برای ارسال ضربه بزنید', noVoice: 'صدا در دسترس نیست.' },
+  tr: { title: 'Laura', placeholder: 'Rotalar, aksamalar veya yakındaki yerler hakkında sorun…', send: 'Gönder', close: 'Kapat', listen: "Laura ile konuş", stop: 'Durdur', listening: 'Dinleniyor… göndermek için dokun', noVoice: 'Ses desteklenmiyor.' },
+  pt: { title: 'Laura', placeholder: 'Pergunte sobre rotas, contratempos ou lugares próximos…', send: 'Enviar', close: 'Fechar', listen: 'Falar com a Laura', stop: 'Parar', listening: 'Ouvindo… toque para enviar', noVoice: 'Voz não disponível neste navegador.' }
 };
 
 // Ritmo de voz un poco más ágil, también usado por el tutorial.

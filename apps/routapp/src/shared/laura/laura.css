@@ -104,6 +104,7 @@
   display: flex;
   gap: 8px;
   width: 100%;
+  max-width: 440px;
 }
 
 .laura-unified-form input {
