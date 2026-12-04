@@ -443,7 +443,7 @@ function beep(ok){try{AC=AC||new (window.AudioContext||window.webkitAudioContext
 function speak(text, lang = 'es'){
   if(!text)return false;
   try{
-    speakLauraText(String(text),{lang:resolveSpeechLang(lang),enabled:true});
+    void speakLauraText(String(text),{lang:resolveSpeechLang(lang),enabled:true}).catch(()=>{});
     return true;
   }catch(e){
     return false;
@@ -1255,7 +1255,7 @@ function EventsSheet(){
   const t=(k,v)=>tSys(lang,k,v);
   const m=modelNow();const act=activeIncidents();
   const F={todos:()=>true,trancas:x=>['accidente','tranca','alcabala','obras','lluvia'].includes(x.type),cierres:x=>!!INC_TYPES[x.type].closure,incendios:x=>x.type==='incendio',eventos:x=>x.type==='evento',transporte:x=>!!(INC_TYPES[x.type].bus||INC_TYPES[x.type].metro)};
-  const list=act.filter(F[flt]);const up=upcomingSched(m);
+  const list=act.filter(x=>F[flt](x));const up=upcomingSched(m);
   return(<div className="sheet-bg" onClick={e=>{if(e.target===e.currentTarget)setEventsOpen(false);}}><div className="sheet" style={{maxHeight:'97%'}} role="dialog" aria-label={t('incidentsTitle')}>
     <div className="grab"/>
     <div className="flex items-center justify-between mb-1"><h3 className="text-[18px] font-extrabold flex items-center gap-2"><Ic n="AlertTriangle" s={18} className="text-orange"/>{t('incidentsTitle')}</h3><div className="flex items-center gap-2"><button type="button" className="btn-brand text-[12px] py-1.5 px-3" onClick={()=>{setEventsOpen(false);setReportOpen(true);}}>{t('reportIncident')}</button><button onClick={()=>setEventsOpen(false)} className="w-9 h-9 rounded-full bg-card2 border border-line grid place-items-center" aria-label="Cerrar"><Ic n="X" s={17}/></button></div></div>
@@ -1263,7 +1263,7 @@ function EventsSheet(){
     <label className="flex items-center gap-2.5 rounded-xl bg-card2 border border-line px-3 py-2 mb-2.5 text-[12.5px] font-semibold"><Ic n="Car" s={16}/><span className="flex-1">Vista para vehículo particular<span className="block text-[11px] text-muted font-medium">Oculta buses y Metro; muestra tráfico, cierres y autopistas afectadas</span></span>
       <button role="switch" aria-checked={priv} onClick={()=>setPriv(!priv)} className="w-11 h-6 rounded-full relative flex-none transition" style={{background:priv?'var(--brand)':'var(--line)'}}><span className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all" style={{left:priv?22:2}}/></button></label>
     <MapView buses={pubBuses} height={290} privateMode={priv}/>
-    <div className="flex gap-1.5 flex-wrap my-2.5">{[['todos',t('filterAllInc')],['trancas',t('filterTraffic')],['cierres',t('filterClosures')],['incendios',t('filterFires')],['eventos',t('filterIncidents')],['transporte',t('filterTransport')]].map(([k,l])=><button key={k} onClick={()=>setFlt(k)} aria-pressed={flt===k} className={'chip border '+(flt===k?'bg-soft text-brand border-transparent':'bg-card2 border-line text-muted')}>{l} · {act.filter(F[k]).length}</button>)}</div>
+    <div className="flex gap-1.5 flex-wrap my-2.5">{[['todos',t('filterAllInc')],['trancas',t('filterTraffic')],['cierres',t('filterClosures')],['incendios',t('filterFires')],['eventos',t('filterIncidents')],['transporte',t('filterTransport')]].map(([k,l])=><button key={k} onClick={()=>setFlt(k)} aria-pressed={flt===k} className={'chip border '+(flt===k?'bg-soft text-brand border-transparent':'bg-card2 border-line text-muted')}>{l} · {act.filter(x=>F[k](x)).length}</button>)}</div>
     {list.length?<ul className="grid gap-3">{list.map(inc=><IncidentRow key={inc.id} inc={inc} rs={ROUTES.filter(r=>routeIncidents(r).some(x=>x.id===inc.id))} onVote={vote} voted={votes.includes(inc.id)}/>)}</ul>:<p className="text-[12.5px] text-muted">Nada que reportar en esta categoría.</p>}
     {up.length>0&&<><div className="lbl mt-3.5 mb-1.5 flex items-center gap-1.5"><Ic n="Calendar" s={12}/>Más tarde hoy</div><ul className="grid gap-1.5">{up.map(e=><li key={e.sid} className="flex items-center gap-2.5 text-[12.5px] rounded-xl bg-card2 border border-line px-2.5 py-2"><span className="mono font-bold text-[11.5px] w-[92px] flex-none">{fmtClock(e.from)}–{fmtClock(e.to)}</span><span className="flex-1 min-w-0">{e.name}</span><Ic n={INC_TYPES[e.type].icon} s={15}/></li>)}</ul></>}
     <button className="btn-brand w-full py-3 mt-3 flex items-center justify-center gap-2" onClick={()=>{setEventsOpen(false);setReportOpen(true);}}><Ic n="Megaphone" s={16}/>Reportar un percance</button>
