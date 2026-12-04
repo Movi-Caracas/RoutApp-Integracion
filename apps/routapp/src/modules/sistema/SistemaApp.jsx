@@ -854,7 +854,7 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
 // ---------------- Encabezado ----------------
 const CLOCK_PRESETS=[['real','Hora actual'],[325,'05:25 · antes de abrir'],[405,'06:45 · pico mañana'],[750,'12:30 · valle'],[1080,'18:00 · pico tarde'],[1372,'22:52 · últimos trenes'],[1410,'23:30 · Metro cerrado']];
 function Header(){
-  const {view,setView,online,toggleOnline,bcvRate,session,logout}=useApp();
+  const {view,setView,online,toggleOnline,bcvRate,session,logout,lang,setLang}=useApp();
   const opts=[['panel','Movilidad','Movilidad','Smartphone'],['conductor','Conductor','Conductor','Bus']];
   return(<header className="hdr"><div className="wrap py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 max-w-[1440px] mx-auto">
     <div className="flex items-center gap-2.5 mr-auto min-w-0"><Logo size={36}/><div className="leading-tight min-w-0"><div className="font-extrabold text-[16px] tracking-tight">RoutApp</div><div className="text-[11px] text-muted truncate">RoutApp Sistema · Movilidad urbana</div></div></div>
@@ -1626,7 +1626,7 @@ function GlobalSearchBar({className='card shadow-soft flex items-center gap-2 p-
 }
 
 function HomeTab(){
-  const {user,setTab,setPayOpen,setVoiceOpen,setWalletFocus,online,setEventsOpen,setTermId,setReportOpen,pubBuses,here,kitId,liveUnits,focusLiveUnit}=useApp();
+  const {user,setTab,setPayOpen,setVoiceOpen,setWalletFocus,online,setEventsOpen,setTermId,setReportOpen,pubBuses,here,kitId,liveUnits,focusLiveUnit,lang,setLang}=useApp();
   const [sub,setSub]=useState(null);
   const primaryLive=(liveUnits||[]).find(u=>u.unit_id==='U-01')||(liveUnits||[])[0]||null;
   const ep=effProfile(user);
@@ -2135,7 +2135,7 @@ function WalletTab(){
 
 // ----- Perfil -----
 function ProfileTab(){
-  const {user,setUser,toast,logout,mobile,online,toggleOnline,setView}=useApp();
+  const {user,setUser,toast,logout,mobile,online,toggleOnline,setView,lang,setLang}=useApp();
   const [sub,setSub]=useState(null);
   const [want,setWant]=useState(user.profile);const [doc,setDoc]=useState(null);const [err,setErr]=useState('');
   const vchip={ok:['soft-ok','Verificado','BadgeCheck'],review:['soft-warn','En revisión','Clock'],none:['soft-bad','Sin documento','Info'],rejected:['soft-bad','Rechazado','XCircle']}[user.verif]||['soft-ok','Verificado','BadgeCheck'];
