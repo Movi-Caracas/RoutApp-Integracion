@@ -61,12 +61,12 @@ function CameraQrScanner({
 
   // Escanea el video cada 350 ms en busca de códigos QR
   const scanQr = () => {
-    if (!('BarcodeDetector' in window)) {
-      // Si no hay BarcodeDetector, reprogramar intento
+    const DetectorCtor = typeof globalThis !== 'undefined' ? globalThis.BarcodeDetector : undefined;
+    if (typeof DetectorCtor !== 'function') {
       scanTimeoutRef.current = setTimeout(scanQr, 350);
       return;
     }
-    const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+    const detector = new DetectorCtor({ formats: ['qr_code'] });
     detector
       .detect(videoRef.current)
       .then((codes) => {
@@ -76,7 +76,7 @@ function CameraQrScanner({
             streamRef.current.getTracks().forEach((t) => t.stop());
             streamRef.current = null;
           }
-          if (videoRef.current.srcObject) {
+          if (videoRef.current?.srcObject) {
             videoRef.current.srcObject = null;
           }
           onScan(codes[0].rawValue);
@@ -97,7 +97,7 @@ function CameraQrScanner({
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     }
-    if (videoRef.current.srcObject) {
+    if (videoRef.current?.srcObject) {
       videoRef.current.srcObject = null;
     }
     if (scanTimeoutRef.current) {
@@ -108,7 +108,7 @@ function CameraQrScanner({
 
   // Efecto que se ejecuta al montar: inicia la cámara
   useEffect(() => {
-    startCam();
+    void startCam();
     return () => {
       stopCam();
     };

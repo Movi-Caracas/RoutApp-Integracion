@@ -575,12 +575,12 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
       d.onclick=()=>{const on=!map.hasLayer(trafL);trafficOnRef.current=on;if(on)trafL.addTo(map);else map.removeLayer(trafL);d.setAttribute('aria-pressed',String(on));el.current&&el.current.classList.toggle('traffic-on',on);};return d;}});
     new TC({position:'topleft'}).addTo(map);
     const NC=L.Control.extend({onAdd(){const d=L.DomUtil.create('button','traffic-btn');d.type='button';d.innerHTML='<i></i>Red';d.setAttribute('aria-pressed','false');d.title='Mostrar toda la red de rutas y paradas';L.DomEvent.disableClickPropagation(d);
-      d.onclick=()=>{showNetRef.current=!showNetRef.current;d.setAttribute('aria-pressed',String(showNetRef.current));syncNetRef.current&&syncNetRef.current();};return d;}});
+      d.onclick=()=>{showNetRef.current = !showNetRef.current;d.setAttribute('aria-pressed',String(showNetRef.current));syncNetRef.current&&syncNetRef.current();};return d;}});
     new NC({position:'topleft'}).addTo(map);
     // paradas con nombre de cada ruta de bus (zoom >= 14 y solo con Red o ruta activa)
     const parL=L.layerGroup();busRoutes().forEach(r=>r.P.forEach(p=>{if(p.k)return;const pm=L.circleMarker(p.ll,{pane:'nodes',radius:3.2,weight:1.6,className:'parada',fillOpacity:1});pm.bindTooltip(`${p.n}<br><span style="font-weight:600;color:var(--muted)">Parada · ${r.code}</span>`,{className:'stopname',direction:'top',offset:[0,-4]});pm.addTo(parL);}));
     const syncPar=()=>{const should=(showNetRef.current||routeFocusRef.current)&&map.getZoom()>=14;if(should){if(!map.hasLayer(parL))parL.addTo(map);}else if(map.hasLayer(parL))map.removeLayer(parL);};map.on('zoomend',syncPar);
-    syncNetRef.current=()=>{const minimal=!showNetRef.current&&!routeFocusRef.current;Object.entries(routeL.current).forEach(([id,{casing,line}])=>{const isBus=!(RM[id]&&RM[id].metro);if(isBus){line.setStyle({opacity:minimal?0.08:0.95});casing.setStyle({opacity:minimal?0.05:1});}});syncPar();};syncNetRef.current();
+    syncNetRef.current=()=>{const minimal = !(showNetRef.current || routeFocusRef.current);Object.entries(routeL.current).forEach(([id,{casing,line}])=>{const isBus=!(RM[id]&&RM[id].metro);if(isBus){line.setStyle({opacity:minimal?0.08:0.95});casing.setStyle({opacity:minimal?0.05:1});}});syncPar();};syncNetRef.current();
     mapRef.current=map;syncStreets();
     const ro=new ResizeObserver(()=>map.invalidateSize());ro.observe(el.current);
     return()=>{incM.current={};trafRef.current=null;showNetRef.current=false;routeFocusRef.current=false;trafficOnRef.current=false;syncNetRef.current=()=>{};ro.disconnect();mo.disconnect();if(mq&&mq.removeEventListener)mq.removeEventListener('change',restyle);map.remove();mapRef.current=null;liveBusM.current={};};
