@@ -4,6 +4,40 @@
  */
 import express from 'express';
 import cors from 'cors';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+function loadLocalEnv() {
+  try {
+    const __dirname = path.dirname(fileURLToPath(import.meta.url));
+    const envPath = path.resolve(__dirname, '../../../.env');
+    if (fs.existsSync(envPath)) {
+      const content = fs.readFileSync(envPath, 'utf8');
+      const lines = content.split(/\r?\n/);
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        const cleanLine = trimmed.replace(/^export\s+/, '');
+        const eqIdx = cleanLine.indexOf('=');
+        if (eqIdx === -1) continue;
+        const key = cleanLine.slice(0, eqIdx).trim();
+        let val = cleanLine.slice(eqIdx + 1).trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        if (key && process.env[key] === undefined) {
+          process.env[key] = val;
+        }
+      }
+    }
+  } catch {
+    // Ignore environment load errors
+  }
+}
+
+loadLocalEnv();
+
 import { cacheGet, cacheSet } from './lib/redis.js';
 import { queryRoutesByBbox, supabaseRequest } from './lib/supabase.js';
 import { processGeoJSONUpload } from './worker.js';
@@ -14,13 +48,22 @@ import { createGpsRouter, recordGpsFix } from './routes/gps.js';
 import { createAiRouter } from './routes/ai.js';
 import { createConsolidatedRoutesRouter, loadConsolidatedDataset } from './routes/consolidated.js';
 import { createDefaultOccupancyService } from './services/occupancy.js';
+import { getAuthenticatedUser } from './lib/auth.js';
 
 const app = express();
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'DENY');
+  next();
+});
+
 const PORT = Number(process.env.PORT || 8000);
 const HOST = process.env.HOST || (process.env.RAILWAY_ENVIRONMENT || process.env.PORT ? '0.0.0.0' : '127.0.0.1');
 const DEFAULT_BBOX = [-67.163238, 10.3403965, -66.6922249, 10.5677411];
 const ALLOWED_ORIGINS = String(
-  process.env.FRONTEND_URL || 'http://127.0.0.1:5173,http://localhost:5173'
+  process.env.FRONTEND_URL || 'https://routapp-web-production.up.railway.app,http://127.0.0.1:5173,http://localhost:5173'
 )
   .split(',')
   .map((s) => s.trim())
@@ -132,7 +175,23 @@ app.get('/api/routes', async (req, res) => {
   }
 });
 
-app.post('/api/geojson/upload', async (req, res) => {
+async function requireAdminSession(req, res, next) {
+  try {
+    const auth = await getAuthenticatedUser(req.headers.cookie);
+    if (!auth?.user) {
+      return res.status(401).json({ error: 'Autenticación requerida.' });
+    }
+    if (auth.user.rol !== 'admin') {
+      return res.status(403).json({ error: 'Permisos de administrador requeridos.' });
+    }
+    req.auth = auth;
+    return next();
+  } catch (err) {
+    return res.status(401).json({ error: err.message || 'Autenticación requerida.' });
+  }
+}
+
+app.post('/api/geojson/upload', requireAdminSession, async (req, res) => {
   try {
     const result = await processGeoJSONUpload(req.body, {
       tolerance: Number(req.query.tolerance || 0.0001)
@@ -239,7 +298,7 @@ app.use('/api/gps', createGpsRouter({ occupancyService }));
 app.use('/api/v1', createOccupancyRouter(occupancyService));
 app.use('/api/ai', createAiRouter());
 
-app.post('/api/orchestrator', async (req, res) => {
+app.post('/api/orchestrator', requireAdminSession, async (req, res) => {
   try {
     const result = await orchestrateTask(req.body);
     return res.json(result);

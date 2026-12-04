@@ -523,7 +523,7 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
     const map=L.map(el.current,{zoomControl:false,minZoom:11,maxZoom:17,maxBounds:AREA_BOUNDS,maxBoundsViscosity:1,preferCanvas:false}).setView(center||CENTER,zoom||12);
     map.on('click',e=>{clickRef.current&&clickRef.current([e.latlng.lat,e.latlng.lng]);});
     L.control.zoom({position:'bottomright'}).addTo(map);
-    map.attributionControl.setPrefix(false);map.attributionControl.addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · rutas OSRM');
+    map.attributionControl.setPrefix(false);map.attributionControl.addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> (ODbL) · rutas OSRM');
     map.createPane('base');map.getPane('base').style.zIndex=250;
     map.createPane('streets');map.getPane('streets').style.zIndex=290;
     map.createPane('roads');map.getPane('roads').style.zIndex=300;

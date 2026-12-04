@@ -37,6 +37,55 @@ const MIME_TYPES = {
   '.map': 'application/json; charset=utf-8'
 };
 
+function buildSecurityHeaders(req, { isHtml = false } = {}) {
+  const isHttps = req.headers['x-forwarded-proto'] === 'https' || Boolean(req.socket?.encrypted);
+  const headers = {
+    'X-Frame-Options': 'DENY',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(self), payment=()',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-origin'
+  };
+  if (isHttps) {
+    headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
+  }
+  if (isHtml) {
+    headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://nominatim.openstreetmap.org https://router.project-osrm.org; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+  }
+  return headers;
+}
+
+function sendNotFound(req, res) {
+  res.writeHead(404, {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...buildSecurityHeaders(req)
+  });
+  res.end('Not Found');
+}
+
+function isBlockedSensitivePath(pathname) {
+  if (pathname.split('/').some((seg) => seg.startsWith('.'))) {
+    return true;
+  }
+  if (/\.(map|bak|sql|log|env)$/i.test(pathname)) {
+    return true;
+  }
+  return false;
+}
+
+function isAllowedSpaRoute(pathname) {
+  return (
+    pathname === '/' ||
+    pathname === '/login' ||
+    pathname === '/parada' ||
+    pathname.startsWith('/parada/') ||
+    pathname === '/sistema' ||
+    pathname.startsWith('/sistema/')
+  );
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -68,7 +117,9 @@ async function proxyToGateway(req, res) {
       redirect: 'manual'
     });
 
-    const outHeaders = {};
+    const outHeaders = {
+      ...buildSecurityHeaders(req)
+    };
     upstream.headers.forEach((value, key) => {
       const lower = key.toLowerCase();
       if (lower === 'transfer-encoding' || lower === 'content-encoding' || lower === 'content-length') {
@@ -93,7 +144,10 @@ async function proxyToGateway(req, res) {
     res.writeHead(upstream.status, outHeaders);
     res.end(buf);
   } catch (err) {
-    res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.writeHead(502, {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...buildSecurityHeaders(req)
+    });
     res.end(JSON.stringify({ error: 'Gateway upstream unreachable', detail: err?.message || 'proxy_error' }));
   }
 }
@@ -105,6 +159,7 @@ function serveStaticFile(filePath, req, res) {
   const cacheControl = filePath.includes(`${path.sep}assets${path.sep}`)
     ? 'public, max-age=31536000, immutable'
     : 'public, max-age=300';
+  const securityHeaders = buildSecurityHeaders(req, { isHtml: ext === '.html' });
 
   if (ext === '.mp4' && req.headers.range) {
     const match = /bytes=(\d+)-(\d*)/.exec(req.headers.range);
@@ -116,7 +171,8 @@ function serveStaticFile(filePath, req, res) {
         'Content-Range': `bytes ${start}-${end}/${stat.size}`,
         'Accept-Ranges': 'bytes',
         'Content-Length': String(end - start + 1),
-        'Cache-Control': cacheControl
+        'Cache-Control': cacheControl,
+        ...securityHeaders
       });
       fs.createReadStream(filePath, { start, end }).pipe(res);
       return;
@@ -127,7 +183,8 @@ function serveStaticFile(filePath, req, res) {
     'Content-Type': mime,
     'Content-Length': String(stat.size),
     'Accept-Ranges': 'bytes',
-    'Cache-Control': ext === '.html' ? 'no-cache' : cacheControl
+    'Cache-Control': ext === '.html' ? 'no-cache' : cacheControl,
+    ...securityHeaders
   });
   if (req.method === 'HEAD') {
     res.end();
@@ -138,10 +195,28 @@ function serveStaticFile(filePath, req, res) {
 
 const server = http.createServer((req, res) => {
   const rawUrl = req.url || '/';
-  const pathname = decodeURIComponent(rawUrl.split('?')[0]);
+  let pathname;
+  try {
+    pathname = decodeURIComponent(rawUrl.split('?')[0]);
+  } catch {
+    res.writeHead(400, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      ...buildSecurityHeaders(req)
+    });
+    res.end('Bad Request');
+    return;
+  }
+
+  if (isBlockedSensitivePath(pathname)) {
+    sendNotFound(req, res);
+    return;
+  }
 
   if (pathname === '/healthz') {
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...buildSecurityHeaders(req)
+    });
     res.end(JSON.stringify({ ok: true, service: 'routapp-web', gateway: GATEWAY_URL }));
     return;
   }
@@ -169,13 +244,26 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // SPA fallback para /login, /parada/*, /sistema/*
-  if (fs.existsSync(INDEX_HTML)) {
-    serveStaticFile(INDEX_HTML, req, res);
+  if (pathname.startsWith('/assets/') || path.extname(pathname) !== '') {
+    sendNotFound(req, res);
     return;
   }
 
-  res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
+  // SPA fallback sólo para rutas permitidas
+  if (isAllowedSpaRoute(pathname)) {
+    if (fs.existsSync(INDEX_HTML)) {
+      serveStaticFile(INDEX_HTML, req, res);
+      return;
+    }
+  } else {
+    sendNotFound(req, res);
+    return;
+  }
+
+  res.writeHead(503, {
+    'Content-Type': 'text/plain; charset=utf-8',
+    ...buildSecurityHeaders(req)
+  });
   res.end('RoutApp dist not built yet.');
 });
 

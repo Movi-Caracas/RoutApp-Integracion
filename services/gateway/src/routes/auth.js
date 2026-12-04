@@ -27,8 +27,27 @@ import {
 } from '../lib/auth.js';
 import { supabaseRequest } from '../lib/supabase.js';
 
+export function createAuthRateLimiter(maxAttempts = 20, windowMs = 60_000) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const ip = req.ip || req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || 'local';
+    const now = Date.now();
+    let record = hits.get(ip);
+    if (!record || now > record.resetTime) {
+      record = { count: 0, resetTime: now + windowMs };
+      hits.set(ip, record);
+    }
+    record.count += 1;
+    if (record.count > maxAttempts) {
+      return res.status(429).json({ error: 'Demasiados intentos; intenta en unos segundos.' });
+    }
+    return next();
+  };
+}
+
 export function createAuthRouter() {
   const router = express.Router();
+  const authRateLimiter = createAuthRateLimiter();
 
   router.get('/me', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -43,7 +62,7 @@ export function createAuthRouter() {
     });
   });
 
-  router.post('/register', async (req, res) => {
+  router.post('/register', authRateLimiter, async (req, res) => {
     const body = req.body || {};
     const cedula = String(body.cedula || '').replace(/\D/g, '');
     const nombres = String(body.nombres || '').trim();
@@ -137,7 +156,7 @@ export function createAuthRouter() {
     });
   });
 
-  router.post('/login', async (req, res) => {
+  router.post('/login', authRateLimiter, async (req, res) => {
     const body = req.body || {};
     const correo = String(body.correo || '').trim().toLowerCase();
     const password = String(body.password || '');

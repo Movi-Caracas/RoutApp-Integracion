@@ -130,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ok: false,
         user: null,
         redirect_to: '/login',
-        error: 'No se pudo conectar con el Gateway de RoutApp (http://127.0.0.1:8000).',
+        error: 'No se pudo conectar con el servidor de RoutApp. Intenta nuevamente.',
       };
     }
   }, []);
