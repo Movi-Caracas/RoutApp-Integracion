@@ -1,4 +1,4 @@
-// ============ RoutApp · datos, simulación y ruteo ============
+// ============ RutApp · datos, simulación y ruteo ============
 import React from 'react';
 import { AmbientBackground } from '../parada/components/AmbientBackground';
 import GpsBlePanel from './components/GpsBlePanel.jsx';
@@ -480,18 +480,18 @@ const DEMO_PAX=[
 ];
 const DEMO_DRIVER={name:'Luis Martínez',cedula:'V-15.330.918',turno:'Turno A · 05:00–13:00'};
 const PROFILE_LS_PREFIX='movi_profile_';
-const DEFAULT_GUEST_USER={id:'guest',name:'Pasajero RoutApp',cedula:'V-00.000.000',sexo:'',edad:null,profile:'general',verif:'ok',doc:null,balance:500,wallet:'RT-0000',nfc:{linked:false,uid:null},history:[],locked:false,phone:'',trusted:''};
+const DEFAULT_GUEST_USER={id:'guest',name:'Pasajero RutApp',cedula:'V-00.000.000',sexo:'',edad:null,profile:'general',verif:'ok',doc:null,balance:500,wallet:'RT-0000',nfc:{linked:false,uid:null},history:[],locked:false,phone:'',trusted:''};
 function loadLocalProfile(userId){try{const raw=localStorage.getItem(PROFILE_LS_PREFIX+(userId||'guest'));return raw?JSON.parse(raw):null;}catch{return null;}}
 function saveLocalProfile(u){if(!u)return;try{localStorage.setItem(PROFILE_LS_PREFIX+(u.id||u.email||'guest'),JSON.stringify({phone:u.phone||'',sexo:u.sexo||'',edad:u.edad??null,trusted:u.trusted||'',profile:u.profile||'general',verif:u.verif||'ok',nfc:u.nfc||{linked:false,uid:null},locked:Boolean(u.locked)}));}catch{}}
 DEMO_PAX.forEach(p=>{p.history=[{ts:Date.now()-86400000*1.2,amount:1000,desc:'Recarga Pago Móvil · Banesco',kind:'in'},{ts:Date.now()-86400000*0.6,amount:-FARES.sup[p.profile],desc:'Pasaje T1 · Unidad 12',kind:'out'}];});
 
-// ============ RoutApp · interfaz ============
+// ============ RutApp · interfaz ============
 const AppCtx=createContext(null);
 const useApp=()=>useContext(AppCtx);
 
 function Logo({size=36}){return(
   <span style={{width:size,height:size,borderRadius:Math.round(size*0.28),background:'#0F172A',display:'inline-flex',alignItems:'center',justifyContent:'center',padding:Math.max(4,Math.round(size*0.14)),flex:'none',boxShadow:'0 2px 8px rgba(15,23,42,.18)'}}>
-    <img src="/brand/RutApp-Icon.png" alt="RoutApp" style={{width:'100%',height:'100%',display:'block',objectFit:'contain'}}/>
+    <img src="/brand/RutApp-Icon.png" alt="RutApp" style={{width:'100%',height:'100%',display:'block',objectFit:'contain'}}/>
   </span>
 );}
 
@@ -873,7 +873,7 @@ function Header(){
   const t=(k,v)=>tSys(lang,k,v);
   const opts=[['panel',t('roleMobility'),t('roleMobility'),'Smartphone'],['conductor',t('roleDriver'),t('roleDriver'),'Bus']];
   return(<header className="hdr"><div className="wrap py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 max-w-[1440px] mx-auto">
-    <div className="flex items-center gap-2.5 mr-auto min-w-0"><Logo size={36}/><div className="leading-tight min-w-0"><div className="font-extrabold text-[16px] tracking-tight">RoutApp</div><div className="text-[11px] text-muted truncate">{t('appSub')}</div></div></div>
+    <div className="flex items-center gap-2.5 mr-auto min-w-0"><Logo size={36}/><div className="leading-tight min-w-0"><div className="font-extrabold text-[16px] tracking-tight">RutApp</div><div className="text-[11px] text-muted truncate">{t('appSub')}</div></div></div>
     {session&&<div role="tablist" aria-label="Rol" className="flex bg-card2 border border-line rounded-2xl p-1 gap-1 order-3 w-full md:w-auto md:order-none">
       {opts.map(([k,l,s,ic])=><button key={k} role="tab" aria-selected={view===k} onClick={()=>setView(k)} className={'flex-1 md:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-[12.5px] font-bold transition '+(view===k?'bg-card text-brand shadow-soft border border-line':'text-muted border border-transparent')}><Ic n={ic} s={15}/><span className="hidden lg:inline">{l}</span><span className="lg:hidden">{s}</span></button>)}
     </div>}
@@ -1080,7 +1080,7 @@ function Login({mobile=false}){
   return(<div className={mobile?'native-page login-native':'wrap py-6 md:py-10 max-w-[1180px] mx-auto'}>
     <div className={mobile?'grid':'grid lg:grid-cols-[1.05fr_1fr] gap-6 items-stretch'}>
       <section className="hero login-hero rounded-[28px] p-7 md:p-9 min-h-[300px] flex flex-col">
-        <div className="flex items-center gap-3"><Logo size={52}/><div className="text-[26px] font-extrabold leading-none tracking-tight">RoutApp</div></div>
+        <div className="flex items-center gap-3"><Logo size={52}/><div className="text-[26px] font-extrabold leading-none tracking-tight">RutApp</div></div>
         <h1 className="mt-7 text-[28px] md:text-[34px] font-extrabold leading-[1.1] max-w-[18ch]">Tu movilidad urbana en Caracas, más simple y conectada.</h1>
         <ul className="login-feats mt-6 grid sm:grid-cols-2 gap-3 max-w-[520px] relative z-[1]">
           {[['Navigation','Rutas offline con RAPTOR en el teléfono'],['QrCode','QR dinámico de 30 s, sin conexión'],['Camera','Ocupación en vivo con cámaras 3D'],['Mic','Habla y viaja: pide tu ruta por voz']].map(([i,t])=><li key={t} className="flex gap-2.5 items-center text-[13.5px] font-semibold"><span className="w-9 h-9 rounded-xl grid place-items-center flex-none" style={{background:'rgba(255,255,255,.14)'}}><Ic n={i} s={17}/></span>{t}</li>)}
@@ -1288,7 +1288,7 @@ function TerminalSheet(){
     <div className="grab"/>
     {!t?<>
       <div className="flex items-center justify-between mb-1"><h3 className="text-[18px] font-extrabold flex items-center gap-2"><Ic n="Building2" s={18} className="text-brand"/>Terminales de Caracas</h3><button onClick={close} className="w-9 h-9 rounded-full bg-card2 border border-line grid place-items-center" aria-label="Cerrar"><Ic n="X" s={17}/></button></div>
-      <p className="text-[12px] text-muted mb-2.5">Rutas que salen de cada terminal, con datos en vivo cuando la línea está en RoutApp.</p>
+      <p className="text-[12px] text-muted mb-2.5">Rutas que salen de cada terminal, con datos en vivo cuando la línea está en RutApp.</p>
       <ul className="grid gap-2">{TERMINALS.map(x=>{const nb=activeIncidents().filter(i=>!INC_TYPES[i.type].bus&&hav(i.ll,NODES[x.node].ll)<Math.max(0.9,i.radius)).length;return(<li key={x.id}><button onClick={()=>setTermId(x.id)} className="card w-full p-3 text-left flex items-center gap-3"><span className="w-10 h-10 rounded-xl grid place-items-center bg-soft text-brand flex-none"><Ic n="Building2" s={19}/></span><span className="flex-1 min-w-0"><span className="block font-bold text-[13px] leading-snug">{x.name}</span><span className="block text-[11.5px] text-muted">{MUNI[x.muni].name} · {routesAt(x.node).length} en vivo · {x.ext.length} más</span></span>{nb>0&&<span className="chip soft-warn">{nb} alerta{nb>1?'s':''}</span>}<Ic n="ChevronRight" s={16} className="text-muted"/></button></li>);})}</ul>
     </>:<>
       <div className="flex items-center gap-2 mb-1"><button onClick={()=>setTermId('list')} className="w-9 h-9 rounded-full bg-card2 border border-line grid place-items-center flex-none" aria-label="Volver a la lista"><Ic n="ChevronRight" s={17} className="rotate-180"/></button><h3 className="text-[17px] font-extrabold leading-tight flex-1">{t.name}</h3><button onClick={close} className="w-9 h-9 rounded-full bg-card2 border border-line grid place-items-center flex-none" aria-label="Cerrar"><Ic n="X" s={17}/></button></div>
@@ -1309,7 +1309,7 @@ function TerminalSheet(){
         </div>
       </div>
       {near.length>0&&<div className="mt-2.5 grid gap-2">{near.map(inc=><div key={inc.id} className="soft-warn rounded-xl px-2.5 py-2 text-[12px] font-semibold flex items-center gap-2"><Ic n={INC_TYPES[inc.type].icon} s={15}/>{INC_TYPES[inc.type].label} · {inc.place}</div>)}</div>}
-      <div className="lbl mt-3 mb-1.5">En RoutApp · en vivo</div>
+      <div className="lbl mt-3 mb-1.5">En RutApp · en vivo</div>
       <ul className="grid gap-1.5">{routesAt(t.node).map(r=>{const i=r.stops.indexOf(t.node);
         if(r.metro){const a=metroNext(r,i,1,0),b=metroNext(r,i,-1,0);return <li key={r.id} className="flex items-center gap-2.5 rounded-xl bg-card2 border border-line px-2.5 py-2 text-[12px]"><LineChip r={r} small/><span className="flex-1 min-w-0 leading-tight"><b className="block truncate">{r.name}</b>{a.bus?`→ ${r.P[r.P.length-1].n} ${mins(a.dep)}`:''}{a.bus&&b.bus?' · ':''}{b.bus?`→ ${r.P[0].n} ${mins(b.dep)}`:''}{!a.bus&&!b.bus?'Sin servicio ahora':''}</span></li>;}
         const nb=nextBusAt(pubBuses,r.id,t.node);const o=nb?occ(nb.b.pax,r.cap):null;return <li key={r.id} className="flex items-center gap-2.5 rounded-xl bg-card2 border border-line px-2.5 py-2 text-[12px]"><LineChip r={r} small/><span className="flex-1 min-w-0 leading-tight"><b className="block truncate">{r.name}</b>{nb?`Unidad ${nb.b.unit} · ${mins(nb.t)}${(nb.b.delay||0)>=2?` · +${Math.round(nb.b.delay)} min de retraso`:''}`:'Fuera de servicio'}</span>{o&&<OccPill o={o} compact/>}</li>;})}
@@ -1347,7 +1347,7 @@ function SosSheet(){
         <button className="sos-hold" style={{'--p':hold*360+'deg'}} onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onKeyDown={e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();start();}}} onKeyUp={stop} aria-label="Mantén presionado para enviar la alerta SOS"><span>SOS</span></button>
         <div className="text-[12.5px] font-bold mt-2">Mantén presionado 1,5 s para enviar</div>
       </div>
-      <p className="text-[11.5px] text-muted leading-snug">Se envía tu ubicación GPS{' '}(o la de la unidad si vas a bordo), la línea y la unidad, tu nombre y perfil al centro de control de RoutApp, al chofer y a tu contacto de confianza. Demostración: no se contacta a ningún servicio real.</p>
+      <p className="text-[11.5px] text-muted leading-snug">Se envía tu ubicación GPS{' '}(o la de la unidad si vas a bordo), la línea y la unidad, tu nombre y perfil al centro de control de RutApp, al chofer y a tu contacto de confianza. Demostración: no se contacta a ningún servicio real.</p>
     </>}
   </div></div>);
 }
@@ -1686,7 +1686,7 @@ function HomeTab(){
   return(<div>
     <div className="hero home-hero px-5 pt-4 pb-24 mx-3 rounded-[26px]">
       <div className="flex items-center justify-between relative z-[1]">
-        <div className="flex items-center gap-2"><Logo size={34}/><span className="font-extrabold text-[17px] leading-[1.05]">RoutApp</span></div>
+        <div className="flex items-center gap-2"><Logo size={34}/><span className="font-extrabold text-[17px] leading-[1.05]">RutApp</span></div>
         <span className="flex items-center gap-2">
           <button onClick={()=>window.dispatchEvent(new Event('movi:tour'))} className="theme-btn" title="Ver guía rápida" aria-label="Ver guía rápida"><Ic n="HelpCircle" s={17}/></button>
           <ThemeToggle tour/>
@@ -2011,7 +2011,7 @@ function PaySheet(){
         <Ic n={copied?'CheckCircle2':'Copy'} s={15}/>
         {copied?'Token MUNC2 copiado':'Copiar token MUNC2 (prueba)'}
       </button>
-      <button type="button" onClick={()=>{const q=qrcode(0,'M');q.addData(token?.data||'');q.make();const svg=q.createSvgTag({cellSize:6,margin:2,scalable:true});const blob=new Blob([svg],{type:'image/svg+xml'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='routapp-pase-qr.svg';a.click();URL.revokeObjectURL(url);}} className="btn-ghost py-2.5 px-3 flex items-center justify-center gap-2 text-[12.5px] font-bold"><Ic n="Download" s={15}/>Descargar QR</button>
+      <button type="button" onClick={()=>{const q=qrcode(0,'M');q.addData(token?.data||'');q.make();const svg=q.createSvgTag({cellSize:6,margin:2,scalable:true});const blob=new Blob([svg],{type:'image/svg+xml'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='rutapp-pase-qr.svg';a.click();URL.revokeObjectURL(url);}} className="btn-ghost py-2.5 px-3 flex items-center justify-center gap-2 text-[12.5px] font-bold"><Ic n="Download" s={15}/>Descargar QR</button>
       <button type="button" onClick={()=>setCamOpen(true)} className="btn-ghost py-2.5 px-3 flex items-center justify-center gap-2 text-[12.5px] font-bold"><Ic n="Camera" s={15}/>Escanear QR con cámara</button>
       {camOpen&&<CameraQrScanner title="Escanear código QR de unidad" onClose={()=>setCamOpen(false)} onScan={(raw)=>{setCamOpen(false);if(toast)toast('Código QR leído: '+String(raw).slice(0,28),'ok');}}/>}
       <p className="text-[12px] text-muted">Muestra este QR al lector físico HID de la unidad (o pulsa “Escanear QR activo” en Kit Bus).</p>
@@ -2094,7 +2094,7 @@ function WalletTab(){
     <SubHeader title="Tarjeta física NFC" sub={user.nfc.linked?'Vinculada':'Sin vincular'} onBack={()=>setSub(null)}/>
     <section className="card p-4 grid gap-3">
       <div className="rounded-2xl p-4 text-white relative overflow-hidden" style={{background:'linear-gradient(135deg,#0A2A4A,#1D6FE8)',aspectRatio:'1.7',maxWidth:'100%'}}>
-        <div className="flex justify-between"><span className="font-extrabold">RoutApp</span><Ic n="Nfc" s={22}/></div>
+        <div className="flex justify-between"><span className="font-extrabold">RutApp</span><Ic n="Nfc" s={22}/></div>
         <div className="absolute left-4 bottom-4 right-4"><div className="mono text-[13px] tracking-wider">{user.nfc.linked?user.nfc.uid:'••:••:••:••:••:••'}</div><div className="flex justify-between text-[11px] opacity-85 mt-1"><span>{user.name}</span><span>{PROFILES[ep].label}</span></div></div>
         <div className="absolute w-9 h-7 rounded-md left-4 top-12" style={{background:'linear-gradient(135deg,#F6D98A,#C9A04A)'}}/>
       </div>
@@ -2572,7 +2572,7 @@ function TourReplay(){
 }
 
 const HINTS={
-  inicio:['Sparkles','Bienvenido a RoutApp','Consulta tu saldo, el aforo en vivo y paga tu pasaje con QR desde aquí.'],
+  inicio:['Sparkles','Bienvenido a RutApp','Consulta tu saldo, el aforo en vivo y paga tu pasaje con QR desde aquí.'],
   rutas:['Map','Planifica tu viaje','Elige origen y destino o usa tu voz para calcular la mejor ruta combinando superficie y Metro, incluso sin conexión.'],
   billetera:['Wallet','Tu billetera digital','Consulta tu saldo en bolívares/USD, recarga al instante por Pago Móvil C2B y vincula tu tarjeta física NFC.'],
   perfil:['User','Tu perfil y ajustes','Verifica tu perfil de tarifa de Gaceta, bloquea tu billetera, cambia el tema claro/oscuro o repite la guía.'],
@@ -2658,7 +2658,7 @@ function AssistantFab(){
 
 function resolveUnifiedAuth(authUser,isMobile){
   if(!authUser)return null;
-  const fullName=[authUser.nombres,authUser.apellidos].filter(Boolean).join(' ').trim()||authUser.correo||'Usuario RoutApp';
+  const fullName=[authUser.nombres,authUser.apellidos].filter(Boolean).join(' ').trim()||authUser.correo||'Usuario RutApp';
   const rol=String(authUser.rol||'pasajero').toLowerCase();
   const isDriver=rol==='conductor'||rol==='driver';
   const profile=rol==='estudiante'?'estudiante':'general';
@@ -2884,7 +2884,7 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
         if(!tk)return reject('SIN CÓDIGO','El pasajero no tiene un QR activo. Debe tocar “Pagar pasaje”.');
         if(R.current.usedTokens.includes(tk.id))return reject('TOKEN YA USADO','Anti-doble gasto: el código figura en la lista local de tokens usados.');
         if(tk.status==='expired'||Date.now()>tk.exp){if(tk.status!=='expired')setToken({...tk,status:'expired'});return reject('QR VENCIDO','El código superó los 30 s. El pasajero debe generar uno nuevo.');}
-        if(!verifyToken(tk))return reject('FIRMA INVÁLIDA','El token no fue firmado por una billetera RoutApp.');
+        if(!verifyToken(tk))return reject('FIRMA INVÁLIDA','El token no fue firmado por una billetera RutApp.');
         alreadyPaid=Boolean(tk&&tk.prepaid&&!tk.refunded);
       } else {
         if(!u.nfc.linked)return reject('TARJETA NO VINCULADA','Vincula una tarjeta física NFC en Billetera.');
@@ -2924,7 +2924,7 @@ export default function SistemaApp({authUser=null,onUnifiedLogout}={}){
     const s={id:uid('SOS-'),type,label:lab,silent,ts,ll,place,busId,unit,route,user:u.name,profile:PROFILES[effProfile(u)].label,status:'active',steps:[{ts,t:'Alerta enviada con tu ubicación GPS'+(busId?', la unidad y la línea':'')}]};
     setSos(s);sosTimers.current.forEach(clearTimeout);sosTimers.current=[];
     const add=(ms,t)=>sosTimers.current.push(setTimeout(()=>setSos(x=>x&&x.id===s.id&&x.status==='active'?{...x,steps:[...x.steps,{ts:Date.now(),t}]}:x),ms));
-    add(1500,'El centro de control RoutApp recibió la alerta');if(busId)add(2600,`El chofer de la Unidad ${unit} fue notificado en su tablero`);
+    add(1500,'El centro de control RutApp recibió la alerta');if(busId)add(2600,`El chofer de la Unidad ${unit} fue notificado en su tablero`);
     add(4000,`Contacto de confianza avisado por SMS: ${u.trusted||'Familiar · 0414-555 0199'}`);
     add(5500,type==='medica'?'Caso escalado a VEN 911 · ambulancia solicitada':'Caso escalado a VEN 911 · patrulla más cercana alertada');
     if(!silent)beep(false);toast(silent?'Alerta silenciosa enviada':'Alerta SOS enviada','bad');};

@@ -678,7 +678,7 @@ export function LockScreen({ lang = 'es', onSuccess, onLangChange: _onLangChange
       </div>
       <div className="lock-card glass-panel nx-panel" style={{ overflowY: 'auto' }}>
         <div className="nx-lock-rail" aria-hidden="true" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <span className="nx-eyebrow">RoutApp Parada — Acceso</span>
+          <span className="nx-eyebrow">RutApp Parada — Acceso</span>
           <span className="nx-chip"><span style={{ color: '#3b9eff' }}>●</span> En servicio</span>
         </div>
         <div className="lock-brand">
@@ -839,7 +839,7 @@ export function LockScreen({ lang = 'es', onSuccess, onLangChange: _onLangChange
           />
           <img
             src="/parada/assets/RutApp-Large.png"
-            alt="RoutApp Parada"
+            alt="RutApp Parada"
             className="lock-foot-brand"
             width={900}
             height={297}

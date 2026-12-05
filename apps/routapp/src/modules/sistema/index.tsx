@@ -79,7 +79,7 @@ export default function SistemaModule(): JSX.Element {
   const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
-    document.title = 'RoutApp Sistema';
+    document.title = 'RutApp Sistema';
     let alive = true;
     ensureLegacyEnvironment()
       .then(() => import('./SistemaApp.jsx'))
@@ -98,7 +98,7 @@ export default function SistemaModule(): JSX.Element {
     return (
       <div className="routapp-sistema min-h-screen flex items-center justify-center p-6" data-surface="sistema">
         <div className="card p-6 max-w-md w-full space-y-3">
-          <h2 className="text-lg font-bold">No se pudo iniciar RoutApp Sistema</h2>
+          <h2 className="text-lg font-bold">No se pudo iniciar RutApp Sistema</h2>
           <p className="text-sm text-muted">{loadError}</p>
           <button type="button" className="btn-brand px-4 py-2" onClick={() => window.location.reload()}>
             Reintentar
@@ -113,7 +113,7 @@ export default function SistemaModule(): JSX.Element {
       <div className="routapp-sistema min-h-screen flex items-center justify-center p-6" data-surface="sistema">
         <div className="text-center space-y-3">
           <div className="w-10 h-10 border-2 border-brand/30 border-t-brand rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-semibold text-muted">Cargando mapa y flota de RoutApp…</p>
+          <p className="text-sm font-semibold text-muted">Cargando mapa y flota de RutApp…</p>
         </div>
       </div>
     );

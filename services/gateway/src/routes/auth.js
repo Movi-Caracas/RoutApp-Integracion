@@ -1,5 +1,5 @@
 /**
- * Rutas Express de autenticación unificada de RoutApp (/api/auth/*).
+ * Rutas Express de autenticación unificada de RutApp (/api/auth/*).
  * Devuelve user.es_parada y redirect_to ("/parada" | "/sistema" | "/login").
  */
 import express from 'express';
@@ -7,7 +7,8 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   LEGACY_SESSION_COOKIE,
   SESSION_COOKIE,
-  clearSessionCookieHeader,
+  LEGACY_ROUTAPP_COOKIE,
+  clearAllSessionCookieHeaders,
   createDemoSession,
   createDemoUser,
   createGuestSession,
@@ -21,6 +22,7 @@ import {
   isDemoAuthEnabled,
   isSupabaseConfigured,
   issueDemoToken,
+  normalizeDemoAliasEmail,
   normalizePublicRole,
   parseCookieHeader,
   resolveRedirectTarget,
@@ -44,7 +46,7 @@ import {
   setupTotpForUser
 } from '../parada/kioskAuth.js';
 
-const KIOSK_EMAIL_DOMAIN = 'parada.routapp.local';
+const KIOSK_EMAIL_DOMAIN = 'parada.rutapp.local';
 const DEV_EMAIL = `creador@${KIOSK_EMAIL_DOMAIN}`;
 
 function safeEqual(a, b) {
@@ -139,7 +141,7 @@ async function getOrCreateDevUser() {
     cedula: '99999999',
     correo: DEV_EMAIL,
     nombres: 'Creador',
-    apellidos: 'RoutApp',
+    apellidos: 'RutApp',
     rol: 'admin',
     password: generateSessionToken(),
     es_parada: true
@@ -291,9 +293,17 @@ export function createAuthRouter() {
 
     // 1) Intentar Supabase si está configurado
     if (isSupabaseConfigured()) {
-      const dbRes = await supabaseRequest(
+      let dbRes = await supabaseRequest(
         `/rest/v1/movi_users?correo=eq.${encodeURIComponent(correo)}&select=id,cedula,correo,nombres,apellidos,rol,es_parada,kiosk_id,activo,password_hash,kiosks(code)&limit=1`
       );
+      if ((!dbRes.ok || !Array.isArray(dbRes.data) || !dbRes.data.length)) {
+        const aliasCorreo = normalizeDemoAliasEmail(correo);
+        if (aliasCorreo !== correo) {
+          dbRes = await supabaseRequest(
+            `/rest/v1/movi_users?correo=eq.${encodeURIComponent(aliasCorreo)}&select=id,cedula,correo,nombres,apellidos,rol,es_parada,kiosk_id,activo,password_hash,kiosks(code)&limit=1`
+          );
+        }
+      }
       if (dbRes.ok && Array.isArray(dbRes.data) && dbRes.data.length) {
         const user = dbRes.data[0];
         const valid = await verifyPassword(password, user.password_hash);
@@ -350,7 +360,7 @@ export function createAuthRouter() {
   router.post('/logout', async (req, res) => {
     const cookies = parseCookieHeader(req.headers.cookie);
     const bearer = extractBearerToken(req.headers.authorization);
-    const tokens = [bearer, cookies[SESSION_COOKIE], cookies[LEGACY_SESSION_COOKIE]].filter(Boolean);
+    const tokens = [bearer, cookies[SESSION_COOKIE], cookies[LEGACY_SESSION_COOKIE], cookies[LEGACY_ROUTAPP_COOKIE]].filter(Boolean);
     for (const token of new Set(tokens)) {
       await revokeDemoSession(token);
       if (isSupabaseConfigured()) {
@@ -363,7 +373,7 @@ export function createAuthRouter() {
       }
     }
     const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
-    res.setHeader('Set-Cookie', clearSessionCookieHeader(isHttps));
+    res.setHeader('Set-Cookie', clearAllSessionCookieHeaders(isHttps));
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({ ok: true });
   });

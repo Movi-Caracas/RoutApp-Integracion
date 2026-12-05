@@ -1,5 +1,5 @@
 /**
- * Agente Laura — Chat híbrido unificado para RoutApp (Parada + Sistema).
+ * Agente Laura — Chat híbrido unificado para RutApp (Parada + Sistema).
  * 1) Intención local determinista (hora, dólar, saludo, rutas, metro).
  * 2) Fallback a Ollama con prompt enriquecido de PI-INNOVA-Copia.
  * 3) Sanitización de respuestas IA sin regex complejas (S8786/S2871).
@@ -139,25 +139,25 @@ export function detectReplyLang(textoNorm, mensajes) {
 
 export function responderTutorial(surface, lang = 'es') {
   if (lang === 'en') {
-    const base = 'To use RoutApp: type your destination in the search bar and tap Route Planner. The map shows stops, route, and alternatives. You can also use Laura’s microphone for voice commands.';
+    const base = 'To use RutApp: type your destination in the search bar and tap Route Planner. The map shows stops, route, and alternatives. You can also use Laura’s microphone for voice commands.';
     return surface === 'parada' ? `${base} Tap any card to view details.` : base;
   }
   if (lang === 'pt') {
-    const base = 'Para usar o RoutApp: digite seu destino na barra de busca e toque em Planejar rota. O mapa mostra paradas, rota e alternativas. Voce tambem pode usar o microfone da Laura.';
+    const base = 'Para usar o RutApp: digite seu destino na barra de busca e toque em Planejar rota. O mapa mostra paradas, rota e alternativas. Voce tambem pode usar o microfone da Laura.';
     return surface === 'parada' ? `${base} Toque em qualquer cartao para ampliar os detalhes.` : base;
   }
-  const base = 'Para usar RoutApp: escribe tu destino en el buscador y toca Planificar ruta. El mapa muestra paradas, recorrido y alternativas. Tambien puedes usar el microfono de Laura para pedir rutas, pagos o contratiempos con acciones de voz.';
+  const base = 'Para usar RutApp: escribe tu destino en el buscador y toca Planificar ruta. El mapa muestra paradas, recorrido y alternativas. Tambien puedes usar el microfono de Laura para pedir rutas, pagos o contratiempos con acciones de voz.';
   return surface === 'parada' ? `${base} Toca cualquier tarjeta para ampliar sus detalles.` : base;
 }
 
 export function responderPagos(lang = 'es') {
   if (lang === 'en') {
-    return 'How to pay in RoutApp: dynamic QR MUNC2 refreshes every 30s and works offline; top up wallet via mobile payment C2B with custom amounts; NFC cards supported. Official fares: Surface Bs. 230, Metro Bs. 160; students 50% off; seniors and CONAPDIS free.';
+    return 'How to pay in RutApp: dynamic QR MUNC2 refreshes every 30s and works offline; top up wallet via mobile payment C2B with custom amounts; NFC cards supported. Official fares: Surface Bs. 230, Metro Bs. 160; students 50% off; seniors and CONAPDIS free.';
   }
   if (lang === 'pt') {
-    return 'Como pagar no RoutApp: QR dinamico MUNC2 atualiza a cada 30s e funciona offline; recarregue sua carteira via pagamento movel C2B; suporte a cartao NFC. Tarifas oficiais: Superficie Bs. 230, Metro Bs. 160; estudantes 50%; idosos e CONAPDIS isentos.';
+    return 'Como pagar no RutApp: QR dinamico MUNC2 atualiza a cada 30s e funciona offline; recarregue sua carteira via pagamento movel C2B; suporte a cartao NFC. Tarifas oficiais: Superficie Bs. 230, Metro Bs. 160; estudantes 50%; idosos e CONAPDIS isentos.';
   }
-  return 'Con RoutApp pagas asi: el QR dinamico MUNC2 cambia cada 30 segundos y funciona sin conexion; recarga tu billetera por Pago Movil C2B con monto personalizado; tambien puedes usar tu tarjeta NFC. Tarifas de Gaceta: General Bs. 230 en superficie y Bs. 160 en Metro; estudiante 50%; adulto mayor y CONAPDIS exonerados.';
+  return 'Con RutApp pagas asi: el QR dinamico MUNC2 cambia cada 30 segundos y funciona sin conexion; recarga tu billetera por Pago Movil C2B con monto personalizado; tambien puedes usar tu tarjeta NFC. Tarifas de Gaceta: General Bs. 230 en superficie y Bs. 160 en Metro; estudiante 50%; adulto mayor y CONAPDIS exonerados.';
 }
 
 export function responderTerminales(lang = 'es') {
@@ -262,16 +262,16 @@ export function buildContextualFallback(texto, surface, lang = 'es', systemText 
   if (lang === 'en') {
     return surface === 'parada'
       ? 'I can help you right now with local routes in Caracas (Chacao, Plaza Venezuela, Sabana Grande, La Hoyada, Las Mercedes, UCV, Los Simbolos, El Valle and Coche), official dollar rate and nearby places. What is your destination?'
-      : 'I can help you with RoutApp routes, QR payment, capacity and trip planning. What do you need?';
+      : 'I can help you with RutApp routes, QR payment, capacity and trip planning. What do you need?';
   }
   if (lang === 'pt') {
     return surface === 'parada'
       ? 'Posso te ajudar agora com rotas locais em Caracas (Chacao, Plaza Venezuela, Sabana Grande, La Hoyada, Las Mercedes, UCV, Los Simbolos, El Valle e Coche), cotacao do dolar e lugares proximos. Qual o seu destino?'
-      : 'Posso te ajudar com rotas do RoutApp, pagamento QR, lotacao e planejamento de viagens. O que voce precisa?';
+      : 'Posso te ajudar com rotas do RutApp, pagamento QR, lotacao e planejamento de viagens. O que voce precisa?';
   }
   return surface === 'parada'
     ? 'Puedo ayudarte ahora mismo con rutas locales en Caracas (Chacao, Plaza Venezuela, Sabana Grande, La Hoyada, Las Mercedes, UCV, Los Simbolos, El Valle y Coche), tasa del dolar oficial y lugares cercanos. A que destino quieres ir?'
-    : 'Puedo ayudarte con rutas de RoutApp, pago QR, aforo de unidades y planificacion de viajes. Que necesitas?';
+    : 'Puedo ayudarte con rutas de RutApp, pago QR, aforo de unidades y planificacion de viajes. Que necesitas?';
 }
 
 export function getSystemPrompt(surface, dataDir, readDolar, texto) {
@@ -285,11 +285,11 @@ export function getSystemPrompt(surface, dataDir, readDolar, texto) {
       }
     } catch {}
   }
-  const base = `Eres Laura, asistente de RoutApp en Caracas. Lugares conocidos: CCCT, Sambil, Centro San Ignacio, El Recreo, Centro Plaza, Parque Cristal. Tasa del dólar oficial actual: ${dolarInfo}. Responde breve (1 a 3 frases), cálida y precisa en español hablado (sin ~ ni abreviaturas). Soporte [A11Y:{clave:valor}].`;
+  const base = `Eres Laura, asistente de RutApp en Caracas. Lugares conocidos: CCCT, Sambil, Centro San Ignacio, El Recreo, Centro Plaza, Parque Cristal. Tasa del dólar oficial actual: ${dolarInfo}. Responde breve (1 a 3 frases), cálida y precisa en español hablado (sin ~ ni abreviaturas). Soporte [A11Y:{clave:valor}].`;
   if (surface === 'parada') {
     return `${base} Estás en un tótem de Parada Inteligente: prioriza rutas a pie, paradas cercanas y accesibilidad.`;
   }
-  return `${base} Estás en la app móvil RoutApp: puedes dar info de rutas, QR, aforo y pagos.`;
+  return `${base} Estás en la app móvil RutApp: puedes dar info de rutas, QR, aforo y pagos.`;
 }
 
 export function findDestinationInText(textoNorm, aliases, dataDir) {
@@ -356,28 +356,28 @@ function responderDolar(t, readDolar) {
 function responderSocial(t, surface, lang = 'es') {
   const palabras = t.split(/\s+/).filter(Boolean);
   if (palabras.length <= 4 && contieneAlguno(t, 'hola', 'buenos dias', 'buenas tardes', 'buenas noches', 'hey', 'hi', 'hello', 'ola')) {
-    if (lang === 'en') return surface === 'parada' ? 'Hello. I am Laura, your RoutApp Stop assistant. What Caracas destination would you like to visit today?' : 'Hello. I am Laura, your RoutApp assistant. How can I help with your trip?';
-    if (lang === 'pt') return surface === 'parada' ? 'Ola. Sou a Laura, sua assistente do RoutApp Parada. Para qual destino em Caracas gostaria de ir hoje?' : 'Ola. Sou a Laura, sua assistente do RoutApp. Como posso ajudar na sua viagem?';
+    if (lang === 'en') return surface === 'parada' ? 'Hello. I am Laura, your RutApp Stop assistant. What Caracas destination would you like to visit today?' : 'Hello. I am Laura, your RutApp assistant. How can I help with your trip?';
+    if (lang === 'pt') return surface === 'parada' ? 'Ola. Sou a Laura, sua assistente do RutApp Parada. Para qual destino em Caracas gostaria de ir hoje?' : 'Ola. Sou a Laura, sua assistente do RutApp. Como posso ajudar na sua viagem?';
     return surface === 'parada'
-      ? 'Hola. Soy Laura, tu asistente de RoutApp Parada. A que destino de Caracas te gustaria ir hoy?'
-      : 'Hola. Soy Laura, tu asistente de RoutApp. En que puedo ayudarte con tu viaje?';
+      ? 'Hola. Soy Laura, tu asistente de RutApp Parada. A que destino de Caracas te gustaria ir hoy?'
+      : 'Hola. Soy Laura, tu asistente de RutApp. En que puedo ayudarte con tu viaje?';
   }
   if (contieneAlguno(t, 'quien eres', 'que puedes hacer', 'para que sirves', 'tus funciones', 'who are you', 'what can you do', 'quem e voce')) {
-    if (lang === 'en') return surface === 'parada' ? 'I am Laura, RoutApp Stop assistant in Caracas. I can calculate local routes on the map, provide the dollar rate, and guide you to nearby places.' : 'I am Laura, RoutApp assistant. I help you with routes, QR payment, live capacity and trip planning.';
-    if (lang === 'pt') return surface === 'parada' ? 'Sou a Laura, assistente do RoutApp Parada em Caracas. Posso calcular rotas no mapa, informar a cotacao do dolar e lugares proximos.' : 'Sou a assistente Laura do RoutApp. Ajudo com rotas, pagamento QR, lotacao em tempo real e planejamento.';
+    if (lang === 'en') return surface === 'parada' ? 'I am Laura, RutApp Stop assistant in Caracas. I can calculate local routes on the map, provide the dollar rate, and guide you to nearby places.' : 'I am Laura, RutApp assistant. I help you with routes, QR payment, live capacity and trip planning.';
+    if (lang === 'pt') return surface === 'parada' ? 'Sou a Laura, assistente do RutApp Parada em Caracas. Posso calcular rotas no mapa, informar a cotacao do dolar e lugares proximos.' : 'Sou a assistente Laura do RutApp. Ajudo com rotas, pagamento QR, lotacao em tempo real e planejamento.';
     return surface === 'parada'
-      ? 'Soy Laura, asistente de RoutApp Parada en Caracas. Puedo calcular rutas sobre el mapa local, darte la tasa del dolar y orientarte hacia lugares cercanos.'
-      : 'Soy Laura, asistente de RoutApp. Te ayudo con rutas, pago QR, aforo en tiempo real y planificacion de viajes.';
+      ? 'Soy Laura, asistente de RutApp Parada en Caracas. Puedo calcular rutas sobre el mapa local, darte la tasa del dolar y orientarte hacia lugares cercanos.'
+      : 'Soy Laura, asistente de RutApp. Te ayudo con rutas, pago QR, aforo en tiempo real y planificacion de viajes.';
   }
   if (palabras.length <= 5 && contieneAlguno(t, 'gracias', 'muchas gracias', 'thank you', 'thanks', 'obrigado')) {
-    if (lang === 'en') return 'You are welcome, I am here to help with your RoutApp trip.';
-    if (lang === 'pt') return 'De nada, estou aqui para ajudar na sua viagem com o RoutApp.';
-    return 'Con gusto, aqui estoy para ayudarte en tu viaje con RoutApp.';
+    if (lang === 'en') return 'You are welcome, I am here to help with your RutApp trip.';
+    if (lang === 'pt') return 'De nada, estou aqui para ajudar na sua viagem com o RutApp.';
+    return 'Con gusto, aqui estoy para ayudarte en tu viaje con RutApp.';
   }
   if (palabras.length <= 5 && contieneAlguno(t, 'adios', 'chao', 'hasta luego', 'nos vemos', 'bye', 'goodbye', 'tchau')) {
-    if (lang === 'en') return 'Goodbye, have a great trip with RoutApp.';
-    if (lang === 'pt') return 'Ate logo, boa viagem com o RoutApp.';
-    return 'Hasta luego, buen viaje con RoutApp.';
+    if (lang === 'en') return 'Goodbye, have a great trip with RutApp.';
+    if (lang === 'pt') return 'Ate logo, boa viagem com o RutApp.';
+    return 'Hasta luego, buen viaje con RutApp.';
   }
   return null;
 }

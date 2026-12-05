@@ -1,5 +1,5 @@
 /**
- * Analítica local en JSONL + enriquecimiento dual opcional con Supabase para RoutApp Parada.
+ * Analítica local en JSONL + enriquecimiento dual opcional con Supabase para RutApp Parada.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -707,7 +707,7 @@ export class ParadaAnalytics {
     this.betaFilePath = path.join(path.dirname(filePath), 'beta-eventos.jsonl');
     this.adsFile = options.adsFile || null;
     this.cache = new Map();
-    this.salt = process.env.TOTEM_ANALYTICS_SALT || process.env.TOTEM_ADMIN_PASSWORD || 'routapp-parada-salt';
+    this.salt = process.env.TOTEM_ANALYTICS_SALT || process.env.TOTEM_ADMIN_PASSWORD || 'rutapp-parada-salt';
   }
 
   record(event) {

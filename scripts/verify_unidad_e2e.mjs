@@ -7,7 +7,7 @@
  *
  * Uso:
  *   node scripts/verify_unidad_e2e.mjs
- *   ROUTAPP_BASE_URL=https://routapp-web-production.up.railway.app node scripts/verify_unidad_e2e.mjs
+ *   ROUTAPP_BASE_URL=https://rutapp-web-production.up.railway.app node scripts/verify_unidad_e2e.mjs
  */
 
 import {
@@ -24,19 +24,19 @@ import {
   simulateHidBurst,
 } from './simulate_qr_hid.mjs';
 
-const BASE_URL = (process.env.ROUTAPP_BASE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
-const UNIT_ID = process.env.ROUTAPP_UNIT_ID || 'U-01';
-const ROUTE_ID = process.env.ROUTAPP_ROUTE_ID || 'R1';
-const QR_SECRET = process.env.ROUTAPP_QR_SECRET || DEFAULT_QR_SECRET;
+const BASE_URL = (process.env.RUTAPP_BASE_URL || process.env.ROUTAPP_BASE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+const UNIT_ID = process.env.RUTAPP_UNIT_ID || process.env.ROUTAPP_UNIT_ID || 'U-01';
+const ROUTE_ID = process.env.RUTAPP_ROUTE_ID || process.env.ROUTAPP_ROUTE_ID || 'R1';
+const QR_SECRET = process.env.RUTAPP_QR_SECRET || process.env.ROUTAPP_QR_SECRET || DEFAULT_QR_SECRET;
 
 const CONDUCTOR_CREDS = {
-  correo: process.env.ROUTAPP_CONDUCTOR_EMAIL || 'conductor@routapp.ve',
-  password: process.env.ROUTAPP_CONDUCTOR_PASS || 'RoutApp2026!',
+  correo: process.env.RUTAPP_CONDUCTOR_EMAIL || process.env.ROUTAPP_CONDUCTOR_EMAIL || 'conductor@rutapp.ve',
+  password: process.env.RUTAPP_CONDUCTOR_PASS || process.env.ROUTAPP_CONDUCTOR_PASS || 'RutApp2026!',
 };
 
 const PASAJERO_CREDS = {
-  correo: process.env.ROUTAPP_PASAJERO_EMAIL || 'pasajero@routapp.ve',
-  password: process.env.ROUTAPP_PASAJERO_PASS || 'RoutApp2026!',
+  correo: process.env.RUTAPP_PASAJERO_EMAIL || process.env.ROUTAPP_PASAJERO_EMAIL || 'pasajero@rutapp.ve',
+  password: process.env.RUTAPP_PASAJERO_PASS || process.env.ROUTAPP_PASAJERO_PASS || 'RutApp2026!',
 };
 
 const PLAZA_VENEZUELA = {
@@ -152,7 +152,7 @@ async function main() {
   }));
 
   // 2. Auth Dual (Conductor A + Pasajero B en 2 CookieJar separados)
-  results.push(await runCheck('2. Auth Dual: login conductor@routapp.ve y pasajero@routapp.ve (CookieJars separados)', async () => {
+  results.push(await runCheck('2. Auth Dual: login conductor@rutapp.ve y pasajero@rutapp.ve (CookieJars separados)', async () => {
     const loginA = await request('/api/auth/login', {
       method: 'POST',
       body: CONDUCTOR_CREDS,

@@ -1,5 +1,5 @@
 ---
-description: Implements scoped React and Vite frontend work in RoutApp.
+description: Implements scoped React and Vite frontend work in RutApp.
 mode: subagent
 permissions:
   - action: edit

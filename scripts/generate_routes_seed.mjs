@@ -170,7 +170,7 @@ for (const x of extraLines) {
 }
 
 const sqlRoutes = [
-  '-- RoutApp: 21 rutas GeoJSON completas (MoviCaracas OSM + Metro + PI-INNOVA Bus/Metrobus)',
+  '-- RutApp: 21 rutas GeoJSON completas (MoviCaracas OSM + Metro + PI-INNOVA Bus/Metrobus)',
   'CREATE UNIQUE INDEX IF NOT EXISTS uq_routes_geojson_route_code ON public.routes_geojson (route_code);'
 ];
 
@@ -181,7 +181,7 @@ for (const r of allRoutes) {
   );
 }
 
-const sqlStops = ['-- RoutApp: 170 paradas georreferenciadas (R1..R5)'];
+const sqlStops = ['-- RutApp: 170 paradas georreferenciadas (R1..R5)'];
 let stopCount = 0;
 for (const [rutaId, list] of Object.entries(paradas)) {
   list.forEach((p, idx) => {

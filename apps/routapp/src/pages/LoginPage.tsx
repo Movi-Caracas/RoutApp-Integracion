@@ -18,7 +18,7 @@ type AuthTab = 'login' | 'register';
 
 function getInitialTheme(): 'light' | 'dark' {
   try {
-    const stored = localStorage.getItem('routapp_theme') || localStorage.getItem('movi_theme');
+    const stored = localStorage.getItem('rutapp_theme') || localStorage.getItem('routapp_theme') || localStorage.getItem('movi_theme');
     if (stored === 'dark' || stored === 'light') return stored;
   } catch {
     /* noop */
@@ -49,9 +49,10 @@ export default function LoginPage() {
   const [regRol, setRegRol] = useState<'pasajero' | 'estudiante'>('pasajero');
 
   useEffect(() => {
-    document.title = 'RoutApp';
+    document.title = 'RutApp';
     document.documentElement.setAttribute('data-theme', theme);
     try {
+      localStorage.setItem('rutapp_theme', theme);
       localStorage.setItem('routapp_theme', theme);
       localStorage.setItem('movi_theme', theme);
     } catch {
@@ -134,7 +135,7 @@ export default function LoginPage() {
           <div className="inline-flex items-center rounded-2xl bg-[#031844] px-3.5 py-2 shadow-sm">
             <img
               src="/brand/RutApp-Large.png"
-              alt="RoutApp"
+              alt="RutApp"
               className="h-9 w-auto object-contain"
             />
           </div>
@@ -164,14 +165,14 @@ export default function LoginPage() {
               Tu ruta, tu parada y tu ciudad en un solo acceso.
             </h1>
             <p className="mt-3 text-sm sm:text-base text-blue-100/90 leading-relaxed">
-              Inicia sesión una sola vez con RoutApp. El sistema identifica automáticamente tu perfil para abrir el tótem de Parada Inteligente o la plataforma de movilidad urbana.
+              Inicia sesión una sola vez con RutApp. El sistema identifica automáticamente tu perfil para abrir el tótem de Parada Inteligente o la plataforma de movilidad urbana.
             </p>
 
             <div className="mt-6 grid sm:grid-cols-2 gap-3">
               <div className="rounded-2xl bg-white/10 border border-white/15 p-4 backdrop-blur-sm">
                 <div className="flex items-center gap-2 font-bold text-sm">
                   <MapPin className="w-4 h-4 text-sky-300" />
-                  RoutApp Parada
+                  RutApp Parada
                 </div>
                 <p className="mt-1 text-xs text-blue-100/80">
                   Kioscos interactivos, rutas locales, asistente Laura y modo accesibilidad.
@@ -180,7 +181,7 @@ export default function LoginPage() {
               <div className="rounded-2xl bg-white/10 border border-white/15 p-4 backdrop-blur-sm">
                 <div className="flex items-center gap-2 font-bold text-sm">
                   <Bus className="w-4 h-4 text-sky-300" />
-                  RoutApp Sistema
+                  RutApp Sistema
                 </div>
                 <p className="mt-1 text-xs text-blue-100/80">
                   Billetera QR/NFC, telemetría en vivo, planificador y tablero de unidades.
@@ -246,7 +247,7 @@ export default function LoginPage() {
                     autoComplete="email"
                     value={correo}
                     onChange={(e) => setCorreo(e.target.value)}
-                    placeholder="usuario@routapp.ve"
+                    placeholder="usuario@rutapp.ve"
                     className="w-full rounded-xl border border-[var(--routapp-border)] bg-[var(--routapp-surface-alt)] px-4 py-3 text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 transition"
                   />
                 </div>
@@ -282,7 +283,7 @@ export default function LoginPage() {
                   className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white font-bold text-sm py-3.5 px-5 shadow-md shadow-blue-600/20 transition"
                 >
                   {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
-                  <span>{busy ? 'Verificando…' : 'Entrar a RoutApp'}</span>
+                  <span>{busy ? 'Verificando…' : 'Entrar a RutApp'}</span>
                 </button>
               </form>
             ) : (
@@ -356,7 +357,7 @@ export default function LoginPage() {
                     type="email"
                     value={regCorreo}
                     onChange={(e) => setRegCorreo(e.target.value)}
-                    placeholder="maria@routapp.ve"
+                    placeholder="maria@rutapp.ve"
                     className="w-full rounded-xl border border-[var(--routapp-border)] bg-[var(--routapp-surface-alt)] px-3.5 py-2.5 text-sm outline-none focus:border-[#2563EB]"
                   />
                 </div>
@@ -385,7 +386,7 @@ export default function LoginPage() {
                   className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#0A3D91] hover:bg-[#031844] disabled:opacity-60 text-white font-bold text-sm py-3.5 px-5 transition"
                 >
                   {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
-                  <span>{busy ? 'Creando cuenta…' : 'Crear cuenta RoutApp'}</span>
+                  <span>{busy ? 'Creando cuenta…' : 'Crear cuenta RutApp'}</span>
                 </button>
               </form>
             )}
@@ -399,7 +400,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void handleQuickDemo('parada@routapp.ve', 'Parada2026!')}
+                    onClick={() => void handleQuickDemo('parada@rutapp.ve', 'Parada2026!')}
                     className="flex items-center justify-between gap-2 rounded-xl border border-[var(--routapp-border)] bg-[var(--routapp-surface-alt)] hover:border-[#2563EB] px-3 py-2 text-left text-xs font-semibold transition"
                   >
                     <span>Cuenta Parada</span>
@@ -410,7 +411,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void handleQuickDemo('pasajero@routapp.ve', 'RoutApp2026!')}
+                    onClick={() => void handleQuickDemo('pasajero@rutapp.ve', 'RutApp2026!')}
                     className="flex items-center justify-between gap-2 rounded-xl border border-[var(--routapp-border)] bg-[var(--routapp-surface-alt)] hover:border-[#2563EB] px-3 py-2 text-left text-xs font-semibold transition"
                   >
                     <span>Cuenta Pasajero</span>

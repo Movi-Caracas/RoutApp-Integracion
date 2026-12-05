@@ -8,13 +8,13 @@
 
   const ANSWERS = Object.freeze({
     pilot_info:
-      'RoutApp es la interfaz de operaciones y pasajeros para pases QR, monitoreo GPS y aforo en tiempo real.',
+      'RutApp es la interfaz de operaciones y pasajeros para pases QR, monitoreo GPS y aforo en tiempo real.',
     account_access:
       'La aplicación permite registrarse e iniciar sesión con correo. No compartas tu contraseña en el chat.',
     unit_status:
       'El mapa muestra ubicación reciente y aforo cuando la unidad transmite telemetría GPS o BLE. La disponibilidad depende de la conexión y operación activa.',
     unknown:
-      'No tengo una respuesta verificada sobre eso. Consulta al equipo responsable de RoutApp.'
+      'No tengo una respuesta verificada sobre eso. Consulta al equipo responsable de RutApp.'
   });
 
   function classifyLocally(message) {

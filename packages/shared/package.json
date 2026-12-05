@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Tipos, tokens de marca y configuración compartida de RoutApp (Parada + Sistema + Gateway)",
+  "description": "Tipos, tokens de marca y configuración compartida de RutApp (Parada + Sistema + Gateway)",
   "exports": {
     "./types": "./types/index.ts",
     "./brand/tokens.css": "./brand/tokens.css",

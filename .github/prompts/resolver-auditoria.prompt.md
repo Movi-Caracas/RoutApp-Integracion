@@ -1,6 +1,6 @@
 ---
 mode: 'agent'
-description: 'Leer docs/AUDITORIA_BUGS_ESTADO_REAL.md y resolver por prioridad (P0 -> P1 -> P2) los bugs pendientes en RoutApp.'
+description: 'Leer docs/AUDITORIA_BUGS_ESTADO_REAL.md y resolver por prioridad (P0 -> P1 -> P2) los bugs pendientes en RutApp.'
 ---
 
 Inspecciona [`docs/AUDITORIA_BUGS_ESTADO_REAL.md`](../../docs/AUDITORIA_BUGS_ESTADO_REAL.md) y resuelve los hallazgos pendientes de `BUG-01`..`BUG-33` de forma ordenada:

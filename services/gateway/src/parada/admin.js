@@ -12,7 +12,7 @@ const TOTP_PERIOD_SEC = 30;
 const TOTP_DIGITS = 6;
 const TOTP_WINDOW = 1;
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-const DEMO_USER_EMAILS = ['parada@routapp.ve', 'pasajero@routapp.ve', 'conductor@routapp.ve', 'admin@routapp.ve'];
+const DEMO_USER_EMAILS = ['parada@rutapp.ve', 'pasajero@rutapp.ve', 'conductor@rutapp.ve', 'admin@rutapp.ve'];
 
 function timingSafeStringEqual(a, b) {
   const ha = crypto.createHash('sha256').update(String(a ?? '')).digest();
@@ -291,7 +291,7 @@ function createUsersListHandler() {
 function createUsersClearHandler() {
   return (_req, res) => {
     return res.status(403).json({
-      error: 'Los usuarios unificados de RoutApp no se pueden borrar masivamente desde este panel.'
+      error: 'Los usuarios unificados de RutApp no se pueden borrar masivamente desde este panel.'
     });
   };
 }
@@ -301,7 +301,7 @@ function createTotpSetupHandler(totpState) {
     const creds = resolveAdminCredentials();
     const secret = encodeBase32(crypto.randomBytes(20));
     totpState.pendingSecret = secret;
-    const otpauthUri = buildOtpAuthUri('RoutApp Parada Admin', creds.user || 'analista', secret);
+    const otpauthUri = buildOtpAuthUri('RutApp Parada Admin', creds.user || 'analista', secret);
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({ otpauth_uri: otpauthUri, secret_base32: secret, qr_png_data_url: null });
   };

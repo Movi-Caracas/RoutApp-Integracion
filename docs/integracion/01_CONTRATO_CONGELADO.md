@@ -1,9 +1,9 @@
-# Contrato Congelado — RoutApp (v1.0)
+# Contrato Congelado — RutApp (v1.0)
 
 > **TODOS los agentes deben respetar este contrato al pie de la letra.** No cambiar nombres de campos, rutas ni puertos sin actualizar este archivo.
 
 ## 1. Identidad y Puertos
-- **Marca visible:** `RoutApp` (`RoutApp Parada` cuando `es_parada=true`, `RoutApp Sistema` cuando `es_parada=false`).
+- **Marca visible:** `RutApp` (`RutApp Parada` cuando `es_parada=true`, `RutApp Sistema` cuando `es_parada=false`).
 - **Logos:** `assets/brand/RutApp-Large.png` y `assets/brand/RutApp-Icon.png`.
 - **Paleta base:** Azul `#031844` (primario oscuro), `#0A3D91` (acento), `#2563EB` (interactivo), `#F8FAFC` / `#0B1220` (fondos claro/oscuro).
 - **Puertos locales:**
@@ -38,30 +38,30 @@
 ### Endpoints Auth (`/api/auth/*`)
 | Método | Ruta | Body | Respuesta |
 |---|---|---|---|
-| `POST` | `/api/auth/login` | `{ correo, password }` | `{ ok: true, user: UserPublic, redirect_to: "/parada" \| "/sistema" }` + cookie `HttpOnly` `routapp_session` |
-| `GET` | `/api/auth/me` | Cookie `routapp_session` | `{ authenticated: boolean, user: UserPublic \| null, redirect_to: "/parada" \| "/sistema" \| "/login" }` |
+| `POST` | `/api/auth/login` | `{ correo, password }` | `{ ok: true, user: UserPublic, redirect_to: "/parada" \| "/sistema" }` + cookie `HttpOnly` `rutapp_session` |
+| `GET` | `/api/auth/me` | Cookie `rutapp_session` | `{ authenticated: boolean, user: UserPublic \| null, redirect_to: "/parada" \| "/sistema" \| "/login" }` |
 | `POST` | `/api/auth/register` | `{ cedula, nombres, apellidos, correo, password, rol? }` | `{ ok: true, user: UserPublic, redirect_to: "/sistema" }` (registro público siempre `es_parada: false`) |
-| `POST` | `/api/auth/logout` | Cookie `routapp_session` | `{ ok: true }` |
+| `POST` | `/api/auth/logout` | Cookie `rutapp_session` | `{ ok: true }` |
 
 ### Regla de Redirección
 - `user.es_parada === true` → `/parada`
 - `user.es_parada === false` → `/sistema`
 - No autenticado → `/login`
 
-### Cuentas Demo Locales (cuando `ROUTAPP_DEMO_AUTH=true` o sin `SUPABASE_URL`)
+### Cuentas Demo Locales (cuando `RUTAPP_DEMO_AUTH=true` / `ROUTAPP_DEMO_AUTH=true` o sin `SUPABASE_URL`)
 | Correo | Password | `rol` | `es_parada` | Destino |
 |---|---|---|---|---|
-| `parada@routapp.ve` | `Parada2026!` | `parada` | `true` | `/parada` |
-| `pasajero@routapp.ve` | `RoutApp2026!` | `pasajero` | `false` | `/sistema` |
-| `conductor@routapp.ve` | `RoutApp2026!` | `conductor` | `false` | `/sistema` |
-| `admin@routapp.ve` | `Admin2026!` | `admin` | `false` | `/sistema` |
+| `parada@rutapp.ve` | `Parada2026!` | `parada` | `true` | `/parada` |
+| `pasajero@rutapp.ve` | `RutApp2026!` | `pasajero` | `false` | `/sistema` |
+| `conductor@rutapp.ve` | `RutApp2026!` | `conductor` | `false` | `/sistema` |
+| `admin@rutapp.ve` | `RutApp2026!` | `admin` | `false` | `/sistema` |
 
 ---
 
 ## 3. Endpoints del Gateway Unificado (`services/gateway`)
 
 ### A. Sistema / MoviCaracas (Agente A2)
-- `GET /health` y `GET /api/health` → `{ ok: true, service: "routapp-gateway", surfaces: ["sistema", "parada"] }`
+- `GET /health` y `GET /api/health` → `{ ok: true, service: "rutapp-gateway", surfaces: ["sistema", "parada"] }`
 - `/api/auth/{login,me,register,logout}`
 - `GET /api/routes?bbox=...` (con fallback local si Supabase no está configurado)
 - `POST /api/geojson/upload`
@@ -90,7 +90,7 @@
 ## 4. Rutas del Frontend Unificado (`apps/routapp`)
 | Ruta | Acceso | Módulo |
 |---|---|---|
-| `/login` | Público | `LoginPage` (Menú principal + Login unificado RoutApp) |
+| `/login` | Público | `LoginPage` (Menú principal + Login unificado RutApp) |
 | `/parada` y `/parada/*` | `authenticated && user.es_parada === true` | `ParadaModule` (`src/modules/parada/index.tsx`) |
 | `/sistema` y `/sistema/*` | `authenticated && user.es_parada === false` | `SistemaModule` (`src/modules/sistema/index.tsx`) |
 | `/` | Redirige según `GET /api/auth/me` | `RootRedirect` |
@@ -109,6 +109,6 @@ OLLAMA_MODEL=qwen2.5:0.5b
 OLLAMA_CLOUD_URL=
 OLLAMA_CLOUD_MODEL=
 OLLAMA_API_KEY=
-ROUTAPP_DEMO_AUTH=true
+RUTAPP_DEMO_AUTH=true
 ```
 > **PROHIBIDO** poner `OLLAMA_API_KEY` o `SUPABASE_SERVICE_ROLE_KEY` en variables `VITE_*`.

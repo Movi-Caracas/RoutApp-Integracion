@@ -448,7 +448,7 @@ export function AdOverlay({ ads, lang, onClose, onClosed, closing = false, onGo,
       )}
 
       <div aria-hidden="true" style={{ position: 'absolute', top: 14, right: 16, zIndex: 5, display: 'grid', justifyItems: 'end', gap: 2 }}>
-        <span className="nx-label" style={{ color: 'rgba(255,255,255,0.92)' }}>RoutApp Parada</span>
+        <span className="nx-label" style={{ color: 'rgba(255,255,255,0.92)' }}>RutApp Parada</span>
         <span className="nx-eyebrow" style={{ color: 'rgba(255,255,255,0.66)', fontSize: 9, letterSpacing: '.1em' }}>Tu ruta, tu ritmo, tu ciudad</span>
       </div>
       {hasVideo && muted ? (

@@ -1,4 +1,4 @@
-# Instrucciones Rápidas — PC 1 y PC 2 (RoutApp)
+# Instrucciones Rápidas — PC 1 y PC 2 (RutApp)
 
 Guía directa para poner a trabajar **ambas computadoras en paralelo** con el mínimo uso de tokens y cero conflictos.
 
@@ -45,7 +45,7 @@ git worktree add ..\wt-a3-parada -b feat/pc1-gateway-parada main
 
 ---
 
-## Qué hace PC 2 — Frontend Unificado RoutApp y QA (3 agentes en paralelo)
+## Qué hace PC 2 — Frontend Unificado RutApp y QA (3 agentes en paralelo)
 
 **Objetivo de PC 2:** Construir `apps/routapp` (Vite + React + Tailwind limpio), el **Login único con redirección por `es_parada`**, integrar la interfaz de **Paradas Inteligentes (`/parada`)**, integrar **MoviCaracas (`/sistema`)** y crear el script de verificación final.
 
@@ -106,10 +106,10 @@ npm run dev:app
 ### Cuentas de prueba listas desde el minuto 1 (sin necesitar Supabase activo)
 | Correo | Contraseña | `es_parada` | A dónde entra |
 |---|---|---|---|
-| `parada@routapp.ve` | `Parada2026!` | `true` | `/parada` (Parada Inteligente / PI-INNOVA) |
-| `pasajero@routapp.ve` | `RoutApp2026!` | `false` | `/sistema` (RoutApp / MoviCaracas) |
-| `conductor@routapp.ve` | `RoutApp2026!` | `false` | `/sistema` (Conductor / Kit Bus) |
-| `admin@routapp.ve` | `Admin2026!` | `false` | `/sistema` (Panel Admin) |
+| `parada@rutapp.ve` | `Parada2026!` | `true` | `/parada` (Parada Inteligente / PI-INNOVA) |
+| `pasajero@rutapp.ve` | `RutApp2026!` | `false` | `/sistema` (RutApp / MoviCaracas) |
+| `conductor@rutapp.ve` | `RutApp2026!` | `false` | `/sistema` (Conductor / Kit Bus) |
+| `admin@rutapp.ve` | `RutApp2026!` | `false` | `/sistema` (Panel Admin) |
 
 ### Reglas clave para monitorear y ahorrar tokens
 - Revisa el avance de los 6 agentes en `docs/integracion/STATUS.md`.

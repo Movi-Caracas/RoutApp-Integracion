@@ -64,8 +64,8 @@ Antes de dar por terminado un bloque de trabajo o un fix:
 5. **Push a remoto:** `git push origin main`.
 6. **SonarCloud Quality Gate (`OK`):** proyecto `Movi-Caracas_RoutApp-Integracion`, rama `main` (vía MCP `sonarqube` o `sonar quality-gate status -p Movi-Caracas_RoutApp-Integracion --branch main --format json`).
 7. **Railway (`SUCCESS`):** proyecto `lucid-ambition` (`97e7750c-3aaf-4c72-beba-d14280a31f85`), ambiente `production` (`5e3965ac-6334-40b8-bc7f-3288ce2cc745`), verificar mediante MCP `railway` que ambos servicios queden en `SUCCESS`:
-   - `routapp-web` (`cd867a47-28fe-4a73-a19b-0448ad535788`)
-   - `routapp-gateway` (`d28cb7b8-8078-4ddd-a226-3be18abdc210`)
+   - `rutapp-web` (`cd867a47-28fe-4a73-a19b-0448ad535788`)
+   - `rutapp-gateway` (`d28cb7b8-8078-4ddd-a226-3be18abdc210`)
 
 ---
 

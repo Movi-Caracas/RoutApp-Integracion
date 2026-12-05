@@ -1,6 +1,6 @@
-# RoutApp — Repositorio Limpio de Integración
+# RutApp — Repositorio Limpio de Integración
 
-Repositorio unificado que fusiona **PI-INNOVA (Parada Inteligente)** y **MoviCaracas (Sistema)** bajo una sola marca (**RoutApp**), un **único Login** con redirección automática por perfil (`es_parada: true` → `/parada`, `es_parada: false` → `/sistema`) y un **único Gateway Node.js**.
+Repositorio unificado que fusiona **PI-INNOVA (Parada Inteligente)** y **MoviCaracas (Sistema)** bajo una sola marca (**RutApp**), un **único Login** con redirección automática por perfil (`es_parada: true` → `/parada`, `es_parada: false` → `/sistema`) y un **único Gateway Node.js**.
 
 ## Empieza aquí
 1. Lee **[INSTRUCCIONES_PC1_Y_PC2.md](./INSTRUCCIONES_PC1_Y_PC2.md)** para poner a trabajar ambas computadoras de inmediato.

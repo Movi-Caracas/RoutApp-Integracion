@@ -1,5 +1,5 @@
 -- ============================================================================
--- RoutApp: Migración 008 - Login Unificado con discriminación es_parada
+-- RutApp: Migración 008 - Login Unificado con discriminación es_parada
 -- Une public.movi_users (Sistema) con public.kiosks (Paradas Inteligentes)
 -- ============================================================================
 
@@ -33,4 +33,4 @@ CREATE INDEX IF NOT EXISTS idx_movi_users_es_parada ON public.movi_users (es_par
 CREATE INDEX IF NOT EXISTS idx_movi_users_kiosk_id ON public.movi_users (kiosk_id);
 
 COMMENT ON COLUMN public.movi_users.es_parada IS
-  'TRUE si la cuenta corresponde a una parada inteligente (/parada); FALSE para usuarios del sistema RoutApp (/sistema).';
+  'TRUE si la cuenta corresponde a una parada inteligente (/parada); FALSE para usuarios del sistema RutApp (/sistema).';

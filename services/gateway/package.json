@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "API Gateway unificado de RoutApp (Auth es_parada + Sistema MoviCaracas + Parada Inteligente PI-INNOVA)",
+  "description": "API Gateway unificado de RutApp (Auth es_parada + Sistema MoviCaracas + Parada Inteligente PI-INNOVA)",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",

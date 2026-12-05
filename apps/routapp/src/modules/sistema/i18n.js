@@ -1,6 +1,6 @@
 const LANG_IDX = { es: 0, en: 1, pt: 2, zh: 3, ru: 4, fa: 5, tr: 6 };
 const ROWS = {
-  "appSub": ["RoutApp Sistema · Movilidad urbana","RoutApp System · Urban Mobility","RoutApp Sistema · Mobilidade urbana","RoutApp 系统 · 城市交通","RoutApp Система · Городская мобильность","سیستم RoutApp · تحرک شهری","RoutApp Sistemi · Kentsel Hareketlilik"],
+  "appSub": ["RutApp Sistema · Movilidad urbana","RutApp System · Urban Mobility","RutApp Sistema · Mobilidade urbana","RutApp 系统 · 城市交通","RutApp Система · Городская мобильность","سیستم RutApp · تحرک شهری","RutApp Sistemi · Kentsel Hareketlilik"],
   "roleMobility": ["Movilidad","Mobility","Mobilidade","出行","Мобильность","تحرک","Hareketlilik"],
   "roleDriver": ["Conductor","Driver","Motorista","司机","Водитель","راننده","Şoför"],
   "online4g": ["Online 4G","Online 4G","Online 4G","在线 4G","Онлайн 4G","آنلاین 4G","Çevrimiçi 4G"],

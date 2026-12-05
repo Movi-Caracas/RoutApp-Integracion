@@ -393,7 +393,7 @@ function createGeocodeHandler(localPlaces, uniqueStops) {
             `&viewbox=${CARACAS_BBOX.lngMin},${CARACAS_BBOX.latMax},${CARACAS_BBOX.lngMax},${CARACAS_BBOX.latMin}` +
             `&q=${encodeURIComponent(qRaw + ', Caracas')}`;
           const r = await fetch(url, {
-            headers: { 'User-Agent': 'RoutApp-Caracas/1.0 (movicaracas@gmail.com)', 'Accept-Language': 'es' },
+            headers: { 'User-Agent': 'RutApp-Caracas/1.0 (movicaracas@gmail.com)', 'Accept-Language': 'es' },
             signal: ctrl.signal
           });
           if (r.ok) {

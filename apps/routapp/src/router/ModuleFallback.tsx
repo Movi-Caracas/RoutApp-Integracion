@@ -10,7 +10,7 @@ interface BoundaryState {
   message: string;
 }
 
-export function ModuleLoadingFallback({ label = 'Cargando RoutApp…' }: { label?: string }) {
+export function ModuleLoadingFallback({ label = 'Cargando RutApp…' }: { label?: string }) {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-[var(--routapp-surface-alt)] text-[var(--routapp-text)] px-6">
       <div className="w-12 h-12 rounded-2xl bg-[#031844] flex items-center justify-center shadow-lg">
@@ -35,7 +35,7 @@ export class ModuleErrorBoundary extends Component<BoundaryProps, BoundaryState>
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error(`[RoutApp:${this.props.moduleName}]`, error, info);
+    console.error(`[RutApp:${this.props.moduleName}]`, error, info);
   }
 
   render() {

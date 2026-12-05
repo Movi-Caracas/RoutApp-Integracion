@@ -1,5 +1,5 @@
 /**
- * Tipos compartidos de RoutApp (Parada Inteligente + Sistema + Gateway).
+ * Tipos compartidos de RutApp (Parada Inteligente + Sistema + Gateway).
  * Alineados con docs/integracion/01_CONTRATO_CONGELADO.md.
  */
 

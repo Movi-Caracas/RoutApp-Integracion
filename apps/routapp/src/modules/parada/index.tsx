@@ -11,7 +11,7 @@ export default function ParadaModule(): JSX.Element {
   const { user, logout } = useAuth();
 
   useEffect(() => {
-    document.title = 'RoutApp Parada';
+    document.title = 'RutApp Parada';
     initAutoTracking();
   }, []);
 

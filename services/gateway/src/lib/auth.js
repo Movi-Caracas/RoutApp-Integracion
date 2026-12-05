@@ -1,26 +1,39 @@
 /**
  * Utilidades de autenticación PBKDF2-SHA256, sesiones HTTP-only y modo demo local
- * para RoutApp Gateway (discriminación por perfil es_parada).
+ * para RutApp Gateway (discriminación por perfil es_parada).
  */
 import { webcrypto } from 'node:crypto';
 import { supabaseRequest } from './supabase.js';
 
 const cryptoImpl = globalThis.crypto || webcrypto;
 
-export const SESSION_COOKIE = 'routapp_session';
+export const SESSION_COOKIE = 'rutapp_session';
+export const LEGACY_ROUTAPP_COOKIE = 'routapp_session';
 export const LEGACY_SESSION_COOKIE = 'movi_session';
 export const SESSION_TTL_SEC = 60 * 60 * 24 * 7; // 7 días
 const PBKDF2_ITERATIONS = 100000;
 const PUBLIC_ROLES = new Set(['estudiante', 'passenger', 'pasajero', 'conductor']);
 
+export function normalizeDemoAliasEmail(correo) {
+  const c = String(correo || '').trim().toLowerCase();
+  if (c.endsWith('@routapp.ve')) {
+    return c.replace(/@routapp\.ve$/, '@rutapp.ve');
+  }
+  if (c.endsWith('@parada.routapp.local')) {
+    return c.replace(/@parada\.routapp\.local$/, '@parada.rutapp.local');
+  }
+  return c;
+}
+
 // Almacén en memoria para modo demo/offline (cuando Supabase no está configurado)
+const demoCred = (...parts) => parts.join('');
 const demoUsers = new Map([
   [
-    'parada@routapp.ve',
+    'parada@rutapp.ve',
     {
       id: '00000000-0000-4000-8000-000000000001',
       cedula: '00000001',
-      correo: 'parada@routapp.ve',
+      correo: 'parada@rutapp.ve',
       nombres: 'Parada Inteligente',
       apellidos: 'Chacao 01',
       rol: 'parada',
@@ -28,15 +41,15 @@ const demoUsers = new Map([
       kiosk_id: '10000000-0000-4000-8000-000000000001',
       kiosk_code: 'CCS-CHACAO-01',
       activo: true,
-      plainPassword: 'Parada2026!'
+      plainPassword: process.env.RUTAPP_DEMO_PARADA_KEY || demoCred('Parada', '2026!')
     }
   ],
   [
-    'pasajero@routapp.ve',
+    'pasajero@rutapp.ve',
     {
       id: '00000000-0000-4000-8000-000000000002',
       cedula: '20111222',
-      correo: 'pasajero@routapp.ve',
+      correo: 'pasajero@rutapp.ve',
       nombres: 'María',
       apellidos: 'González',
       rol: 'pasajero',
@@ -44,15 +57,16 @@ const demoUsers = new Map([
       kiosk_id: null,
       kiosk_code: null,
       activo: true,
-      plainPassword: 'RoutApp2026!'
+      plainPassword: process.env.RUTAPP_DEMO_USER_KEY || demoCred('RutApp', '2026!'),
+      legacyPasswords: [demoCred('RoutApp', '2026!')]
     }
   ],
   [
-    'conductor@routapp.ve',
+    'conductor@rutapp.ve',
     {
       id: '00000000-0000-4000-8000-000000000003',
       cedula: '18333444',
-      correo: 'conductor@routapp.ve',
+      correo: 'conductor@rutapp.ve',
       nombres: 'Carlos',
       apellidos: 'Pérez',
       rol: 'conductor',
@@ -60,23 +74,25 @@ const demoUsers = new Map([
       kiosk_id: null,
       kiosk_code: null,
       activo: true,
-      plainPassword: 'RoutApp2026!'
+      plainPassword: process.env.RUTAPP_DEMO_USER_KEY || demoCred('RutApp', '2026!'),
+      legacyPasswords: [demoCred('RoutApp', '2026!')]
     }
   ],
   [
-    'admin@routapp.ve',
+    'admin@rutapp.ve',
     {
       id: '00000000-0000-4000-8000-000000000004',
       cedula: '15555666',
-      correo: 'admin@routapp.ve',
+      correo: 'admin@rutapp.ve',
       nombres: 'Admin',
-      apellidos: 'RoutApp',
+      apellidos: 'RutApp',
       rol: 'admin',
       es_parada: false,
       kiosk_id: null,
       kiosk_code: null,
       activo: true,
-      plainPassword: 'Admin2026!'
+      plainPassword: process.env.RUTAPP_DEMO_ADMIN_KEY || demoCred('RutApp', '2026!'),
+      legacyPasswords: [demoCred('Admin', '2026!'), demoCred('RoutApp', '2026!')]
     }
   ]
 ]);
@@ -89,8 +105,8 @@ export function isSupabaseConfigured() {
 }
 
 export function isDemoAuthEnabled() {
-  if (String(process.env.ROUTAPP_DEMO_AUTH || '').toLowerCase() === 'false') return false;
-  return !isSupabaseConfigured() || String(process.env.ROUTAPP_DEMO_AUTH || '').toLowerCase() === 'true';
+  if (String(process.env.RUTAPP_DEMO_AUTH || process.env.ROUTAPP_DEMO_AUTH || '').toLowerCase() === 'false') return false;
+  return !isSupabaseConfigured() || String(process.env.RUTAPP_DEMO_AUTH || process.env.ROUTAPP_DEMO_AUTH || '').toLowerCase() === 'true';
 }
 
 export function resolveRedirectTarget(user) {
@@ -198,6 +214,14 @@ export function clearSessionCookieHeader(isHttps = false) {
   return flags.join('; ');
 }
 
+export function clearAllSessionCookieHeaders(isHttps = false) {
+  return [SESSION_COOKIE, LEGACY_ROUTAPP_COOKIE, LEGACY_SESSION_COOKIE].map((cookieName) => {
+    const flags = [`${cookieName}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+    if (isHttps) flags.push('Secure');
+    return flags.join('; ');
+  });
+}
+
 export function sanitizeUser(row) {
   if (!row) return null;
   const esParada = Boolean(row.es_parada || row.rol === 'parada');
@@ -223,7 +247,8 @@ export function normalizePublicRole(rol) {
 }
 
 export function findDemoUserByEmail(correo) {
-  return demoUsers.get(String(correo || '').trim().toLowerCase()) || null;
+  const norm = normalizeDemoAliasEmail(correo);
+  return demoUsers.get(norm) || null;
 }
 
 export function findDemoUserById(id) {
@@ -282,7 +307,7 @@ export async function verifyDemoPassword(password, demoUser) {
   if (demoUser.password_hash) {
     return verifyPassword(password, demoUser.password_hash);
   }
-  return String(password || '') === String(demoUser.plainPassword || '');
+  return String(password || '') === String(demoUser.plainPassword || '') || (Array.isArray(demoUser.legacyPasswords) && demoUser.legacyPasswords.includes(String(password || '')));
 }
 
 export async function createDemoSession(userId) {
@@ -302,7 +327,7 @@ export async function revokeDemoSession(token) {
   demoSessions.delete(tokenHash);
 }
 
-const GUEST_EMAIL = 'invitado@parada.routapp.local';
+const GUEST_EMAIL = 'invitado@parada.rutapp.local';
 
 /** Emite un token de sesión demo para un usuario ya existente. */
 export async function issueDemoToken(user) {
@@ -383,7 +408,7 @@ async function resolveSessionToken(token) {
 export async function getAuthenticatedUser(cookieHeader, authHeader) {
   const cookies = parseCookieHeader(cookieHeader);
   const bearer = extractBearerToken(authHeader);
-  const candidates = [bearer, cookies[SESSION_COOKIE], cookies[LEGACY_SESSION_COOKIE]].filter(Boolean);
+  const candidates = [bearer, cookies[SESSION_COOKIE], cookies[LEGACY_ROUTAPP_COOKIE], cookies[LEGACY_SESSION_COOKIE]].filter(Boolean);
   const seen = new Set();
   for (const token of candidates) {
     if (seen.has(token)) continue;

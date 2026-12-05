@@ -130,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ok: false,
         user: null,
         redirect_to: '/login',
-        error: 'No se pudo conectar con el servidor de RoutApp. Intenta nuevamente.',
+        error: 'No se pudo conectar con el servidor de RutApp. Intenta nuevamente.',
       };
     }
   }, []);
@@ -171,7 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ok: false,
         user: null,
         redirect_to: '/login',
-        error: 'No se pudo conectar con el Gateway de RoutApp.',
+        error: 'No se pudo conectar con el Gateway de RutApp.',
       };
     }
   }, []);

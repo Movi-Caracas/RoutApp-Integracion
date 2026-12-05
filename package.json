@@ -2,7 +2,7 @@
   "name": "routapp-integracion",
   "private": true,
   "version": "1.0.0",
-  "description": "RoutApp — Plataforma unificada (Parada Inteligente PI-INNOVA + Sistema MoviCaracas) con login único por es_parada",
+  "description": "RutApp — Plataforma unificada (Parada Inteligente PI-INNOVA + Sistema MoviCaracas) con login único por es_parada",
   "workspaces": [
     "apps/*",
     "packages/*",

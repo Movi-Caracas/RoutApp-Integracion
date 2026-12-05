@@ -32,8 +32,8 @@ Cualquier instancia/agente que ejecute este brief debe apoyarse en el ecosistema
 | MCP | Recurso / ID | Uso obligatorio en este brief |
 |---|---|---|
 | **`supabase_mcp`** | Proyecto `Movi-Caracas Piloto` (`project_id: "rmsevetgfqeiiqxspirb"`) | Verificar `gps_live_units` y `gps_telemetry_events` (`src = 'device_gps'` vs `'ble_bus_gps'`), limpiar registros de simulación viejos de Plaza Venezuela, comprobar `unidades` (`U-01`, `R1-07`). |
-| **`railway_mcp`** | Proyecto `lucid-ambition` (`projectId: "97e7750c-3aaf-4c72-beba-d14280a31f85"`), env `production` (`environmentId: "5e3965ac-6334-40b8-bc7f-3288ce2cc745"`), `routapp-web` (`serviceId: "cd867a47-28fe-4a73-a19b-0448ad535788"`), `routapp-gateway` (`serviceId: "d28cb7b8-8078-4ddd-a226-3be18abdc210"`) | Disparar despliegue desde `main` (`connect-service-source`), revisar `list-deployments` y `get-logs` hasta confirmar `SUCCESS`. |
-| **`chrome_devtools`** *(o subagente `browser`)* | `https://routapp-web-production.up.railway.app/sistema` | QA visual: comprobar que el mapa arranca limpio (cero rutas iluminadas, tráfico apagado), probar geolocalización del usuario y validar `GpsBlePanel`. |
+| **`railway_mcp`** | Proyecto `lucid-ambition` (`projectId: "97e7750c-3aaf-4c72-beba-d14280a31f85"`), env `production` (`environmentId: "5e3965ac-6334-40b8-bc7f-3288ce2cc745"`), `rutapp-web` (`serviceId: "cd867a47-28fe-4a73-a19b-0448ad535788"`), `rutapp-gateway` (`serviceId: "d28cb7b8-8078-4ddd-a226-3be18abdc210"`) | Disparar despliegue desde `main` (`connect-service-source`), revisar `list-deployments` y `get-logs` hasta confirmar `SUCCESS`. |
+| **`chrome_devtools`** *(o subagente `browser`)* | `https://rutapp-web-production.up.railway.app/sistema` | QA visual: comprobar que el mapa arranca limpio (cero rutas iluminadas, tráfico apagado), probar geolocalización del usuario y validar `GpsBlePanel`. |
 
 ---
 

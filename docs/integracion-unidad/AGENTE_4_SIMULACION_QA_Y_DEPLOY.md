@@ -18,11 +18,11 @@
 
 ## Contexto Crítico de Despliegue Detectado
 
-1. `routapp-gateway` está **ONLINE (`SUCCESS`)** en `https://routapp-gateway-production.up.railway.app`.
-2. `routapp-web` (`https://routapp-web-production.up.railway.app`) falló en el último deploy (`fc04a044`) por dos motivos:
+1. `rutapp-gateway` está **ONLINE (`SUCCESS`)** en `https://rutapp-gateway-production.up.railway.app`.
+2. `rutapp-web` (`https://rutapp-web-production.up.railway.app`) falló en el último deploy (`fc04a044`) por dos motivos:
    - Los últimos commits locales (`.npmrc` raíz + `apps/routapp/server.mjs`) no estaban subidos a `origin/main`.
    - Railpack ejecuta `npm install` automático antes del `buildCommand` y choca en `ERESOLVE` entre `lightswind@3.2.5` y `framer-motion@14.14.0` si no lee `legacy-peer-deps=true`.
-   - **Solución operativa a verificar en Railway:** además de tener `.npmrc` en la raíz de `origin/main`, confirmar la variable de entorno `NPM_CONFIG_LEGACY_PEER_DEPS=true` en el servicio `routapp-web` en Railway.
+   - **Solución operativa a verificar en Railway:** además de tener `.npmrc` en la raíz de `origin/main`, confirmar la variable de entorno `NPM_CONFIG_LEGACY_PEER_DEPS=true` en el servicio `rutapp-web` en Railway.
 
 ---
 
@@ -33,7 +33,7 @@ Script Node ESM (cero dependencias externas, solo Node nativo) que:
 - Implementa exactamente `crc8Dallas`, `encodeBusGpsPacket` (15 bytes Little-Endian) y `decodeBusGpsPacket` idénticos al contrato (`01_CONTRATO_HARDWARE_GPS_QR.md` sección 1.2).
 - Incluye una ruta realista de prueba en Caracas (10 waypoints entre Plaza Venezuela `10.4965,-66.8835` → Chacaíto → Altamira → Los Dos Caminos `10.4960,-66.8320`).
 - Soporta variables de entorno / flags:
-  - `ROUTAPP_BASE_URL` (default `http://127.0.0.1:8000`, permite apuntar a `https://routapp-web-production.up.railway.app` o `https://routapp-gateway-production.up.railway.app`)
+  - `RUTAPP_BASE_URL` (o `ROUTAPP_BASE_URL`, default `http://127.0.0.1:8000`, permite apuntar a `https://rutapp-web-production.up.railway.app` o `https://rutapp-gateway-production.up.railway.app`)
   - `--unit U-01` (default `U-01`)
   - `--interval 2000` (ms entre paquetes)
   - `--count 10` (cantidad de paquetes; `0` = bucle continuo para pruebas en vivo con el navegador abierto!)
@@ -56,13 +56,13 @@ Script Node ESM (cero dependencias externas, usando `node:crypto` para validar c
   4. Consulta `GET ${BASE_URL}/api/v1/unidades/U-01/aforo` confirmando el aforo actualizado.
 
 ### 3. Crear `scripts/verify_unidad_e2e.mjs` (Suite E2E Pre-Unidad — Gate Obligatorio)
-Script Node ESM ejecutable contra local (`http://127.0.0.1:8000`) o producción (`ROUTAPP_BASE_URL=https://routapp-web-production.up.railway.app`):
+Script Node ESM ejecutable contra local (`http://127.0.0.1:8000`) o producción (`RUTAPP_BASE_URL=https://rutapp-web-production.up.railway.app`):
 
 Debe correr **7 pruebas secuenciales** y salir con código `0` solo si pasan 7/7:
 1. **Salud & Proxy:** `GET /api/health` → `200 ok: true`.
 2. **Auth Dual (Conductor + Pasajero en sesiones separadas):**
-   - `POST /api/auth/login` como `conductor@routapp.ve` (`CookieJar` A) → `es_parada: false`.
-   - `POST /api/auth/login` como `pasajero@routapp.ve` (`CookieJar` B) → `es_parada: false`.
+   - `POST /api/auth/login` como `conductor@rutapp.ve` (`CookieJar` A) → `es_parada: false`.
+   - `POST /api/auth/login` como `pasajero@rutapp.ve` (`CookieJar` B) → `es_parada: false`.
 3. **P0 — Paquete BLE 15 bytes + CRC-8 → `POST /api/gps/fix` (Sesión Conductor A):**
    - Codifica y decodifica paquete binario `BUS_GPS` válido para `U-01` en Plaza Venezuela (`10.4965, -66.8835`).
    - Envía a `POST /api/gps/fix` → `200`, `ok: true`.
@@ -83,11 +83,11 @@ Debe correr **7 pruebas secuenciales** y salir con código `0` solo si pasan 7/7
 1. Ejecutar `npm run build:app` en local y confirmar exit code `0`.
 2. Asegurar `git push origin main`.
 3. Verificar en Railway:
-   - `routapp-gateway`: deploy `SUCCESS` y `GET https://routapp-gateway-production.up.railway.app/api/gps/live` responde `200`.
-   - `routapp-web`: configurar `NPM_CONFIG_LEGACY_PEER_DEPS=true` si hace falta, deploy `SUCCESS`, `GET https://routapp-web-production.up.railway.app/healthz` responde `200`.
+   - `rutapp-gateway`: deploy `SUCCESS` y `GET https://rutapp-gateway-production.up.railway.app/api/gps/live` responde `200`.
+   - `rutapp-web`: configurar `NPM_CONFIG_LEGACY_PEER_DEPS=true` si hace falta, deploy `SUCCESS`, `GET https://rutapp-web-production.up.railway.app/healthz` responde `200`.
 4. Ejecutar suite E2E contra producción:
    ```powershell
-   $env:ROUTAPP_BASE_URL="https://routapp-web-production.up.railway.app"
+   $env:RUTAPP_BASE_URL="https://rutapp-web-production.up.railway.app"
    node scripts/verify_unidad_e2e.mjs
    ```
    Solo cuando salga **7/7 PASS** (y `source: "supabase"`), dar luz verde para ejecutar [`CHECKLIST_PRUEBA_EN_UNIDAD.md`](./CHECKLIST_PRUEBA_EN_UNIDAD.md).

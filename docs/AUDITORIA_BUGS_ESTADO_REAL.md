@@ -23,7 +23,7 @@ Se confirmaron **5 causas raíz encadenadas** en el módulo Sistema:
 4. **Idioma de Laura desconectado de `SistemaApp`:**
    - [`LauraParadaExperience.tsx`](../apps/routapp/src/shared/laura/LauraParadaExperience.tsx#L47) inicializa `const [lang, setLang] = useState("es")` local y hardcodea `lang: "es-VE"` en `useLauraAssistant.ts` (L92, L126), ignorando el `lang` de `SistemaApp`.
 5. **Chips por defecto caen al fallback repetitivo en producción (`Ollama unavailable`):**
-   - Sondeo real a `https://routapp-web-production.up.railway.app/api/ai/health`: `{"ok":true,"faq":"fallback","ollama":"unavailable","modelo":"qwen2.5:0.5b"}`.
+   - Sondeo real a `https://rutapp-web-production.up.railway.app/api/ai/health`: `{"ok":true,"faq":"fallback","ollama":"unavailable","modelo":"qwen2.5:0.5b"}`.
    - En [`services/gateway/src/parada/chat.js`](../services/gateway/src/parada/chat.js), los chips sugeridos en `LauraParadaExperience.tsx` (`"¿Dónde viene mi autobús?"` y `"Horarios de ruta"`) no tienen intención determinista local, y como Ollama no está disponible en Railway, ambos devuelven siempre el mensaje genérico de `buildContextualFallback` (`BUG-24`). *(Además, al enviar caracteres UTF-8 sin charset o payload malformado en ciertos clientes HTTP, o si `speechSynthesis` no habla en inglés/portugués, empeora la experiencia.)*
 
 ### `BUG-20` (mitad Movilidad) — Selector de idioma en App Móvil (`/sistema`) es solo cosmético

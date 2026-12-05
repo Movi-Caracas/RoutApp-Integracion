@@ -5,7 +5,7 @@
  *
  * Uso:
  *   node scripts/simulate_qr_hid.mjs
- *   ROUTAPP_BASE_URL=https://routapp-web-production.up.railway.app node scripts/simulate_qr_hid.mjs --unit U-01
+ *   ROUTAPP_BASE_URL=https://rutapp-web-production.up.railway.app node scripts/simulate_qr_hid.mjs --unit U-01
  */
 
 import { createHash, createHmac } from 'node:crypto';
@@ -196,8 +196,8 @@ async function apiJson(baseUrl, path, { method = 'GET', body } = {}) {
 
 function parseCliArgs(argv) {
   const opts = {
-    baseUrl: (process.env.ROUTAPP_BASE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, ''),
-    secret: process.env.ROUTAPP_QR_SECRET || DEFAULT_QR_SECRET,
+    baseUrl: (process.env.RUTAPP_BASE_URL || process.env.ROUTAPP_BASE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, ''),
+    secret: process.env.RUTAPP_QR_SECRET || process.env.ROUTAPP_QR_SECRET || DEFAULT_QR_SECRET,
     unit: 'U-01',
     route: 'R1',
     fixedCedulas: false,

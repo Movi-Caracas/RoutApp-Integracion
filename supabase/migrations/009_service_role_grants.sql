@@ -1,5 +1,5 @@
 -- ============================================================================
--- RoutApp: Migración 009 - Permisos explícitos de Data API para service_role
+-- RutApp: Migración 009 - Permisos explícitos de Data API para service_role
 -- ============================================================================
 
 GRANT USAGE ON SCHEMA public TO service_role;

@@ -6,11 +6,11 @@
 
 ## Requisitos Previos
 
-1. Los 4 agentes (`Agente 1..4`) mergeados en `main` y desplegados en Railway (`routapp-gateway` y `routapp-web` en estado `SUCCESS`).
+1. Los 4 agentes (`Agente 1..4`) mergeados en `main` y desplegados en Railway (`rutapp-gateway` y `rutapp-web` en estado `SUCCESS`).
 2. Semilla ejecutada en Supabase (`unidades`: `U-01` y `R1-07` presentes).
 3. **Dos dispositivos o dos ventanas incógnito distintas:**
-   - **Dispositivo A (Simula la unidad / Conductor):** Chrome o Edge, sesión `conductor@routapp.ve` / `RoutApp2026!`.
-   - **Dispositivo B (Otro usuario / Pasajero):** Chrome, Edge o Safari, sesión `pasajero@routapp.ve` / `RoutApp2026!`.
+   - **Dispositivo A (Simula la unidad / Conductor):** Chrome o Edge, sesión `conductor@rutapp.ve` / `RutApp2026!`.
+   - **Dispositivo B (Otro usuario / Pasajero):** Chrome, Edge o Safari, sesión `pasajero@rutapp.ve` / `RutApp2026!`.
 
 ---
 
@@ -21,7 +21,7 @@
 ### Prueba 1.1 — Validación automatizada de protocolo binario y visibilidad multiusuario
 Ejecuta desde tu PC (contra local o Railway):
 ```powershell
-$env:ROUTAPP_BASE_URL="https://routapp-web-production.up.railway.app"
+$env:RUTAPP_BASE_URL="https://rutapp-web-production.up.railway.app"
 node scripts/verify_unidad_e2e.mjs
 ```
 **Resultado esperado:**
@@ -30,12 +30,12 @@ node scripts/verify_unidad_e2e.mjs
 - La prueba 4 confirma que la sesión de **Pasajero B** recibe esas mismas coordenadas en `GET /api/gps/live` con `source: "supabase"` y `stale: false`.
 
 ### Prueba 1.2 — Simulador continuo BLE → Verificación visual en dos dispositivos
-1. En **Dispositivo A (Conductor)**, abre `https://routapp-web-production.up.railway.app`, inicia sesión como `conductor@routapp.ve`, entra a **Ruta y GPS** y pulsa **"Simular recorrido BLE (15 bytes CRC-8)"** (o alternativamente corre `node scripts/simulate_gps_ble.mjs --count 0 --interval 2000`).
+1. En **Dispositivo A (Conductor)**, abre `https://rutapp-web-production.up.railway.app`, inicia sesión como `conductor@rutapp.ve`, entra a **Ruta y GPS** y pulsa **"Simular recorrido BLE (15 bytes CRC-8)"** (o alternativamente corre `node scripts/simulate_gps_ble.mjs --count 0 --interval 2000`).
 2. Verifica en **Dispositivo A**:
    - Estado muestra `ALTA PRECISIÓN` o `FIX OK`.
    - Cambian Latitud, Longitud, Velocidad (km/h), Rumbo (°) y Secuencia (`seq`) cada 2 s.
    - El indicador de servidor muestra **`Último envío: OK · hace <3 s`** y **`Errores CRC: 0`**.
-3. Abre **Dispositivo B (Pasajero)** en otra red/teléfono (o ventana incógnito) como `pasajero@routapp.ve`:
+3. Abre **Dispositivo B (Pasajero)** en otra red/teléfono (o ventana incógnito) como `pasajero@rutapp.ve`:
    - Activa el switch **"Solo GPS real"** (si está disponible) o pulsa **"Centrar en unidad en vivo (`U-01`)"**.
    - **Criterio de aprobación:** El marcador **`EN VIVO · U-01`** aparece en el mapa de Caracas y **se desplaza en tiempo real** (actualizando cada 2–3 s) coincidiendo con las coordenadas que envía el Dispositivo A.
 4. Verifica en Supabase (`SQL Editor` o MCP):
@@ -63,7 +63,7 @@ node scripts/verify_unidad_e2e.mjs
 
 ### Prueba 2.1 — Escaneo simulado vía script
 ```powershell
-$env:ROUTAPP_BASE_URL="https://routapp-web-production.up.railway.app"
+$env:RUTAPP_BASE_URL="https://rutapp-web-production.up.railway.app"
 node scripts/simulate_qr_hid.mjs
 ```
 **Resultado esperado:**

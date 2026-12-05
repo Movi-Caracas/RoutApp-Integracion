@@ -53,7 +53,7 @@ export function mapTtsLang(lang) {
 
 export function sanitizeTtsText(text) {
   const raw = String(text || '').trim();
-  if (!raw) return 'Hola, bienvenido a RoutApp.';
+  if (!raw) return 'Hola, bienvenido a RutApp.';
   const limited = raw.length > 500 ? raw.slice(0, 500) : raw;
   return limited;
 }

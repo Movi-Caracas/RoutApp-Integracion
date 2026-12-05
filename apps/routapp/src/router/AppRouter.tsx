@@ -22,12 +22,12 @@ function PublicLoginRoute() {
 
 function GuardedParada(): ReactElement {
   const { user, loading } = useAuth();
-  if (loading) return <ModuleLoadingFallback label="Cargando RoutApp Parada…" />;
+  if (loading) return <ModuleLoadingFallback label="Cargando RutApp Parada…" />;
   if (!user) return <Navigate to="/login" replace />;
   if (user.es_parada !== true) return <Navigate to="/sistema" replace />;
   return (
     <ModuleErrorBoundary moduleName="Parada Inteligente">
-      <Suspense fallback={<ModuleLoadingFallback label="Abriendo RoutApp Parada…" />}>
+      <Suspense fallback={<ModuleLoadingFallback label="Abriendo RutApp Parada…" />}>
         <ParadaModule />
       </Suspense>
     </ModuleErrorBoundary>
@@ -36,12 +36,12 @@ function GuardedParada(): ReactElement {
 
 function GuardedSistema(): ReactElement {
   const { user, loading } = useAuth();
-  if (loading) return <ModuleLoadingFallback label="Cargando RoutApp Sistema…" />;
+  if (loading) return <ModuleLoadingFallback label="Cargando RutApp Sistema…" />;
   if (!user) return <Navigate to="/login" replace />;
   if (user.es_parada !== false) return <Navigate to="/parada" replace />;
   return (
     <ModuleErrorBoundary moduleName="Sistema">
-      <Suspense fallback={<ModuleLoadingFallback label="Abriendo RoutApp Sistema…" />}>
+      <Suspense fallback={<ModuleLoadingFallback label="Abriendo RutApp Sistema…" />}>
         <SistemaModule />
       </Suspense>
     </ModuleErrorBoundary>

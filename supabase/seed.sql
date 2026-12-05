@@ -1,5 +1,5 @@
 -- ============================================================================
--- RoutApp — Seed Unificado (Kioskos, Tarifas, Anuncios y Perfiles)
+-- RutApp — Seed Unificado (Kioskos, Tarifas, Anuncios y Perfiles)
 -- ============================================================================
 
 INSERT INTO public.kiosks (code, location, label, router_identifier, config)
@@ -32,7 +32,7 @@ VALUES
 
 -- Nota: las cuentas de usuario demo con password_hash PBKDF2/scrypt se crean
 -- vía POST /api/auth/register o se habilitan automáticamente en memoria cuando
--- ROUTAPP_DEMO_AUTH=true en services/gateway/.env (ver docs/integracion/01_CONTRATO_CONGELADO.md).
+-- RUTAPP_DEMO_AUTH=true (o ROUTAPP_DEMO_AUTH=true) en services/gateway/.env (ver docs/integracion/01_CONTRATO_CONGELADO.md).
 
 -- ============================================================================
 -- Unidades de prueba, ocupación inicial y paradas de ruta R1 (Integración GPS/QR)

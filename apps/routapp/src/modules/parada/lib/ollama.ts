@@ -1,5 +1,5 @@
 /**
- * Cliente seguro de chat para RoutApp Parada.
+ * Cliente seguro de chat para RutApp Parada.
  * Todas las consultas de IA pasan exclusivamente por POST /api/chat en el Gateway;
  * no se exponen claves ni endpoints privados de Ollama en el frontend.
  */

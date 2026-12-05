@@ -1233,13 +1233,13 @@ function localAnswer(text: string, lang: Lang, firstName = ''): { answer: string
 
   if (/(quienes somos|quien(es)? son|who are (you|we)|quienes son ustedes)/.test(q)) {
     return { answer: loc7({
-      es: 'Soy Laura, la asistente virtual de RoutApp Parada Inteligente en Caracas. Puedo ayudarte con rutas, paradas, eventos y accesibilidad.',
-      en: 'I am Laura, the virtual assistant of RoutApp Smart Stop in Caracas. I can help you with routes, stops, events and accessibility.',
-      pt: 'Sou a Laura, a assistente virtual do RoutApp Parada Inteligente em Caracas. Posso ajudar com rotas, paradas, eventos e acessibilidade.',
-      zh: '我是 Laura，RoutApp 智能车站的虚拟助手。我可以帮助您查询路线、车站、活动和无障碍设置。',
-      ru: 'Я Лаура, виртуальный помощник RoutApp Умная Остановка в Каракасе. Могу помочь с маршрутами, остановками, событиями и доступностью.',
-      fa: 'من لورا هستم، دستیار مجازی RoutApp ایستگاه هوشمند در کاراکاس. میتوانم در مسیرها، ایستگاهها، رویدادها و دسترسپذیری کمکتان کنم.',
-      tr: 'Ben Laura, Caracas\'taki RoutApp Akıllı Durağın sanal asistanıyım. Rotalar, duraklar, etkinlikler ve erişilebilirlik konusunda yardımcı olabilirim.',
+      es: 'Soy Laura, la asistente virtual de RutApp Parada Inteligente en Caracas. Puedo ayudarte con rutas, paradas, eventos y accesibilidad.',
+      en: 'I am Laura, the virtual assistant of RutApp Smart Stop in Caracas. I can help you with routes, stops, events and accessibility.',
+      pt: 'Sou a Laura, a assistente virtual do RutApp Parada Inteligente em Caracas. Posso ajudar com rotas, paradas, eventos e acessibilidade.',
+      zh: '我是 Laura，RutApp 智能车站的虚拟助手。我可以帮助您查询路线、车站、活动和无障碍设置。',
+      ru: 'Я Лаура, виртуальный помощник RutApp Умная Остановка в Каракасе. Могу помочь с маршрутами, остановками, событиями и доступностью.',
+      fa: 'من لورا هستم، دستیار مجازی RutApp ایستگاه هوشمند در کاراکاس. میتوانم در مسیرها، ایستگاهها، رویدادها و دسترسپذیری کمکتان کنم.',
+      tr: 'Ben Laura, Caracas\'taki RutApp Akıllı Durağın sanal asistanıyım. Rotalar, duraklar, etkinlikler ve erişilebilirlik konusunda yardımcı olabilirim.',
     }, lang) };
   }
 

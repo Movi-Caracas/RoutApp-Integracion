@@ -1,8 +1,8 @@
 /**
- * Servidor de producción de RoutApp Web (Railway).
+ * Servidor de producción de RutApp Web (Railway).
  * Sirve el build estático Vite (apps/routapp/dist) con fallback SPA y hace proxy
- * same-origin de /api/* y /ad-videos/* hacia routapp-gateway para que las cookies
- * HttpOnly (routapp_session) funcionen sin bloqueos SameSite cross-site.
+ * same-origin de /api/* y /ad-videos/* hacia rutapp-gateway para que las cookies
+ * HttpOnly (rutapp_session) funcionen sin bloqueos SameSite cross-site.
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -15,7 +15,7 @@ const INDEX_HTML = path.join(DIST_DIR, 'index.html');
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 const GATEWAY_URL = String(
-  process.env.GATEWAY_URL || 'https://routapp-gateway-production.up.railway.app'
+  process.env.GATEWAY_URL || 'https://rutapp-gateway-production.up.railway.app'
 ).replace(/\/+$/, '');
 
 const MIME_TYPES = {
@@ -217,7 +217,7 @@ const server = http.createServer((req, res) => {
       'Content-Type': 'application/json; charset=utf-8',
       ...buildSecurityHeaders(req)
     });
-    res.end(JSON.stringify({ ok: true, service: 'routapp-web', gateway: GATEWAY_URL }));
+    res.end(JSON.stringify({ ok: true, service: 'rutapp-web', gateway: GATEWAY_URL }));
     return;
   }
 
@@ -264,9 +264,9 @@ const server = http.createServer((req, res) => {
     'Content-Type': 'text/plain; charset=utf-8',
     ...buildSecurityHeaders(req)
   });
-  res.end('RoutApp dist not built yet.');
+  res.end('RutApp dist not built yet.');
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`[routapp-web] Sirviendo dist en http://${HOST}:${PORT} -> Gateway ${GATEWAY_URL}`);
+  console.log(`[rutapp-web] Sirviendo dist en http://${HOST}:${PORT} -> Gateway ${GATEWAY_URL}`);
 });

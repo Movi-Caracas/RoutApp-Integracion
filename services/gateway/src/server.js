@@ -1,5 +1,5 @@
 /**
- * API Gateway Unificado de RoutApp.
+ * API Gateway Unificado de RutApp.
  * Unifica Auth (es_parada), Sistema (MoviCaracas) y Parada Inteligente (PI-INNOVA).
  */
 import express from 'express';
@@ -63,7 +63,7 @@ const PORT = Number(process.env.PORT || 8000);
 const HOST = process.env.HOST || (process.env.RAILWAY_ENVIRONMENT || process.env.PORT ? '0.0.0.0' : '127.0.0.1');
 const DEFAULT_BBOX = [-67.163238, 10.3403965, -66.6922249, 10.5677411];
 const ALLOWED_ORIGINS = String(
-  process.env.FRONTEND_URL || 'https://routapp-web-production.up.railway.app,http://127.0.0.1:5173,http://localhost:5173'
+  process.env.FRONTEND_URL || 'https://rutapp-web-production.up.railway.app,http://127.0.0.1:5173,http://localhost:5173'
 )
   .split(',')
   .map((s) => s.trim())
@@ -87,7 +87,7 @@ function sendHealth(_req, res) {
   res.json({
     ok: true,
     status: 'ok',
-    service: 'routapp-gateway',
+    service: 'rutapp-gateway',
     surfaces: ['sistema', 'parada'],
     timestamp: new Date().toISOString()
   });
@@ -318,18 +318,18 @@ try {
       app.use('/ad-videos', mod.createAdVideosHandler());
     }
     paradaLoaded = true;
-    console.log('[routapp-gateway] Módulo Parada Inteligente montado en /api');
+    console.log('[rutapp-gateway] Módulo Parada Inteligente montado en /api');
   }
 } catch (err) {
   if (err && err.code !== 'ERR_MODULE_NOT_FOUND') {
-    console.warn('[routapp-gateway] Error cargando módulo Parada:', err.message);
+    console.warn('[rutapp-gateway] Error cargando módulo Parada:', err.message);
   } else {
-    console.log('[routapp-gateway] Módulo Parada (A3) aún no presente; continuando solo con Core.');
+    console.log('[rutapp-gateway] Módulo Parada (A3) aún no presente; continuando solo con Core.');
   }
 }
 
 export { app, paradaLoaded };
 
 app.listen(PORT, HOST, () => {
-  console.log(`[routapp-gateway] Escuchando en http://${HOST}:${PORT}`);
+  console.log(`[rutapp-gateway] Escuchando en http://${HOST}:${PORT}`);
 });

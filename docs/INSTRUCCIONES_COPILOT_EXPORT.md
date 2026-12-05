@@ -57,8 +57,8 @@ Antes de actuar sobre cualquier prompt o cambio:
 5. **Push a remoto:** solo con autorización explícita; para un pull request, publica la rama de trabajo y no `main`.
 6. **SonarCloud Quality Gate (`OK`):** proyecto `Movi-Caracas_RoutApp-Integracion`, rama `main` (vía MCP `sonarqube` o `sonar quality-gate status -p Movi-Caracas_RoutApp-Integracion --branch main --format json`).
 7. **Railway (`SUCCESS`):** proyecto `lucid-ambition` (`97e7750c-3aaf-4c72-beba-d14280a31f85`), ambiente `production` (`5e3965ac-6334-40b8-bc7f-3288ce2cc745`), verificar mediante MCP `railway` que ambos servicios queden en `SUCCESS`:
-   - `routapp-web` (`cd867a47-28fe-4a73-a19b-0448ad535788`)
-   - `routapp-gateway` (`d28cb7b8-8078-4ddd-a226-3be18abdc210`)
+   - `rutapp-web` (`cd867a47-28fe-4a73-a19b-0448ad535788`)
+   - `rutapp-gateway` (`d28cb7b8-8078-4ddd-a226-3be18abdc210`)
 
 ### 1.6 Backlog Prioritario Verificado (`docs/AUDITORIA_BUGS_ESTADO_REAL.md`)
 
@@ -134,7 +134,7 @@ Consulta [`docs/AUDITORIA_BUGS_ESTADO_REAL.md`](./AUDITORIA_BUGS_ESTADO_REAL.md)
 4. `git diff HEAD -- | sonar analyze secrets --stdin` (si hay hallazgos, detenerse sin hacer push).
 5. Solo con autorización explícita de despliegue, publica el destino autorizado; para un pull request, publica la rama de trabajo y no `main`.
 6. Confirmar Quality Gate `OK` en SonarCloud (`Movi-Caracas_RoutApp-Integracion`, rama `main`).
-7. Confirmar estado `SUCCESS` en Railway (`lucid-ambition`, `production`, servicios `routapp-web` y `routapp-gateway`).
+7. Confirmar estado `SUCCESS` en Railway (`lucid-ambition`, `production`, servicios `rutapp-web` y `rutapp-gateway`).
 
 ### 3.3 `/revisar-sonar`
 1. Consultar Quality Gate e issues abiertos de `Movi-Caracas_RoutApp-Integracion` (`main`) mediante MCP `sonarqube` o CLI `sonar`.

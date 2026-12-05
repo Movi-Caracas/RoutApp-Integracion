@@ -2,7 +2,7 @@
   "name": "@routapp/web",
   "private": true,
   "version": "1.0.0",
-  "description": "RoutApp — Plataforma unificada (Parada Inteligente + Sistema MoviCaracas)",
+  "description": "RutApp — Plataforma unificada (Parada Inteligente + Sistema MoviCaracas)",
   "type": "module",
   "scripts": {
     "dev": "vite",

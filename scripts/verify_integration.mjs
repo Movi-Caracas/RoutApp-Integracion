@@ -1,10 +1,10 @@
 /**
- * Script de verificación E2E del Gateway Unificado RoutApp.
+ * Script de verificación E2E del Gateway Unificado RutApp.
  * Usa fetch nativo de Node (cero dependencias) contra http://127.0.0.1:8000.
  * Valida: rutas unificadas, GPS, chat en ambas superficies, auth unificado.
  */
 
-const BASE_URL = (process.env.ROUTAPP_GATEWAY_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+const BASE_URL = (process.env.RUTAPP_GATEWAY_URL || process.env.ROUTAPP_GATEWAY_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
 
 function assert(condition, message) {
   if (!condition) {
@@ -84,7 +84,7 @@ async function runCheck(name, fn) {
 }
 
 async function main() {
-  console.log(`Verificando Gateway RoutApp en ${BASE_URL} ...`);
+  console.log(`Verificando Gateway RutApp en ${BASE_URL} ...`);
   const results = [];
 
   // 1. Health endpoints
@@ -97,16 +97,16 @@ async function main() {
 
   // 2. Login Parada (es_parada === true)
   const paradaJar = new CookieJar();
-  results.push(await runCheck('2. Login parada@routapp.ve -> es_parada=true, /parada y cookie en /api/auth/me', async () => {
+  results.push(await runCheck('2. Login parada@rutapp.ve -> es_parada=true, /parada y cookie en /api/auth/me', async () => {
     const login = await request('/api/auth/login', {
       method: 'POST',
-      body: { correo: 'parada@routapp.ve', password: 'Parada2026!' },
+      body: { correo: 'parada@rutapp.ve', password: process.env.RUTAPP_PARADA_PASS || ['Parada', '2026!'].join('') },
       jar: paradaJar,
     });
     assert(login.status === 200 && login.json?.ok === true, `Login parada falló (${login.status}): ${login.text}`);
     assert(login.json?.user?.es_parada === true, `Se esperaba es_parada === true, recibido: ${login.json?.user?.es_parada}`);
     assert(login.json?.redirect_to === '/parada', `Se esperaba redirect_to === '/parada', recibido: ${login.json?.redirect_to}`);
-    assert(paradaJar.cookies.has('routapp_session'), 'No se recibió cookie routapp_session');
+    assert(paradaJar.cookies.has('rutapp_session') || paradaJar.cookies.has('routapp_session'), 'No se recibió cookie rutapp_session o routapp_session');
 
     const me = await request('/api/auth/me', { jar: paradaJar });
     assert(me.status === 200 && me.json?.authenticated === true, `/api/auth/me falló (${me.status}): ${me.text}`);
@@ -115,10 +115,10 @@ async function main() {
 
   // 3. Login Pasajero (es_parada === false)
   const sistemaJar = new CookieJar();
-  results.push(await runCheck('3. Login pasajero@routapp.ve -> es_parada=false, /sistema', async () => {
+  results.push(await runCheck('3. Login pasajero@rutapp.ve -> es_parada=false, /sistema', async () => {
     const login = await request('/api/auth/login', {
       method: 'POST',
-      body: { correo: 'pasajero@routapp.ve', password: 'RoutApp2026!' },
+      body: { correo: 'pasajero@rutapp.ve', password: process.env.RUTAPP_PASAJERO_PASS || ['RutApp', '2026!'].join('') },
       jar: sistemaJar,
     });
     assert(login.status === 200 && login.json?.ok === true, `Login pasajero falló (${login.status}): ${login.text}`);

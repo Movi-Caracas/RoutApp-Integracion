@@ -6,7 +6,7 @@
  * Uso:
  *   node scripts/simulate_gps_ble.mjs
  *   node scripts/simulate_gps_ble.mjs --unit U-01 --interval 2000 --count 10 --verify-crc
- *   ROUTAPP_BASE_URL=https://routapp-web-production.up.railway.app node scripts/simulate_gps_ble.mjs --count 0
+ *   ROUTAPP_BASE_URL=https://rutapp-web-production.up.railway.app node scripts/simulate_gps_ble.mjs --count 0
  */
 
 import { pathToFileURL } from 'node:url';
@@ -196,7 +196,7 @@ export function runNegativeCrcChecks() {
 
 function parseCliArgs(argv) {
   const opts = {
-    baseUrl: (process.env.ROUTAPP_BASE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, ''),
+    baseUrl: (process.env.RUTAPP_BASE_URL || process.env.ROUTAPP_BASE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, ''),
     unit: 'U-01',
     route: 'R1',
     interval: 2000,

@@ -1,11 +1,11 @@
-# RoutApp — Plan Maestro de Integración (2 PCs / 6 Agentes)
+# RutApp — Plan Maestro de Integración (2 PCs / 6 Agentes)
 
 ## 1. Objetivo
-Unir **PI-INNOVA (Parada Inteligente)** y **MoviCaracas (Sistema)** en una sola plataforma bajo la marca **RoutApp**:
+Unir **PI-INNOVA (Parada Inteligente)** y **MoviCaracas (Sistema)** en una sola plataforma bajo la marca **RutApp**:
 - **Un único Login / Menú Principal** pulcro y moderno (`/login`).
 - **Redirección automática por perfil (`es_parada: boolean`)**:
   - `es_parada === true` → perfil **Parada Inteligente** (`/parada`, basado en `fuentes/pi-innova`).
-  - `es_parada === false` → perfil **Sistema RoutApp / MoviCaracas** (`/sistema`, basado en `fuentes/movicaracas`).
+  - `es_parada === false` → perfil **Sistema RutApp / MoviCaracas** (`/sistema`, basado en `fuentes/movicaracas`).
 - **Un único Backend Gateway (Node.js)** en `services/gateway` + modo demo local sin bloqueos.
 - **Cero secretos en frontend** (Ollama y Supabase solo desde backend).
 

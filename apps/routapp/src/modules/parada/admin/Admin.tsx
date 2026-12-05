@@ -195,15 +195,15 @@ export function Admin() {
         <button className="ad-icon-btn" onClick={() => setSidebarOpen((v) => !v)} aria-expanded={sidebarOpen} aria-controls="ad-sidebar" aria-label={sidebarOpen ? 'Cerrar menú' : 'Abrir menú'}>
           {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
         </button>
-        <div className="ad-mobile-title">Observatorio RoutApp</div>
+        <div className="ad-mobile-title">Observatorio RutApp</div>
         <button className="ad-icon-btn" onClick={() => load()} disabled={loading} aria-label="Actualizar"><RefreshCw size={18} className={loading ? 'ad-spin' : ''} /></button>
       </div>
 
       <aside id="ad-sidebar" className={`ad-sidebar${sidebarOpen ? ' open' : ''}`} aria-hidden={!sidebarOpen && typeof window !== 'undefined' ? window.innerWidth < 980 : false}>
         <div className="ad-brand">
-          <img className="ad-brand-logo" src={`${BASE}assets/RutApp-Large.png`} alt="RoutApp" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+          <img className="ad-brand-logo" src={`${BASE}assets/RutApp-Large.png`} alt="RutApp" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
           <div>
-            <div className="ad-brand-name">RoutApp Parada</div>
+            <div className="ad-brand-name">RutApp Parada</div>
             <div className="ad-brand-sub">Observatorio</div>
           </div>
         </div>

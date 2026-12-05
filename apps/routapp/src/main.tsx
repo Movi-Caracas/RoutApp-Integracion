@@ -5,7 +5,7 @@ import App from './App';
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {
-  throw new Error('No se encontró el contenedor #root de RoutApp.');
+  throw new Error('No se encontró el contenedor #root de RutApp.');
 }
 
 createRoot(rootEl).render(
