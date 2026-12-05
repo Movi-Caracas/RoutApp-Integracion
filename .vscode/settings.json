@@ -1,3 +1,20 @@
 {
-    "python.terminal.useEnvFile": true
+    "python.terminal.useEnvFile": true,
+    "chat.agent.enabled": true,
+    "chat.useAgentsMdFile": true,
+    "chat.mcp.discovery.enabled": {
+        "claude-desktop": true,
+        "copilot": true,
+        "windsurf": true,
+        "cursor-global": true,
+        "cursor-workspace": true
+    },
+    "github.copilot.chat.codeGeneration.useInstructionFiles": true,
+    "chat.instructionsFilesLocations": {
+        ".github/instructions": true
+    },
+    "chat.promptFilesLocations": {
+        ".github/prompts": true
+    },
+    "chat.mcp.access": "all"
 }

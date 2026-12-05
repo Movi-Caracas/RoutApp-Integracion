@@ -1,0 +1,27 @@
+# Configuración de servidores MCP del proyecto para OpenAI Codex (local)
+# Autenticación OAuth única en terminal:
+#   codex mcp login railway
+#   codex mcp login supabase
+# Para TestSprite, define la variable de entorno local API_KEY en Windows antes de iniciar Codex.
+
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+
+[mcp_servers.railway]
+url = "https://mcp.railway.com"
+
+[mcp_servers.supabase]
+url = "https://mcp.supabase.com/mcp"
+
+[mcp_servers.sonarqube]
+command = "sonar"
+args = ["run", "mcp"]
+
+[mcp_servers.playwright]
+command = "npx"
+args = ["-y", "@playwright/mcp@latest"]
+
+[mcp_servers.testsprite]
+command = "npx"
+args = ["-y", "@testsprite/testsprite-mcp@latest"]
+env_vars = ["API_KEY"]

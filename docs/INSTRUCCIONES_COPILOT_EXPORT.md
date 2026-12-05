@@ -25,7 +25,8 @@ Antes de actuar sobre cualquier prompt o cambio:
 | :--- | :--- | :--- |
 | `apps/routapp/` | Frontend Vite + React y servidor web | Mantener hardening HTTP/404 y `Permissions-Policy: camera=(self), microphone=(self), geolocation=(self), payment=()` en `apps/routapp/server.mjs`. |
 | `apps/routapp/src/modules/parada/` | Módulo Parada / Tótem | Conservar flujo de quiosco y voz Laura. |
-| `apps/routapp/src/modules/sistema/SistemaApp.jsx` | UI activa del módulo Sistema (cargada por `index.tsx` junto con `public/sistema/js/*.js`) | **NO** editar `public/sistema/js/app.jsx` asumiendo que es la app activa. |
+| `apps/routapp/src/modules/sistema/SistemaApp.jsx` | UI activa del módulo Sistema (cargada por `index.tsx` junto con `public/sistema/js/*.js`) | **NO** editar `public/sistema/js/app.jsx` asumiendo que es la app activa. Al editar componentes con `useApp()`, desestructurar explícitamente todas las variables usadas (`lang`, `setLang`, etc.). |
+| `apps/routapp/src/shared/laura/` | Cliente y UI compartida de Laura (`LauraParadaExperience.tsx`, `useLauraAssistant.ts`, `lauraClient.ts`) | Mantener sincronía de comandos entre Parada y Movilidad (`/sistema`). |
 | `apps/routapp/src/pages/LoginPage.tsx`, `AuthContext.tsx` | Autenticación frontend | Mantener sincronía con sesiones del gateway. |
 | `services/gateway/` | Gateway Express unificado (`/parada` y `/sistema`) | Preservar `ASSEMBLYAI_API_KEY` + `TOTEM_ASSEMBLYAI_VOICE=aai-dalia` en `/api/tts`, `requireAdminSession` y rate limiting. |
 | `services/gateway/src/routes/auth.js`, `lib/auth.js`, `parada/kioskAuth.js` | Autenticación y sesiones en backend | No relajar validación de tokens, cookies ni permisos admin. |
@@ -55,9 +56,13 @@ Antes de actuar sobre cualquier prompt o cambio:
 4. **Escaneo de secretos:** `git diff HEAD -- | sonar analyze secrets --stdin` (debe reportar 0 hallazgos e incluye cambios preparados y no preparados).
 5. **Push a remoto:** solo con autorización explícita; para un pull request, publica la rama de trabajo y no `main`.
 6. **SonarCloud Quality Gate (`OK`):** proyecto `Movi-Caracas_RoutApp-Integracion`, rama `main` (vía MCP `sonarqube` o `sonar quality-gate status -p Movi-Caracas_RoutApp-Integracion --branch main --format json`).
-7. **Railway (`SUCCESS`):** proyecto `lucid-ambition` (ambiente `production`), verificar mediante MCP `railway` que ambos servicios queden en `SUCCESS`:
-   - `routapp-web`
-   - `routapp-gateway`
+7. **Railway (`SUCCESS`):** proyecto `lucid-ambition` (`97e7750c-3aaf-4c72-beba-d14280a31f85`), ambiente `production` (`5e3965ac-6334-40b8-bc7f-3288ce2cc745`), verificar mediante MCP `railway` que ambos servicios queden en `SUCCESS`:
+   - `routapp-web` (`cd867a47-28fe-4a73-a19b-0448ad535788`)
+   - `routapp-gateway` (`d28cb7b8-8078-4ddd-a226-3be18abdc210`)
+
+### 1.6 Backlog Prioritario Verificado (`docs/AUDITORIA_BUGS_ESTADO_REAL.md`)
+
+Consulta [`docs/AUDITORIA_BUGS_ESTADO_REAL.md`](./AUDITORIA_BUGS_ESTADO_REAL.md) (o invoca `/resolver-auditoria`) antes de iniciar fixes; detalla qué bugs de `BUG-01`..`BUG-33` siguen rotos o parciales (P0: Laura en Movilidad `/sistema`; P1: traducción real `lang` + voz femenina `speak()`; P2: paridad restante).
 
 ---
 
@@ -135,6 +140,11 @@ Antes de actuar sobre cualquier prompt o cambio:
 1. Consultar Quality Gate e issues abiertos de `Movi-Caracas_RoutApp-Integracion` (`main`) mediante MCP `sonarqube` o CLI `sonar`.
 2. Priorizar **Security**, **Reliability** y **New Code** sin romper zonas protegidas.
 3. Aplicar correcciones limpias y verificar con `node --check`, `npm run build:app`, `npm run verify` y `git diff HEAD -- | sonar analyze secrets --stdin`.
+
+### 3.4 `/resolver-auditoria`
+1. Lee [`docs/AUDITORIA_BUGS_ESTADO_REAL.md`](./AUDITORIA_BUGS_ESTADO_REAL.md) y ataca por bloques **P0 -> P1 -> P2** empezando por Laura en Movilidad (`/sistema`).
+2. Respeta zonas protegidas y delega ediciones repetitivas con `/delegar-opencode` si hace falta ahorrar cuota.
+3. Cierra cada bloque con `/verificar-y-desplegar`.
 
 ---
 
