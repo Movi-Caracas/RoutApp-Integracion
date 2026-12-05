@@ -16,6 +16,8 @@ import { useAuth } from '../auth/AuthContext';
 
 type AuthTab = 'login' | 'register';
 
+const ALLOWED_THEMES = ['light', 'dark'] as const;
+
 function getInitialTheme(): 'light' | 'dark' {
   try {
     const stored = localStorage.getItem('rutapp_theme') || localStorage.getItem('routapp_theme') || localStorage.getItem('movi_theme');
@@ -50,11 +52,15 @@ export default function LoginPage() {
 
   useEffect(() => {
     document.title = 'RutApp';
-    document.documentElement.setAttribute('data-theme', theme);
+    if (!ALLOWED_THEMES.includes(theme)) {
+      return;
+    }
+    const safeTheme: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', safeTheme);
     try {
-      localStorage.setItem('rutapp_theme', theme);
-      localStorage.setItem('routapp_theme', theme);
-      localStorage.setItem('movi_theme', theme);
+      localStorage.setItem('rutapp_theme', safeTheme);
+      localStorage.setItem('routapp_theme', safeTheme);
+      localStorage.setItem('movi_theme', safeTheme);
     } catch {
       /* noop */
     }
