@@ -1,0 +1,26 @@
+{
+  "servers": {
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp",
+      "tools": ["*"]
+    },
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"],
+      "tools": ["*"]
+    },
+    "sonarqube": {
+      "type": "stdio",
+      "command": "sonar",
+      "args": ["run", "mcp"],
+      "tools": ["*"]
+    },
+    "supabase": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp",
+      "tools": ["*"]
+    }
+  }
+}

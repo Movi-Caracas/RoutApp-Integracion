@@ -522,7 +522,7 @@ function hablarDuracion(minutos: number, lang: Lang): string {
 // "Laura" se reconoce mejor en un locale latino aunque la interfaz esté en
 // chino, ruso o persa; la orden posterior sí usa el idioma de la interfaz.
 function wakeLang(l: Lang): string {
-  return l === 'zh' || l === 'ru' || l === 'fa' ? 'es-VE' : speechLang(l);
+  return speechLang(l);
 }
 
 /**
@@ -594,7 +594,7 @@ function nombreIdioma(code: Lang, marco: Lang): string {
 // ninguna acción de idioma.
 const NOMBRES_IDIOMA_REGEX: Record<Lang, RegExp> = {
   en: /\b(ingles|ingl[eê]s|english|in english|en ingles|anglais)\b/,
-  es: /\b(espanol|espa[nñ]ol|spanish|castellano|espanhol|espagnol)\b/,
+  es: /\b(espanol|espa[nñ]ol|spanish|castellano|espanhol|espagnol|spaniel|spain)\b/,
   pt: /\b(portugues|portugu[eê]s|portuguese|portugais)\b/,
   zh: /\b(chino|chinese|chin[eê]s|mandar[ií]n|mandarin|中文|汉语|漢語)\b|中文|汉语|漢語/,
   ru: /\b(ruso|russian|russo|русский)\b|русский/,
@@ -607,7 +607,9 @@ const NOMBRES_IDIOMA_REGEX: Record<Lang, RegExp> = {
 // señales en escritura nativa (persa/árabe, ruso, chino, turco) para que
 // "habla en persa/farsi/فارسی" se reconozca aunque el reconocimiento venga
 // mezclado o en otro idioma.
-const PIDE_IDIOMA_REGEX = /(cambia|cambiar|cambie|cambiate|change|switch|idioma|idiomas|lenguaje|lenguajes|language|l[íi]ngua|lingua|linguagem|habla|hablar|fala|fale|falar|speak|traduc|traduz|traduzir|translate|mude|mudar|muda|troque|trocar|troca|alterar|poner|pon|ponlo|ponla|زبان|فارسی|پارسی|صحبت|تغییر|русск|по-русски|中文|汉语|türkçe|turkce)/i;
+const PIDE_IDIOMA_REGEX = /(cambia|cambiar|cambie|cambiate|change|switch|idioma|idiomas|lenguaje|lenguajes|language|l[íi]ngua|lingua|linguagem|habla|hablar|fala|fale|falar|speak|traduc|traduz|traduzir|translate|mude|mudar|muda|troque|trocar|troca|alterar|poner|pon|ponlo|ponla|volver|regresar|revenir|voltar|back|return|reset|original|default|padrao|anterior|زبان|فارسی|پارسی|صحبت|تغییر|русск|по-русски|中文|汉语|türkçe|turkce)/i;
+
+const RETORNO_IDIOMA_REGEX = /\b(volver al (idioma )?(original|anterior|por defecto|español|espanol)|idioma original|idioma anterior|idioma por defecto|original language|default language|previous language|switch back|back to original|reset language|voltar ao idioma original|idioma padrao|volver al espanol|back to spanish|return to spanish|regresar al idioma original|regresar al espanol)\b/i;
 
 function findDestination(q: string, lang: Lang): Destination | undefined {
   const destList = Object.values(DESTINATIONS) as unknown as Destination[];
@@ -961,7 +963,7 @@ function detectarAcciones(texto: string, lang: Lang): AccionVoz[] {
   // Idioma (se ejecuta antes de hablar la respuesta). Se aceptan las palabras
   // en todos los idiomas de la interfaz: el reconocedor escribe "espanhol"
   // cuando la UI está en portugués, aunque el usuario diga "español".
-  const pideIdioma = PIDE_IDIOMA_REGEX.test(q) || PIDE_IDIOMA_REGEX.test(texto);
+  const pideIdioma = PIDE_IDIOMA_REGEX.test(q) || PIDE_IDIOMA_REGEX.test(texto) || RETORNO_IDIOMA_REGEX.test(q) || RETORNO_IDIOMA_REGEX.test(texto);
   let elegido: Lang | undefined;
   const idiomaPorScript = (t: string): Lang | undefined => {
     if (/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/.test(t)) return 'zh';
@@ -969,7 +971,10 @@ function detectarAcciones(texto: string, lang: Lang): AccionVoz[] {
     if (/[\u0600-\u06FF]/.test(t)) return 'fa';
     return undefined;
   };
-  if (pideIdioma) {
+  if (RETORNO_IDIOMA_REGEX.test(q) || RETORNO_IDIOMA_REGEX.test(texto)) {
+    elegido = 'es';
+    push({ type: 'lang', payload: elegido });
+  } else if (pideIdioma) {
     for (const code of ['en', 'es', 'pt', 'zh', 'ru', 'fa', 'tr'] as Lang[]) {
       if (NOMBRES_IDIOMA_REGEX[code].test(q) || NOMBRES_IDIOMA_REGEX[code].test(texto)) { elegido = code; break; }
     }
@@ -1714,6 +1719,9 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
     return () => obs.disconnect();
   }, []);
   const transcriptRef = useRef('');
+  const recLangRef = useRef<string>('');
+  const restartingLangRef = useRef<boolean>(false);
+  const toggleVoiceRef = useRef<(() => void) | null>(null);
   const historialRef = useRef<ChatMessage[]>([]);
   const captionRef = useRef('');
   const openRef = useRef(open);
@@ -1760,6 +1768,17 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
       document.removeEventListener('keydown', onGesture);
     };
   }, []);
+
+  useEffect(() => {
+    toggleVoiceRef.current = toggleVoice;
+  });
+
+  useEffect(() => {
+    if (escuchando && recRef.current && recLangRef.current && recLangRef.current !== speechLang(lang)) {
+      restartingLangRef.current = true;
+      try { recRef.current.stop(); } catch { /* noop */ }
+    }
+  }, [lang, escuchando]);
 
   // Barge-in: el usuario puede cortar la respuesta en cualquier momento.
   function interrumpir(motivo: string) {
@@ -1909,6 +1928,10 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
       };
       rec.onerror = (e: any) => {
         wakeErr = String(e?.error || 'unknown');
+        if (wakeErr === 'language-not-supported' && rec.lang !== 'es-VE') {
+          rec.lang = 'es-VE';
+          try { rec.start(); return; } catch { /* noop */ }
+        }
         logDebug({ method: 'VOZ', url: 'wake:error', ok: false, error: wakeErr });
       };
       rec.onend = () => {
@@ -3374,7 +3397,9 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
     transcriptRef.current = '';
     const rec = new SR();
     (rec as any).totemRol = 'conversation';
-    rec.lang = ({ es: 'es-VE', en: 'en-US', zh: 'zh-CN', ru: 'ru-RU', fa: 'fa-IR', tr: 'tr-TR', pt: 'pt-BR' } as Record<Lang, string>)[lang] || 'es-VE';
+    const targetLang = speechLang(langRef.current);
+    rec.lang = targetLang;
+    recLangRef.current = targetLang;
     rec.interimResults = true;
     rec.continuous = true;
     rec.onresult = (e: any) => {
@@ -3395,6 +3420,11 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
       }
     };
     rec.onerror = (e: any) => {
+      const err = String(e?.error || '');
+      if (err === 'language-not-supported' && rec.lang !== 'es-VE') {
+        rec.lang = 'es-VE';
+        try { rec.start(); return; } catch { /* noop */ }
+      }
       const esActual = recRef.current === rec;
       if (esActual) startingListenRef.current = false;
       if (esActual) {
@@ -3404,7 +3434,6 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
       }
       if (listenTimerRef.current) { window.clearTimeout(listenTimerRef.current); listenTimerRef.current = null; }
       if (silenceTimerRef.current) { window.clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null; }
-      const err = String(e?.error || '');
       if (err === 'not-allowed' || err === 'service-not-allowed') setHistorial((h) => [...h, { role: 'assistant', content: 'Permiso de micrófono denegado. Permítelo en el navegador.' }]);
       else if (err === 'no-speech') {
         void (async () => {
@@ -3415,7 +3444,17 @@ export function LauraChat({ lang, userName, autenticado = false, a11y, onA11yCha
     rec.onend = () => {
       // Un reconocedor detenido antes de abrir otro no debe apagar el estado
       // del micro nuevo ni borrar una espera de respuesta ya activa.
+      if (restartingLangRef.current) {
+        restartingLangRef.current = false;
+        if (recRef.current === rec) recRef.current = null;
+        escuchandoRef.current = false;
+        startingListenRef.current = false;
+        setEscuchando(false);
+        window.setTimeout(() => toggleVoiceRef.current?.(), 100);
+        return;
+      }
       if (recRef.current !== rec) return;
+      recRef.current = null;
       startingListenRef.current = false;
       if (listenTimerRef.current) { window.clearTimeout(listenTimerRef.current); listenTimerRef.current = null; }
       if (silenceTimerRef.current) { window.clearTimeout(silenceTimerRef.current); silenceTimerRef.current = null; }

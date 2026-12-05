@@ -1,0 +1,42 @@
+{
+  "inputs": [
+    {
+      "id": "testsprite-api-key",
+      "type": "promptString",
+      "description": "API Key de TestSprite MCP (se solicita en VS Code y no se guarda en Git)",
+      "password": true
+    }
+  ],
+  "servers": {
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp"
+    },
+    "railway": {
+      "type": "http",
+      "url": "https://mcp.railway.com"
+    },
+    "supabase": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp"
+    },
+    "sonarqube": {
+      "type": "stdio",
+      "command": "sonar",
+      "args": ["run", "mcp"]
+    },
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"]
+    },
+    "testsprite": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@testsprite/testsprite-mcp@latest"],
+      "env": {
+        "API_KEY": "${input:testsprite-api-key}"
+      }
+    }
+  }
+}
