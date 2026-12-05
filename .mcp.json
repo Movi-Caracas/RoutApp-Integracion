@@ -5,10 +5,14 @@
       "url": "https://mcp.context7.com/mcp",
       "tools": ["*"]
     },
-    "playwright": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@playwright/mcp@latest"],
+    "supabase": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp",
+      "tools": ["*"]
+    },
+    "railway": {
+      "type": "http",
+      "url": "https://mcp.railway.com",
       "tools": ["*"]
     },
     "sonarqube": {
@@ -17,9 +21,17 @@
       "args": ["run", "mcp"],
       "tools": ["*"]
     },
-    "supabase": {
-      "type": "http",
-      "url": "https://mcp.supabase.com/mcp",
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"],
+      "tools": ["*"]
+    },
+    "testsprite": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@testsprite/testsprite-mcp@latest"],
+      "env_vars": ["API_KEY"],
       "tools": ["*"]
     }
   }

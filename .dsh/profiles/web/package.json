@@ -1,0 +1,9 @@
+{
+  "name": "rutapp-dsh-web",
+  "private": true,
+  "dsh": {
+    "profile": {
+      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"]
+    }
+  }
+}

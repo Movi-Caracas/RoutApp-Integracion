@@ -13,6 +13,10 @@
     "start:gateway": "npm --prefix services/gateway run start",
     "dev:app": "npm --prefix apps/routapp run dev",
     "build:app": "npm --prefix apps/routapp run build",
-    "verify": "node scripts/verify_integration.mjs"
+    "verify": "node scripts/verify_integration.mjs",
+    "check:configs": "node scripts/validate_configs.mjs",
+    "summarize:logs": "node scripts/summarize_error_logs.mjs",
+    "dsh": "powershell -ExecutionPolicy Bypass -File ./start-dsh.ps1",
+    "dsh:direct": "powershell -ExecutionPolicy Bypass -File ./start-dsh.ps1 -Profile deepseek -NoLiteLLM"
   }
 }

@@ -1,0 +1,52 @@
+- id: llm-pi-ai
+  name: "@deepseek-ai/dsh-llm-pi-ai"
+  config:
+    providers:
+      deepseek-direct:
+        displayName: "DeepSeek API Directa"
+        api: openai-completions
+        baseURL: https://api.deepseek.com/v1
+        apiKeyEnv: DEEPSEEK_API_KEY
+        models:
+          - id: deepseek-chat
+          - id: deepseek-reasoner
+
+- id: agent-default-model
+  name: "@deepseek-ai/dsh-agent-default-model"
+  config:
+    provider: "deepseek-direct"
+    model: "deepseek-chat"
+
+- id: mcp-manager
+  name: "@deepseek-ai/dsh-mcp-manager"
+  config:
+    servers:
+      sonarqube:
+        transport: stdio
+        command: sonar
+        args: ["run", "mcp"]
+        enabled: true
+      playwright:
+        transport: stdio
+        command: npx
+        args: ["-y", "@playwright/mcp@latest"]
+        enabled: true
+      testsprite:
+        transport: stdio
+        command: npx
+        args: ["-y", "@testsprite/testsprite-mcp@latest"]
+        env:
+          API_KEY: !!js process.env.API_KEY ?? ""
+        enabled: true
+      context7:
+        transport: streamable-http
+        url: "https://mcp.context7.com/mcp"
+        enabled: true
+      supabase:
+        transport: streamable-http
+        url: "https://mcp.supabase.com/mcp"
+        enabled: true
+      railway:
+        transport: streamable-http
+        url: "https://mcp.railway.com"
+        enabled: true

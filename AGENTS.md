@@ -1,8 +1,8 @@
-# AGENTS.md — Instrucciones Maestras para Codex (`RoutApp-Integracion`)
+# AGENTS.md — Instrucciones Maestras para DeepSeek Harness (`RoutApp-Integracion`)
 
-Este archivo define las reglas obligatorias de trabajo, arquitectura, delegación local (OpenCode + LiteLLM), servidores MCP y verificación/despliegue al trabajar en `RoutApp-Integracion` con **OpenAI Codex (CLI local o extensión de VS Code)**.
+Este archivo define las reglas obligatorias de trabajo, arquitectura, delegación local (DeepSeek Harness + LiteLLM / DeepSeek API), servidores MCP y verificación/despliegue al trabajar en `RoutApp-Integracion` con **DeepSeek Harness (`@deepseek-ai/dsh`)**.
 
-> **Requisito de ejecución:** usa **Codex en modo local** (no sandbox remoto en la nube), ya que el flujo requiere acceso local al proxy LiteLLM (`http://127.0.0.1:4000`), al CLI `sonar`, a Git local y a los servidores MCP locales.
+> **Requisito de ejecución:** usa **DeepSeek Harness en modo local** (no sandbox remoto en la nube), ya que el flujo requiere acceso local al proxy LiteLLM (`http://127.0.0.1:4000`), al CLI `sonar`, a Git local y a los servidores MCP locales.
 
 ---
 
@@ -49,33 +49,38 @@ El entorno local corre en **Windows PowerShell 5.1**:
 
 ---
 
-## 4. Flujo de Trabajo Híbrido y Ahorro de Tokens (Codex + OpenCode + LiteLLM)
+## 4. Flujo de Trabajo Híbrido y Ahorro de Tokens (DeepSeek Harness + LiteLLM / DeepSeek API)
 
-- **Codex** actúa como orquestador principal (diagnóstico, planificación, uso de MCPs, verificación y despliegue).
-- **Regla estricta:** bajo ninguna circunstancia gastes tokens del agente principal directamente en ediciones, generación o inspecciones extensas delegables. Todo trabajo de código debe pasar por **OpenCode + LiteLLM** (`http://127.0.0.1:4000`) o subagentes ligeros (`flash_lite`).
+- **DeepSeek Harness** actúa como orquestador principal (diagnóstico, planificación, uso de MCPs, verificación y despliegue).
+- **Regla estricta:** bajo ninguna circunstancia gastes tokens del agente principal directamente en ediciones, generación o inspecciones extensas delegables. Todo trabajo de código debe pasar por **DeepSeek Harness + LiteLLM** (`http://127.0.0.1:4000`) o **DeepSeek API Direct** (`https://api.deepseek.com/v1`) con modelos ligeros.
 
-### 4.1 Verificar o levantar LiteLLM local
+### 4.1 Verificar o levantar LiteLLM local / DeepSeek Harness
 ```powershell
 curl.exe -s --max-time 3 http://127.0.0.1:4000/health/liveliness
 ```
 Si no responde:
-- Sesión interactiva con OpenCode y MCPs: `.\start-opencode.ps1`
-- Proxy en segundo plano (antes de `opencode run` o `promptfoo`):
+- Sesión interactiva con DeepSeek Harness y MCPs (perfil `web` con LiteLLM `:4000`): `.\start-dsh.ps1` o `npm run dsh`
+- Proxy LiteLLM en segundo plano (antes de `dsh run` o `promptfoo`):
   ```powershell
   litellm --config .sambanova-eval/litellm_config.yaml --port 4000
   ```
   *(En Windows tarda ~30–35 s en cargar módulos Python antes de responder en el puerto `4000`.)*
+- Sesión interactiva con DeepSeek API Direct (perfil `deepseek`, sin LiteLLM): `.\start-dsh.ps1 -Profile deepseek -NoLiteLLM` o `npm run dsh:direct`
 
-### 4.2 Invocar OpenCode en modo acotado
+> **DSH_HOME:** `./.dsh` (profiles en `.dsh/profiles/web/cordis.patch.yml` y `.dsh/profiles/deepseek/cordis.patch.yml`, agent briefs en `.dsh/agents/*`, MCP servers en `.dsh/mcp.json`)
+
+### 4.2 Invocar DeepSeek Harness / Delegar Tareas
 ```powershell
-$prompt | opencode run --standalone --model sambanova-local/gemini-flash-lite --auto
+.\start-dsh.ps1
 ```
-- Mantén cada tarea enfocada y con lecturas acotadas (**<150 líneas**) para respetar `15 RPM / 250k TPM` y cuota diaria.
+- Para perfil directo sin LiteLLM: `.\start-dsh.ps1 -Profile deepseek -NoLiteLLM`
+- Para inspeccionar configuración resuelta: `.\start-dsh.ps1 -DumpConfig`
+- Mantén cada tarea enfocada y con lecturas acotadas (**<150 líneas**) para respetar límites de cuota.
 - **Protocolo obligatorio ante cuota agotada o error (`429`/`404`/`503`):**
   1. **Probar restablecimiento:** ejecuta primero una prueba rápida para confirmar si la cuota del modelo principal se restableció.
-  2. **Cascada completa de modelos:** si persiste el error, prueba uno por uno todos los modelos restantes de `.sambanova-eval/litellm_config.yaml` (`sambanova-local/gemini-flash-lite`, `sambanova-local/gemini-flash`, `sambanova-local/gemini-pro`, `sambanova-local/cerebras-llama-70b`, `sambanova-local/mistral-codestral`, `sambanova-local/mistral-small`, `sambanova-local/openrouter-nemotron-550b`, `sambanova-local/openrouter-gemma-31b`, `sambanova-local/github-gpt4o-mini`, `sambanova-local/github-deepseek-r1`, `sambanova-local/samba-instancia-2`, `sambanova-local/samba-instancia-3`) y luego los gratuitos directos de OpenCode (`opencode/nemotron-3.5-lightning-free`, `opencode/flint-40b-free`, `opencode/iceman-free`, `opencode/seaglass-alpha-free`).
+  2. **Cascada completa de modelos:** si persiste el error, prueba uno por uno todos los modelos restantes de `.sambanova-eval/litellm_config.yaml` (`sambanova-local/gemini-flash-lite`, `sambanova-local/gemini-flash`, `sambanova-local/gemini-pro`, `sambanova-local/cerebras-llama-70b`, `sambanova-local/mistral-codestral`, `sambanova-local/mistral-small`, `sambanova-local/openrouter-nemotron-550b`, `sambanova-local/openrouter-gemma-31b`, `sambanova-local/github-gpt4o-mini`, `sambanova-local/github-deepseek-r1`, `sambanova-local/samba-instancia-2`, `sambanova-local/samba-instancia-3`) y modelos DeepSeek Direct (`deepseek-chat`, `deepseek-reasoner`).
   3. **Alerta al agotar todos los modelos:** si no queda ningún modelo operativo, **detente** y alerta al usuario para añadir una nueva API gratuita o pedir confirmación explícita antes de usar tokens del agente principal.
-- Revisa siempre `git diff` tras cada ejecución de OpenCode y valida variables indefinidas/compilación (`node --check`, `npx tsc --noEmit --allowJs --checkJs` cuando aplique, `npm run build:app`).
+- Revisa siempre `git diff` tras cada ejecución de DeepSeek Harness y valida variables indefinidas/compilación (`node --check`, `npx tsc --noEmit --allowJs --checkJs` cuando aplique, `npm run build:app`).
 
 ### 4.3 Pipeline SambaNova (`promptfoo`)
 Cuando se solicite el pipeline de `.sambanova-eval/`:
@@ -88,9 +93,9 @@ Cuando se solicite el pipeline de `.sambanova-eval/`:
 
 ---
 
-## 5. Servidores MCP (`.codex/config.toml`) y Skills (`.agents/skills/`)
+## 5. Servidores MCP (`.dsh/mcp.json` + `.dsh/profiles/*/cordis.patch.yml`) y Skills (`.agents/skills/`)
 
-### 5.1 Servidores MCP configurados en `.codex/config.toml`
+### 5.1 Servidores MCP configurados en `.dsh/mcp.json` y `.dsh/profiles/*/cordis.patch.yml`
 - `context7` (`https://mcp.context7.com/mcp`): documentación actualizada de librerías.
 - `railway` (`https://mcp.railway.com`): inspección de proyectos, logs y despliegues en Railway (`lucid-ambition`).
 - `supabase` (`https://mcp.supabase.com/mcp`): tablas, migraciones, SQL y `get_advisors`.
@@ -98,16 +103,13 @@ Cuando se solicite el pipeline de `.sambanova-eval/`:
 - `playwright` (`npx -y @playwright/mcp@latest`): pruebas reales en navegador.
 - `testsprite` (`npx -y @testsprite/testsprite-mcp@latest`): pruebas automatizadas (toma `API_KEY` desde variable de entorno local `API_KEY`, nunca escrita en Git).
 
-**Primer arranque en Codex local:**
-```powershell
-codex mcp login railway
-codex mcp login supabase
-```
-*(Para TestSprite, exporta `$env:API_KEY` en tu sesión local o entorno de usuario Windows sin guardarlo en ningún archivo del repositorio.)*
+**Configuración y autenticación de MCPs en DeepSeek Harness:**
+- Configura las credenciales y autenticación para MCPs mediante `.env`, `.dsh/.credentials.yaml` o ejecutando comandos interactivos de `@deepseek-ai/dsh`.
+- Para TestSprite, exporta `$env:API_KEY` en tu sesión local de PowerShell sin guardarlo en ningún archivo del repositorio.
 
 ### 5.2 Skills reutilizables ya disponibles en `.agents/skills/`
-Codex detecta automáticamente estas skills del repositorio:
-- [`.agents/skills/delegar-opencode/SKILL.md`](.agents/skills/delegar-opencode/SKILL.md)
+DeepSeek Harness detecta automáticamente estas skills del repositorio:
+- [`.agents/skills/delegar-dsh/SKILL.md`](.agents/skills/delegar-dsh/SKILL.md)
 - [`.agents/skills/verificar-y-desplegar/SKILL.md`](.agents/skills/verificar-y-desplegar/SKILL.md)
 - [`.agents/skills/revisar-sonar/SKILL.md`](.agents/skills/revisar-sonar/SKILL.md)
 

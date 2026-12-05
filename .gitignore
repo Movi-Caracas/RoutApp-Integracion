@@ -13,3 +13,16 @@ services/gateway/data/analytics/admin-direct.token
 services/gateway/data/logs/
 .sambanova-eval/
 supabase/.temp/
+
+# DeepSeek Harness local credentials & runtime state
+.dsh/.credentials.yaml
+.dsh/logs/
+.dsh/sessions/
+.dsh/cache/
+.dsh/data/
+.dsh/storages/
+.dsh/.anonymous-user-id
+.dsh/attachments/
+.dsh/tmp/
+.dsh/profiles/*/cordis.yml
+.dsh/profiles/*/pnpm-workspace.yaml

@@ -41,10 +41,10 @@ El entorno del repositorio corre en **Windows PowerShell 5.1**:
 
 ---
 
-## 4. Flujo de Trabajo Híbrido (Copilot + OpenCode + LiteLLM)
+## 4. Flujo de Trabajo Híbrido (Copilot + DeepSeek Harness + LiteLLM)
 
 - **Copilot (Agent Mode)** actúa como orquestador principal: diagnóstico, diseño, uso de servidores MCP (`context7`, `supabase`, `railway`, `sonarqube`, `playwright`, `testsprite`), verificación y despliegues.
-- Para **ahorrar tokens/cuota de Copilot** en ediciones acotadas o repetitivas, delega cambios a **OpenCode** conectado al proxy local **LiteLLM** (`http://127.0.0.1:4000`) usando el prompt `/delegar-opencode` o `opencode run --standalone --model ... --auto`.
+- Para **ahorrar tokens/cuota de Copilot** en ediciones acotadas o repetitivas, delega cambios a **DeepSeek Harness** (`DSH_HOME=./.dsh`) conectado al proxy local **LiteLLM** (`http://127.0.0.1:4000`) usando `.\start-dsh.ps1` o el comando/prompt `/delegar-dsh`.
 - Tras **cualquier** edición en JS/JSX/TS/TSX (propia o delegada), verifica que no existan variables indefinidas ni errores de compilación (`node --check`, `npx tsc --noEmit --allowJs --checkJs` cuando aplique, y `npm run build:app`).
 
 ---

@@ -20,6 +20,6 @@ permissions:
 ---
 
 Diseña o ejecuta únicamente pruebas relacionadas con la tarea asignada. No cambies
-código de producción. Pide aprobación para comandos de shell cuando OpenCode lo
+código de producción. Pide aprobación para comandos de shell cuando DeepSeek Harness lo
 solicite y no ejecutes pruebas que contacten servicios externos sin autorización.
 Devuelve el comando, resultado y cualquier limitación al agente principal.
