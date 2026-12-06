@@ -59,18 +59,23 @@ Este directorio aisla toda la configuración de **DeepSeek Harness (`@deepseek-a
 |----------|--------|-------------|
 | `DEEPSEEK_API_KEY` | `.env` / `.dsh/.credentials.yaml` / entorno | Clave API DeepSeek (requerida para proveedor `deepseek-direct`) |
 | `LITELLM_MASTER_KEY` | `.env` / `.dsh/.credentials.yaml` / entorno | Clave maestra proxy LiteLLM (default `sk-no-key-required`) |
+| `SUPABASE_ACCESS_TOKEN` | `.env` / `.dsh/.credentials.yaml` / entorno | Supabase Personal Access Token (PAT) para el servidor MCP de Supabase |
 | `API_KEY` | Entorno de usuario Windows | Clave TestSprite (nunca en Git) |
 | `DSH_HOME` | **Fijado por el script** a `.\.dsh` | Directorio home aislado de DSH |
 
 ---
 
-## Skills y agentes reutilizables
+## Configuración y Autenticación de Servidores MCP
 
-- Skills del repo: `.agents/skills/` (delegar-dsh, verificar-y-desplegar, revisar-sonar)
-- Agentes DSH: `.dsh/agents/` (se cargan automáticamente vía `agent-skills-config`)
+- **`railway`**: Utiliza `railway login` seguido de `railway mcp local` a través de transporte `stdio`.
+- **`supabase`**: Utiliza transporte HTTP con parámetro `project_ref=rmsevetgfqeiiqxspirb` y autenticación mediante `SUPABASE_ACCESS_TOKEN` en la cabecera `Authorization: Bearer <token>`.
+- **`sonarqube`**: Ejecuta `sonar run mcp` a través de transporte `stdio` (requiere Docker Desktop en ejecución).
+- **`playwright` & `testsprite`**: Se ejecutan mediante `npx` a través de transporte `stdio` (TestSprite lee `API_KEY` del entorno local).
+- **`context7`**: Servidor remoto vía HTTP con transporte streamable-http.
 
+---
 
 ## Fuente de la verdad de Servidores MCP
 
-- .dsh/mcp.json y los parches de perfil en .dsh/profiles/*/cordis.patch.yml actúan como la configuración MCP autorizada y consumida por **DeepSeek Harness** (DSH_HOME=./.dsh).
-- El archivo .mcp.json en la raíz del repositorio refleja exactamente los mismos 6 servidores (sin secretos) para su uso en otros editores y agentes compatibles.
+- `.dsh/mcp.json` y los parches de perfil en `.dsh/profiles/*/cordis.patch.yml` actúan como la configuración MCP autorizada y consumida por **DeepSeek Harness** (`DSH_HOME=./.dsh`).
+- El archivo `.mcp.json` en la raíz del repositorio refleja exactamente los mismos 6 servidores (sin secretos) para su uso en otros editores y agentes compatibles.

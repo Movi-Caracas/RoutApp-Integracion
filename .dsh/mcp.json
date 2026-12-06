@@ -7,12 +7,13 @@
     },
     "supabase": {
       "type": "http",
-      "url": "https://mcp.supabase.com/mcp",
+      "url": "https://mcp.supabase.com/mcp?project_ref=rmsevetgfqeiiqxspirb",
       "tools": ["*"]
     },
     "railway": {
-      "type": "http",
-      "url": "https://mcp.railway.com",
+      "type": "stdio",
+      "command": "railway",
+      "args": ["mcp", "local"],
       "tools": ["*"]
     },
     "sonarqube": {

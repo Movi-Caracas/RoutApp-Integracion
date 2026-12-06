@@ -44,9 +44,11 @@
         enabled: true
       supabase:
         transport: streamable-http
-        url: "https://mcp.supabase.com/mcp"
+        url: "https://mcp.supabase.com/mcp?project_ref=rmsevetgfqeiiqxspirb"
+        headers: !!js "process.env.SUPABASE_ACCESS_TOKEN ? { Authorization: 'Bearer ' + process.env.SUPABASE_ACCESS_TOKEN } : {}"
         enabled: true
       railway:
-        transport: streamable-http
-        url: "https://mcp.railway.com"
+        transport: stdio
+        command: railway
+        args: ["mcp", "local"]
         enabled: true
