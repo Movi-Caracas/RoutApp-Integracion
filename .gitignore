@@ -26,3 +26,4 @@ supabase/.temp/
 .dsh/tmp/
 .dsh/profiles/*/cordis.yml
 .dsh/profiles/*/pnpm-workspace.yaml
+.tmp-esbuild/
