@@ -536,6 +536,7 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
   const liveUnits=liveUnitsProp||(app&&app.liveUnits)||[];
   const liveCenterReq=app&&app.liveCenterReq;
   const trafRef=useRef(null),incM=useRef({});const el=useRef(null),mapRef=useRef(null),liveBusM=useRef({}),routeL=useRef({}),planL=useRef(null),extraL=useRef(null),nearestL=useRef(null);
+  const aerialL=useRef(null);
   const showNetRef=useRef(false),syncNetRef=useRef(()=>{}),trafficOnRef=useRef(false),routeFocusRef=useRef(false);
   useEffect(()=>{
     const map=L.map(el.current,{zoomControl:false,minZoom:11,maxZoom:17,maxBounds:AREA_BOUNDS,maxBoundsViscosity:1,preferCanvas:false}).setView(center||CENTER,zoom||12);
@@ -582,6 +583,7 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
       if(LABELED.includes(k))L.marker(n.ll,{interactive:false,keyboard:false,pane:'nodes',icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="mlabel" style="transform:translate(8px,-6px);letter-spacing:.02em;text-transform:none;color:var(--ink);font-size:10.5px">${n.n.split(' / ')[0]}</div>`})}).addTo(map);
     });
     planL.current=L.layerGroup().addTo(map);
+    aerialL.current=L.layerGroup().addTo(map);
     // capa de tráfico por tramo (se recolorea en cada actualización)
     const rTraffic=L.canvas({pane:'traffic',padding:0.3});const trafL=L.layerGroup();const segs=[];
     busRoutes().forEach(r=>{for(let k=0;k<r.samp.length-1;k+=2){const k2=Math.min(r.samp.length-1,k+2);const pts=[];for(let q=k;q<=k2;q++)pts.push(r.samp[q].ll);const pl=L.polyline(pts,{renderer:rTraffic,weight:4,opacity:.95,interactive:false,lineCap:'round',color:'#3B9EFF'});pl.addTo(trafL);segs.push({pl,r,k:Math.min(k+1,r.samp.length-1)});}});
@@ -598,8 +600,40 @@ function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extra
     syncNetRef.current=()=>{const minimal = !(showNetRef.current || routeFocusRef.current);Object.entries(routeL.current).forEach(([id,{casing,line}])=>{const isBus = !(RM[id] && RM[id].metro);if(isBus){line.setStyle({opacity:minimal?0.08:0.95});casing.setStyle({opacity:minimal?0.05:1});}});syncPar();};syncNetRef.current();
     mapRef.current=map;syncStreets();
     const ro=new ResizeObserver(()=>map.invalidateSize());ro.observe(el.current);
-    return()=>{incM.current={};trafRef.current=null;showNetRef.current=false;routeFocusRef.current=false;trafficOnRef.current=false;syncNetRef.current=()=>{};ro.disconnect();mo.disconnect();if(mq&&mq.removeEventListener)mq.removeEventListener('change',restyle);map.remove();mapRef.current=null;liveBusM.current={};};
+    return()=>{incM.current={};trafRef.current=null;showNetRef.current=false;routeFocusRef.current=false;trafficOnRef.current=false;syncNetRef.current=()=>{};ro.disconnect();mo.disconnect();if(mq&&mq.removeEventListener)mq.removeEventListener('change',restyle);map.remove();mapRef.current=null;liveBusM.current={};aerialL.current=null;};
   },[]);
+  // capa de teleférico / MetroCable / Cabletrén (catálogo Supabase o consolidado local, sin fetch nuevo)
+  useEffect(()=>{
+    const map=mapRef.current;const g=aerialL.current;if(!map||!g)return;
+    g.clearLayers();
+    const src=[...((app&&app.postgisRoutes)||[]),...((app&&app.consolidatedRoutes)||[])];
+    const seen=new Set();
+    src.forEach(r=>{
+      if(!r)return;
+      const code=r.route_code||r.id;if(!code||seen.has(code))return;
+      const mode=(r.metadata&&r.metadata.mode)||r.modo||'';
+      if(mode!=='aerialway'&&mode!=='light_rail')return;
+      const lines=geojsonToLatLngLines(r.geojson);
+      if(!lines.length)return;
+      seen.add(code);
+      const color='#8B5CF6';
+      const modeLabel=mode==='aerialway'?'Teleférico / MetroCable':'Cabletrén';
+      const operadora=(r.metadata&&r.metadata.operator)||r.operadora||'';
+      const tip=`<b>${r.name||code}</b><br>${modeLabel} · ${code}${operadora?' · '+operadora:''}`;
+      lines.forEach(pts=>{
+        if(!pts||pts.length<2)return;
+        L.polyline(pts,{pane:'routes',color:'#FFFFFF',weight:9,opacity:.85,interactive:false,lineCap:'round'}).addTo(g);
+        L.polyline(pts,{pane:'routes',color,weight:5,opacity:1,dashArray:'7 8',lineCap:'round'}).bindTooltip(tip,{sticky:true,className:'stopname'}).addTo(g);
+      });
+      (Array.isArray(r.stops)?r.stops:[]).forEach(s=>{
+        const lat=Number(s&&s.lat),lng=Number(s&&s.lng);
+        if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
+        L.circleMarker([lat,lng],{pane:'nodes',radius:4.5,weight:2.5,color:'#FFFFFF',fillColor:color,fillOpacity:1,className:'node metro'})
+          .bindTooltip(`${s.nombre||'Estación'} · ${modeLabel}`,{className:'stopname',direction:'top',offset:[0,-6]}).addTo(g);
+      });
+    });
+    if(!map.hasLayer(g))g.addTo(map);
+  },[app&&app.postgisRoutes,app&&app.consolidatedRoutes]);
   // tráfico e incidentes (sin buses ni trenes simulados)
   useEffect(()=>{const map=mapRef.current;if(!map)return;
     if(trafRef.current)trafRef.current.segs.forEach(sg=>{const cc=sg.r.cong?sg.r.cong[sg.k]:0.3;const col=congColor(cc);if(sg.col!==col){sg.pl.setStyle({color:col});sg.col=col;}});
