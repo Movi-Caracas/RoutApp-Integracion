@@ -6,7 +6,7 @@ import QrHidValidator from './components/QrHidValidator.jsx';
 import DriverSingleTabView from './components/DriverSingleTabView.jsx';
 import TripPlannerPanel from './components/TripPlannerPanel.jsx';
 import CameraQrScanner from './components/CameraQrScanner.jsx';
-import { useLiveGps, fetchGeocode, fetchConsolidatedRoutes, fetchConsolidatedRouteDetail, fetchNearestRoutes, geojsonToLatLngLines, useUnifiedRouteSearch, normSearch } from '../../shared/geo';
+import { useLiveGps, fetchGeocode, fetchConsolidatedRoutes, fetchConsolidatedRouteDetail, fetchNearestRoutes, geojsonToLatLngLines, useUnifiedRouteSearch, normSearch, UnifiedCaracasMap } from '../../shared/geo';
 import { LauraParadaExperience, AiAuroraBlob } from '../../shared/laura';
 import { speakLauraText } from '../../shared/laura/lauraClient';
 import { resolveSpeechLang } from '../../shared/laura/useLauraAssistant';
@@ -531,373 +531,176 @@ function fmtWalkDist(m){
 
 
 function MapView({buses,plan,height=280,focusBus,kitId:kitProp,routeFilter,extraGeoRoute,nearestMatch,pickedLocation,onPick,meBus,center,zoom,privateMode,onMapClick,pin,liveUnits:liveUnitsProp,userLocation}){
-  const clickRef=useRef(null);clickRef.current=onMapClick;const pinRef=useRef(null);const userLocM=useRef(null);
-  const app=useApp();const kitId=kitProp||(app&&app.kitId);
-  const liveUnits=liveUnitsProp||(app&&app.liveUnits)||[];
-  const liveCenterReq=app&&app.liveCenterReq;
-  const trafRef=useRef(null),incM=useRef({});const el=useRef(null),mapRef=useRef(null),liveBusM=useRef({}),routeL=useRef({}),planL=useRef(null),extraL=useRef(null),nearestL=useRef(null);
-  const aerialL=useRef(null);
-  const showNetRef=useRef(false),syncNetRef=useRef(()=>{}),trafficOnRef=useRef(false),routeFocusRef=useRef(false);
-  useEffect(()=>{
-    const map=L.map(el.current,{zoomControl:false,minZoom:11,maxZoom:17,maxBounds:AREA_BOUNDS,maxBoundsViscosity:1,preferCanvas:false}).setView(center||CENTER,zoom||12);
-    map.on('click',e=>{clickRef.current&&clickRef.current([e.latlng.lat,e.latlng.lng]);});
-    L.control.zoom({position:'bottomright'}).addTo(map);
-    map.attributionControl.setPrefix(false);map.attributionControl.addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> (ODbL) · rutas OSRM');
-    map.createPane('base');map.getPane('base').style.zIndex=250;
-    map.createPane('streets');map.getPane('streets').style.zIndex=290;
-    map.createPane('roads');map.getPane('roads').style.zIndex=300;
-    map.createPane('mask');map.getPane('mask').style.zIndex=360;map.getPane('mask').style.pointerEvents='none';
-    map.createPane('traffic');map.getPane('traffic').style.zIndex=425;map.createPane('routes');map.getPane('routes').style.zIndex=420;
-    map.createPane('nodes');map.getPane('nodes').style.zIndex=440;
-    Object.entries(MUNI_GEO).forEach(([k,polys])=>polys.forEach(p=>L.polygon(p,{pane:'base',className:'mz '+MUNI[k].cls,interactive:false}).addTo(map)));
-    AVILA_GEO.forEach(p=>L.polygon(p,{pane:'base',className:'avila',interactive:false}).addTo(map));
-    // máscara: todo lo que queda fuera de los 5 municipios
-    const holes=[];Object.values(MUNI_GEO).forEach(polys=>polys.forEach(p=>holes.push(p[0])));
-    L.polygon([[[-89,-179],[-89,179],[89,179],[89,-179]],...holes],{pane:'mask',className:'mask',interactive:false}).addTo(map);
-    holes.forEach(h=>L.polygon(h,{pane:'mask',className:'mz-edge',fill:false,interactive:false}).addTo(map));
-    const rRoads=L.canvas({pane:'roads',padding:0.3}),rStreets=L.canvas({pane:'streets',padding:0.3});
-    const styled=[];const add=(lyr,role)=>{styled.push([lyr,role]);lyr.setStyle(roadStyle(role));return lyr;};
-    const W={m:[7.5,4.5],p:[6,3.6],s:[4.6,2.8],t:[0,2],w:[0,2.4]};
-    ['m','p','s'].forEach(k=>(ROADS_GEO[k]||[]).forEach(it=>add(L.polyline(it.pts,{renderer:rRoads,interactive:false,weight:W[k][0],lineCap:'round',lineJoin:'round'}),k+'e').addTo(map)));
-    ['w','t','s','p','m'].forEach(k=>(ROADS_GEO[k]||[]).forEach(it=>{const pl=add(L.polyline(it.pts,{renderer:rRoads,interactive:!!it.name,weight:W[k][1],lineCap:'round',lineJoin:'round'}),k);if(it.name)pl.bindTooltip(it.name,{sticky:true,className:'stopname'});pl.addTo(map);}));
-    let streetsL=null;
-    const syncStreets=()=>{const z=map.getZoom();if(z>=14){if(!streetsL)streetsL=L.layerGroup(streetsGeo().map(p=>add(L.polyline(p,{renderer:rStreets,interactive:false,weight:1.6,lineCap:'round'}),'r')));if(!map.hasLayer(streetsL))streetsL.addTo(map);}else if(streetsL&&map.hasLayer(streetsL))map.removeLayer(streetsL);};
-    map.on('zoomend',syncStreets);
-    const mq=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;const restyle=()=>setTimeout(()=>styled.forEach(([l,role])=>l.setStyle(roadStyle(role))),30);
-    if(mq&&mq.addEventListener)mq.addEventListener('change',restyle);const mo=new MutationObserver(restyle);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-    Object.values(MUNI).forEach(m=>L.marker(m.lab,{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="mlabel" style="transform:translate(-50%,-50%)">${m.name}</div>`})}).addTo(map));
-    L.marker([10.536,-66.885],{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:'<div class="mlabel park" style="transform:translate(-50%,-50%)">P.N. Waraira Repano (El Ávila)</div>'})}).addTo(map);
-    L.marker([10.4905,-66.95],{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:'<div class="mlabel park" style="transform:translate(-50%,-50%) rotate(-28deg);color:var(--river)">Río Guaire</div>'})}).addTo(map);
-    ROUTES.forEach(r=>{
-      const casing=L.polyline(r.path,{pane:'routes',className:'rt-case',weight:r.metro?10:8,interactive:false}).addTo(map);
-      const line=L.polyline(r.path,{pane:'routes',color:r.color||'#2563EB',weight:r.metro?6:4.5,opacity:.95,className:'rt '+(r.metro?'metro-rt':'bus-rt'),lineJoin:'round'}).addTo(map);
-      const inner=r.metro?L.polyline(r.path,{pane:'routes',className:'metro-inner',weight:1.6,dashArray:'1 7',interactive:false}).addTo(map):null;
-      line.bindTooltip(`${r.metro?'Metro ':''}${r.code} · ${r.name}`,{sticky:true,className:'stopname'});
-      routeL.current[r.id]={casing,line,inner};
-    });
-    NODE_KEYS.forEach(k=>{const n=NODES[k];const served=routesAt(k).length>0;
-      const m=L.circleMarker(n.ll,{pane:'nodes',radius:n.pilot?7:served?4.5:3.2,weight:n.pilot?3:2,className:'node'+(n.pilot?' pilot':'')+(n.metro||routesAt(k).some(x=>x.metro)?' metro':''),fillOpacity:1});
-      m.bindTooltip(`${n.n}${n.pilot?' · Nodo piloto':''}<br><span style="font-weight:600;color:var(--muted)">${MUNI[n.m].name}</span>`,{className:'stopname',direction:'top',offset:[0,-6],permanent:false});
-      if(onPick)m.on('click',()=>onPick(k));
-      m.addTo(map);
-      if(LABELED.includes(k))L.marker(n.ll,{interactive:false,keyboard:false,pane:'nodes',icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="mlabel" style="transform:translate(8px,-6px);letter-spacing:.02em;text-transform:none;color:var(--ink);font-size:10.5px">${n.n.split(' / ')[0]}</div>`})}).addTo(map);
-    });
-    planL.current=L.layerGroup().addTo(map);
-    aerialL.current=L.layerGroup().addTo(map);
-    // capa de tráfico por tramo (se recolorea en cada actualización)
-    const rTraffic=L.canvas({pane:'traffic',padding:0.3});const trafL=L.layerGroup();const segs=[];
-    busRoutes().forEach(r=>{for(let k=0;k<r.samp.length-1;k+=2){const k2=Math.min(r.samp.length-1,k+2);const pts=[];for(let q=k;q<=k2;q++)pts.push(r.samp[q].ll);const pl=L.polyline(pts,{renderer:rTraffic,weight:4,opacity:.95,interactive:false,lineCap:'round',color:'#3B9EFF'});pl.addTo(trafL);segs.push({pl,r,k:Math.min(k+1,r.samp.length-1)});}});
-    trafRef.current={layer:trafL,segs};
-    const TC=L.Control.extend({onAdd(){const d=L.DomUtil.create('button','traffic-btn');d.type='button';d.innerHTML='<i></i>Tráfico';d.setAttribute('aria-pressed','false');d.title='Mostrar u ocultar el tráfico';L.DomEvent.disableClickPropagation(d);
-      d.onclick=()=>{const on=!map.hasLayer(trafL);trafficOnRef.current=on;if(on)trafL.addTo(map);else map.removeLayer(trafL);d.setAttribute('aria-pressed',String(on));el.current&&el.current.classList.toggle('traffic-on',on);};return d;}});
-    new TC({position:'topleft'}).addTo(map);
-    const NC=L.Control.extend({onAdd(){const d=L.DomUtil.create('button','traffic-btn');d.type='button';d.innerHTML='<i></i>Red';d.setAttribute('aria-pressed','false');d.title='Mostrar toda la red de rutas y paradas';L.DomEvent.disableClickPropagation(d);
-      d.onclick=()=>{showNetRef.current = !showNetRef.current;d.setAttribute('aria-pressed',String(showNetRef.current));syncNetRef.current&&syncNetRef.current();};return d;}});
-    new NC({position:'topleft'}).addTo(map);
-    // paradas con nombre de cada ruta de bus (zoom >= 14 y solo con Red o ruta activa)
-    const parL=L.layerGroup();busRoutes().forEach(r=>r.P.forEach(p=>{if(p.k)return;const pm=L.circleMarker(p.ll,{pane:'nodes',radius:3.2,weight:1.6,className:'parada',fillOpacity:1});pm.bindTooltip(`${p.n}<br><span style="font-weight:600;color:var(--muted)">Parada · ${r.code}</span>`,{className:'stopname',direction:'top',offset:[0,-4]});pm.addTo(parL);}));
-    const syncPar=()=>{const should=(showNetRef.current||routeFocusRef.current)&&map.getZoom()>=14;if(should){if(!map.hasLayer(parL))parL.addTo(map);}else if(map.hasLayer(parL))map.removeLayer(parL);};map.on('zoomend',syncPar);
-    syncNetRef.current=()=>{const minimal = !(showNetRef.current || routeFocusRef.current);Object.entries(routeL.current).forEach(([id,{casing,line}])=>{const isBus = !(RM[id] && RM[id].metro);if(isBus){line.setStyle({opacity:minimal?0.08:0.95});casing.setStyle({opacity:minimal?0.05:1});}});syncPar();};syncNetRef.current();
-    mapRef.current=map;syncStreets();
-    const ro=new ResizeObserver(()=>map.invalidateSize());ro.observe(el.current);
-    return()=>{incM.current={};trafRef.current=null;showNetRef.current=false;routeFocusRef.current=false;trafficOnRef.current=false;syncNetRef.current=()=>{};ro.disconnect();mo.disconnect();if(mq&&mq.removeEventListener)mq.removeEventListener('change',restyle);map.remove();mapRef.current=null;liveBusM.current={};aerialL.current=null;};
-  },[]);
-  // capa de teleférico / MetroCable / Cabletrén (catálogo Supabase o consolidado local, sin fetch nuevo)
-  useEffect(()=>{
-    const map=mapRef.current;const g=aerialL.current;if(!map||!g)return;
-    g.clearLayers();
-    const src=[...((app&&app.postgisRoutes)||[]),...((app&&app.consolidatedRoutes)||[])];
-    const seen=new Set();
-    src.forEach(r=>{
-      if(!r)return;
-      const code=r.route_code||r.id;if(!code||seen.has(code))return;
-      const mode=(r.metadata&&r.metadata.mode)||r.modo||'';
-      if(mode!=='aerialway'&&mode!=='light_rail')return;
-      const lines=geojsonToLatLngLines(r.geojson);
-      if(!lines.length)return;
-      seen.add(code);
-      const color='#8B5CF6';
-      const modeLabel=mode==='aerialway'?'Teleférico / MetroCable':'Cabletrén';
-      const operadora=(r.metadata&&r.metadata.operator)||r.operadora||'';
-      const tip=`<b>${r.name||code}</b><br>${modeLabel} · ${code}${operadora?' · '+operadora:''}`;
-      lines.forEach(pts=>{
-        if(!pts||pts.length<2)return;
-        L.polyline(pts,{pane:'routes',color:'#FFFFFF',weight:9,opacity:.85,interactive:false,lineCap:'round'}).addTo(g);
-        L.polyline(pts,{pane:'routes',color,weight:5,opacity:1,dashArray:'7 8',lineCap:'round'}).bindTooltip(tip,{sticky:true,className:'stopname'}).addTo(g);
-      });
-      (Array.isArray(r.stops)?r.stops:[]).forEach(s=>{
-        const lat=Number(s&&s.lat),lng=Number(s&&s.lng);
-        if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
-        L.circleMarker([lat,lng],{pane:'nodes',radius:4.5,weight:2.5,color:'#FFFFFF',fillColor:color,fillOpacity:1,className:'node metro'})
-          .bindTooltip(`${s.nombre||'Estación'} · ${modeLabel}`,{className:'stopname',direction:'top',offset:[0,-6]}).addTo(g);
-      });
-    });
-    if(!map.hasLayer(g))g.addTo(map);
-  },[app&&app.postgisRoutes,app&&app.consolidatedRoutes]);
-  // tráfico e incidentes (sin buses ni trenes simulados)
-  useEffect(()=>{const map=mapRef.current;if(!map)return;
-    if(trafRef.current)trafRef.current.segs.forEach(sg=>{const cc=sg.r.cong?sg.r.cong[sg.k]:0.3;const col=congColor(cc);if(sg.col!==col){sg.pl.setStyle({color:col});sg.col=col;}});
-    const liveI={};activeIncidents().forEach(inc=>{const key=inc.id+(inc.confirmed===false?'p':'');liveI[key]=1;if(incM.current[key])return;const T=INC_TYPES[inc.type];const tip=`<b>${T.label}</b>${inc.confirmed===false?' · por confirmar':''}<br>${inc.unit?'Unidad '+inc.unit+' · ':''}${inc.place||''}`;const lyr=L.layerGroup();
-      if(!T.wide&&!T.bus&&!T.metro&&inc.confirmed!==false)incRoads(inc).forEach(hh=>L.polyline(hh.pts,{pane:'traffic',color:T.closure?'#DC2626':'#EA580C',weight:7,opacity:.85,dashArray:T.closure?'1 9':null,lineCap:'round'}).bindTooltip(`${hh.name||'Vía'} · ${T.closure?'cerrada':'congestionada'}`,{sticky:true,className:'stopname'}).addTo(lyr));
-      if(T.wide)L.circle(inc.ll,{radius:inc.radius*1000,pane:'base',className:'rain-zone',interactive:false}).addTo(lyr);
-      L.marker(inc.ll,{zIndexOffset:2500,keyboard:false,icon:L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:`<div class="incm${inc.confirmed===false?' pending':''}" style="--ic:${T.color}">${inc.confirmed===false?'?':'!'}</div>`})}).bindTooltip(tip,{className:'stopname',direction:'top',offset:[0,-12]}).addTo(lyr);
-      lyr.addTo(map);incM.current[key]=lyr;});
-    Object.keys(incM.current).forEach(id=>{if(!liveI[id]){map.removeLayer(incM.current[id]);delete incM.current[id];}});
-  },[buses,kitId,focusBus,meBus]);
-  // capa dedicada de unidades GPS reales (GET /api/gps/live)
-  useEffect(()=>{const map=mapRef.current;if(!map)return;
-    const seen={};
-    (liveUnits||[]).forEach(u=>{
-      const lat=Number(u&&u.lat),lon=Number(u&&u.lon);
-      if(!u||!u.unit_id||!Number.isFinite(lat)||!Number.isFinite(lon))return;
-      seen[u.unit_id]=1;
-      const stale=!!u.stale;
-      const speedKmh=Number.isFinite(Number(u.speed_kmh))?Math.round(Number(u.speed_kmh)):0;
-      const accTxt=u.accuracy_m!=null&&Number.isFinite(Number(u.accuracy_m))?`±${Math.round(Number(u.accuracy_m))} m`:'±— m';
-      const occTxt=u.occupancy_aboard!=null?`${u.occupancy_aboard}/${u.occupancy_capacity||32} pax`:`—/${u.occupancy_capacity||32} pax`;
-      const ageSec=Number.isFinite(Number(u.age_sec))?Math.max(0,Math.round(Number(u.age_sec))):0;
-      const srcLab=u.src==='ble_bus_gps'?'BUS_GPS BLE':(u.src||'GPS real');
-      const badgeColor=stale?'#D97706':'#059669';
-      const ringColor=stale?'rgba(217,119,6,.35)':'rgba(16,185,129,.42)';
-      const iconKey=`${u.unit_id}|${stale?'S':'A'}`;
-      const makeIcon=()=>L.divIcon({
-        className:'',
-        iconSize:[34,34],
-        iconAnchor:[17,17],
-        html:`<div style="position:relative;width:34px;height:34px;display:grid;place-items:center;"><span style="position:absolute;inset:-6px;border-radius:9999px;background:${ringColor};animation:moviLivePulse 1.8s ease-out infinite;"></span><span style="position:relative;z-index:2;width:30px;height:30px;border-radius:9999px;background:${badgeColor};border:3px solid #2563EB;color:#fff;display:grid;place-items:center;box-shadow:0 3px 12px rgba(0,0,0,.35);">${BUS_SVG}</span><span style="position:absolute;top:-22px;left:50%;transform:translateX(-50%);white-space:nowrap;background:${badgeColor};color:#fff;font-weight:800;font-size:10px;padding:2px 7px;border-radius:9999px;border:1.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.28);letter-spacing:.02em;">${stale?'SIN SEÑAL':'EN VIVO'} · ${u.unit_id}</span></div>`
-      });
-      let m=liveBusM.current[u.unit_id];
-      if(!m){
-        m=L.marker([lat,lon],{icon:makeIcon(),zIndexOffset:3500,keyboard:false});
-        m._lk=iconKey;
-        m.bindTooltip('',{className:'stopname',direction:'top',offset:[0,-24]});
-        m.addTo(map);
-        liveBusM.current[u.unit_id]=m;
-      } else {
-        m.setLatLng([lat,lon]);
-        if(m._lk!==iconKey){m.setIcon(makeIcon());m._lk=iconKey;m.setZIndexOffset(3500);}
-      }
-      m.setTooltipContent(`<b>EN VIVO · ${u.unit_id}</b>${u.route_name?' · '+u.route_name:''}<br>${speedKmh} km/h · precisión ${accTxt} · aforo ${occTxt}<br><span style="font-weight:600;color:var(--muted)">${srcLab} · hace ${ageSec}s</span>`);
-    });
-    Object.keys(liveBusM.current).forEach(id=>{if(!seen[id]){map.removeLayer(liveBusM.current[id]);delete liveBusM.current[id];}});
-  },[liveUnits]);
-  const primaryLive=useMemo(()=>(liveUnits||[]).find(u=>u.unit_id==='U-01')||(liveUnits||[])[0]||null,[liveUnits]);
-  const centerOnLive=useCallback(()=>{
-    const map=mapRef.current;
-    if(!map||!primaryLive)return;
-    const lat=Number(primaryLive.lat),lon=Number(primaryLive.lon);
-    if(Number.isFinite(lat)&&Number.isFinite(lon))map.setView([lat,lon],16,{animate:true});
-  },[primaryLive]);
-  useEffect(()=>{const map=mapRef.current;if(!map)return;
-    if(userLocM.current){map.removeLayer(userLocM.current);userLocM.current=null;}
-    if(userLocation&&Number.isFinite(Number(userLocation.lat))&&Number.isFinite(Number(userLocation.lng))){
-      const ll=[Number(userLocation.lat),Number(userLocation.lng)];
-      const mk=L.marker(ll,{
-        zIndexOffset:3300,
-        keyboard:false,
-        icon:L.divIcon({
-          className:'',
-          iconSize:[28,28],
-          iconAnchor:[14,14],
-          html:`<div style="position:relative;width:28px;height:28px;display:grid;place-items:center;"><span style="position:absolute;inset:-6px;border-radius:9999px;background:rgba(37,99,235,.35);animation:moviLivePulse 1.8s ease-out infinite;"></span><span style="position:relative;z-index:2;width:18px;height:18px;border-radius:9999px;background:#2563EB;border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);"></span></div>`
-        })
-      });
-      mk.bindTooltip('Tu ubicación actual',{className:'stopname',direction:'top',offset:[0,-14]});
-      mk.addTo(map);
-      userLocM.current=mk;
-    }
-    return()=>{if(userLocM.current&&mapRef.current){mapRef.current.removeLayer(userLocM.current);userLocM.current=null;}};
-  },[userLocation]);
-  useEffect(()=>{el.current&&el.current.classList.toggle('private-mode',!!privateMode);},[privateMode]);
-  useEffect(()=>{const map=mapRef.current;if(!map)return;if(pinRef.current){map.removeLayer(pinRef.current);pinRef.current=null;}if(pin){const mk=L.marker(pin,{zIndexOffset:3200,icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,26],html:'<div class="pin d"></div>'})});if(pickedLocation&&pickedLocation.label)mk.bindTooltip(`<b>Destino:</b> ${pickedLocation.label}`,{className:'stopname',direction:'top',offset:[0,-24]});mk.addTo(map);pinRef.current=mk;}},[pin&&pin[0],pin&&pin[1],pickedLocation&&pickedLocation.label]);
-  // filtro de ruta
-  useEffect(()=>{
-    const hasFocus=!!(routeFilter||extraGeoRoute||nearestMatch||plan);
-    routeFocusRef.current=hasFocus;
-    Object.entries(routeL.current).forEach(([id,{casing,line,inner}])=>{
-      const show=!hasFocus||(routeFilter===id)||(extraGeoRoute&&extraGeoRoute.route_code===id)||(plan&&plan.rides.some(l=>l.route===id));
-      const map=mapRef.current;
-      if(!map)return;
-      if(show){
-        if(!map.hasLayer(casing)) casing.addTo(map);
-        if(!map.hasLayer(line)) line.addTo(map);
-        if(inner&&!map.hasLayer(inner)) inner.addTo(map);
-      }else{
-        if(map.hasLayer(casing)) map.removeLayer(casing);
-        if(map.hasLayer(line)) map.removeLayer(line);
-        if(inner&&map.hasLayer(inner)) map.removeLayer(inner);
-      }
-    });
-    if(trafRef.current?.layer){
-      const map=mapRef.current;
-      if(map){
-        const trafOn=map.hasLayer(trafRef.current.layer);
-        if(hasFocus&&trafOn) map.removeLayer(trafRef.current.layer);
-        else if(!hasFocus&&trafficOnRef.current&&!trafOn) trafRef.current.layer.addTo(map);
+  const app = useApp();
+  const { liveUnits: appLiveUnits, consolidatedRoutes, liveCenterReq, incV } = app || {};
+  const liveUnits = liveUnitsProp || appLiveUnits || [];
+  const kitId = kitProp || (app && app.kitId);
+
+  const [theme, setTheme] = useState(() => {
+    const a = document.documentElement.getAttribute('data-theme');
+    if (a) return a;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
+
+  useEffect(() => {
+    const updateTheme = () => {
+      const a = document.documentElement.getAttribute('data-theme');
+      if (a) setTheme(a);
+      else setTheme(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    };
+    updateTheme();
+    const mo = new MutationObserver(updateTheme);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    const mqListener = () => updateTheme();
+    if (mq && mq.addEventListener) mq.addEventListener('change', mqListener);
+    return () => {
+      mo.disconnect();
+      if (mq && mq.removeEventListener) mq.removeEventListener('change', mqListener);
+    };
+  }, []);
+
+  const [viewCenter, setViewCenter] = useState(center || CENTER);
+  const [viewZoom, setViewZoom] = useState(zoom || 12);
+
+  useEffect(() => {
+    if (center) setViewCenter(center);
+  }, [center]);
+
+  useEffect(() => {
+    if (zoom) setViewZoom(zoom);
+  }, [zoom]);
+
+  const primaryLive = useMemo(() => (liveUnits || []).find(u => u.unit_id === 'U-01') || (liveUnits || [])[0] || null, [liveUnits]);
+
+  useEffect(() => {
+    if (liveCenterReq && primaryLive) {
+      const lat = Number(primaryLive.lat), lon = Number(primaryLive.lon);
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        setViewCenter([lat, lon]);
+        setViewZoom(16);
       }
     }
-    if(syncNetRef.current)syncNetRef.current();
-    if(routeFilter&&mapRef.current&&!plan&&!nearestMatch&&RM[routeFilter]){mapRef.current.fitBounds(L.latLngBounds(RM[routeFilter].path),{padding:[30,30]});}
-  },[routeFilter,extraGeoRoute,nearestMatch,plan]);
-  // ruta GeoJSON consolidada o PostGIS (soporta LineString y MultiLineString + paradas reales)
-  useEffect(()=>{const map=mapRef.current;if(!map)return;if(extraL.current){map.removeLayer(extraL.current);extraL.current=null;}
-    if(!extraGeoRoute||!extraGeoRoute.geojson)return;
-    const lines=geojsonToLatLngLines(extraGeoRoute.geojson);
-    if(!lines.length)return;
-    const color=extraGeoRoute.color||(extraGeoRoute.metadata&&extraGeoRoute.metadata.color)||'#2563EB';
-    const g=L.layerGroup().addTo(map);
-    const allPts=[];
-    lines.forEach(pts=>{
-      allPts.push(...pts);
-      L.polyline(pts,{pane:'routes',className:'rt-case',weight:11,interactive:false}).addTo(g);
-      L.polyline(pts,{pane:'routes',color,weight:6.5,opacity:1,lineCap:'round'}).bindTooltip(`${extraGeoRoute.ref||extraGeoRoute.route_code} · ${extraGeoRoute.name}`,{sticky:true,className:'stopname'}).addTo(g);
-    });
-    if(Array.isArray(extraGeoRoute.stops)&&extraGeoRoute.stops.length){
-      extraGeoRoute.stops.forEach((s,idx)=>{
-        const isEnd=idx===0||idx===extraGeoRoute.stops.length-1;
-        L.circleMarker([s.lat,s.lng],{pane:'nodes',radius:isEnd?6.5:4,weight:2.5,color:'#fff',fillColor:color,fillOpacity:1})
-          .bindTooltip(`${s.nombre}<br><span style="font-weight:600;color:var(--muted)">Parada · ${extraGeoRoute.operadora||extraGeoRoute.route_code}</span>`,{className:'stopname',direction:'top',offset:[0,-5]})
-          .addTo(g);
+  }, [liveCenterReq, primaryLive]);
+
+  const centerOnLive = useCallback(() => {
+    if (!primaryLive) return;
+    const lat = Number(primaryLive.lat), lon = Number(primaryLive.lon);
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      setViewCenter([lat, lon]);
+      setViewZoom(16);
+    }
+  }, [primaryLive]);
+
+  const mapPlan = useMemo(() => {
+    if (!plan || !plan.legs) return undefined;
+    return {
+      legs: plan.legs.map(leg => {
+        if (leg.type === 'ride') {
+          const r = RM[leg.route];
+          const pts = r ? pathSlice(r, leg.i, leg.j) : [];
+          return { type: 'ride', pts, color: r?.color || '#2563EB' };
+        } else {
+          const a = NODES[leg.from]?.ll;
+          const b = NODES[leg.to]?.ll;
+          return { type: 'walk', pts: (a && b) ? [a, b] : [] };
+        }
+      })
+    };
+  }, [plan]);
+
+  const mapIncidents = useMemo(() => {
+    const rawInc = typeof activeIncidents === 'function' ? activeIncidents() : [];
+    return rawInc
+      .filter(inc => {
+        if (!privateMode) return true;
+        const T = INC_TYPES[inc.type] || {};
+        return !(T.bus || T.metro);
+      })
+      .map(inc => {
+        const T = INC_TYPES[inc.type] || { label: inc.type, color: '#f97316' };
+        return {
+          id: inc.id,
+          type: inc.type,
+          lat: inc.ll[0],
+          lng: inc.ll[1],
+          title: `${T.label || inc.type}${inc.place ? ' · ' + inc.place : ''}`,
+          confirmed: inc.confirmed
+        };
       });
-    }else if(allPts.length){
-      [allPts[0],allPts[allPts.length-1]].forEach(p=>L.circleMarker(p,{pane:'nodes',radius:7,weight:3,color:'#fff',fillColor:color,fillOpacity:1}).addTo(g));
+  }, [incV, privateMode]);
+
+  const parsedUserLocation = useMemo(() => {
+    if (!userLocation) return null;
+    if (Array.isArray(userLocation) && userLocation.length >= 2) {
+      return [Number(userLocation[0]), Number(userLocation[1])];
     }
-    extraL.current=g;
-    if(!plan&&!nearestMatch&&allPts.length)map.fitBounds(L.latLngBounds(allPts),{padding:[36,36]});
-    return()=>{if(extraL.current&&mapRef.current){mapRef.current.removeLayer(extraL.current);extraL.current=null;}};
-  },[extraGeoRoute,nearestMatch,plan]);
-  // capa de ruta más cercana + parada más cercana + tramo a pie (cualquier punto de Caracas)
-  useEffect(()=>{const map=mapRef.current;if(!map)return;if(nearestL.current){map.removeLayer(nearestL.current);nearestL.current=null;}
-    if(!nearestMatch)return;
-    const g=L.layerGroup().addTo(map);
-    const color=nearestMatch.color||'#2563EB';
-    const focusPts=[];
-    if(pickedLocation&&Number.isFinite(pickedLocation.lat)&&Number.isFinite(pickedLocation.lng)){
-      focusPts.push([pickedLocation.lat,pickedLocation.lng]);
+    if (userLocation.lat != null && userLocation.lng != null) {
+      return [Number(userLocation.lat), Number(userLocation.lng)];
     }
-    const seg=nearestMatch.segment;
-    if(seg&&Array.isArray(seg.coords)&&seg.coords.length>=2){
-      seg.coords.forEach(pt=>focusPts.push(pt));
-      L.polyline(seg.coords,{pane:'routes',className:'rt-case',weight:11,interactive:false}).addTo(g);
-      L.polyline(seg.coords,{pane:'routes',color,weight:6.5,opacity:0.95,lineCap:'round'}).bindTooltip(`${nearestMatch.ref||nearestMatch.route_code} · ${nearestMatch.name}`,{sticky:true,className:'stopname'}).addTo(g);
-      const segStops=seg.stops||[];
-      segStops.forEach((s,idx)=>{
-        const isFirst=idx===0;
-        const isLast=idx===segStops.length-1;
-        const tooltipText=isFirst?`SUBES AQUÍ · ${s.nombre}`:(isLast?`BAJAS AQUÍ · ${s.nombre}`:`Parada #${idx+1} · ${s.nombre}`);
-        L.circleMarker([s.lat,s.lng],{pane:'nodes',radius:isFirst||isLast?6:4,weight:2,color:'#fff',fillColor:color,fillOpacity:1})
-          .bindTooltip(tooltipText,{className:'stopname',direction:'top',offset:[0,-4]})
-          .addTo(g);
-      });
-    }else{
-      const lines=geojsonToLatLngLines(nearestMatch.geojson);
-      lines.forEach(pts=>{
-        focusPts.push(...pts);
-        L.polyline(pts,{pane:'routes',className:'rt-case',weight:11,interactive:false}).addTo(g);
-        L.polyline(pts,{pane:'routes',color,weight:6,opacity:0.95,lineCap:'round'}).bindTooltip(`${nearestMatch.ref||nearestMatch.route_code} · ${nearestMatch.name}`,{sticky:true,className:'stopname'}).addTo(g);
-      });
-      (nearestMatch.stops||[]).forEach(s=>{
-        focusPts.push([s.lat,s.lng]);
-        L.circleMarker([s.lat,s.lng],{pane:'nodes',radius:3.6,weight:1.8,color:'#fff',fillColor:color,fillOpacity:0.95})
-          .bindTooltip(s.nombre,{className:'stopname',direction:'top',offset:[0,-4]})
-          .addTo(g);
-      });
+    return null;
+  }, [userLocation]);
+
+  const parsedPin = useMemo(() => {
+    if (!pin) return null;
+    if (Array.isArray(pin) && pin.length >= 2) {
+      return [Number(pin[0]), Number(pin[1])];
     }
-    const board=nearestMatch.boarding;
-    if(board&&board.stop){
-      const bs=board.stop;
-      if(Number.isFinite(bs.lat)&&Number.isFinite(bs.lng)){
-        focusPts.push([bs.lat,bs.lng]);
-        L.marker([bs.lat,bs.lng],{
-          zIndexOffset:3120,
-          keyboard:false,
-          icon:L.divIcon({
-            className:'',
-            iconSize:[26,26],
-            iconAnchor:[13,13],
-            html:`<div style="position:relative;width:26px;height:26px;border-radius:9999px;background:#059669;border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);display:grid;place-items:center;color:#fff;font-weight:900;font-size:11px;">✓</div>`
-          })
-        }).bindTooltip(`SUBES AQUÍ · ${bs.nombre}`,{className:'stopname',direction:'top',offset:[0,-14],permanent:true}).addTo(g);
-      }
-      const wlBoard=board.walk_leg;
-      if(wlBoard&&wlBoard.needed&&Array.isArray(wlBoard.points)&&wlBoard.points.length>=2){
-        wlBoard.points.forEach(p=>focusPts.push(p));
-        L.polyline(wlBoard.points,{pane:'routes',color:'#fff',weight:8,opacity:0.85,interactive:false,lineCap:'round'}).addTo(g);
-        L.polyline(wlBoard.points,{pane:'routes',color:'#EA580C',weight:4.5,opacity:1,dashArray:'7 9',lineCap:'round'})
-          .bindTooltip(`Tramo origen a abordaje: ${fmtWalkDist(wlBoard.distance_m)} · ~${wlBoard.duration_min} min`,{sticky:true,className:'stopname'})
-          .addTo(g);
-      }
-    }
-    const ns=nearestMatch.nearest_stop;
-    if(ns&&Number.isFinite(ns.lat)&&Number.isFinite(ns.lng)){
-      focusPts.push([ns.lat,ns.lng]);
-      L.marker([ns.lat,ns.lng],{
-        zIndexOffset:3100,
-        keyboard:false,
-        icon:L.divIcon({
-          className:'',
-          iconSize:[26,26],
-          iconAnchor:[13,13],
-          html:`<div style="position:relative;width:26px;height:26px;border-radius:9999px;background:${color};border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);display:grid;place-items:center;color:#fff;font-weight:900;font-size:11px;">P</div>`
-        })
-      }).bindTooltip(`BAJAS AQUÍ · ${ns.nombre}`,{className:'stopname',direction:'top',offset:[0,-14],permanent:true}).addTo(g);
-    }
-    const wl=nearestMatch.walk_leg;
-    if(wl&&wl.needed&&Array.isArray(wl.points)&&wl.points.length>=2){
-      wl.points.forEach(p=>focusPts.push(p));
-      L.polyline(wl.points,{pane:'routes',color:'#fff',weight:8,opacity:0.85,interactive:false,lineCap:'round'}).addTo(g);
-      L.polyline(wl.points,{pane:'routes',color:'#EA580C',weight:4.5,opacity:1,dashArray:'7 9',lineCap:'round'})
-        .bindTooltip(`Tramo a pie: ${fmtWalkDist(wl.distance_m)} · ~${wl.duration_min} min caminando`,{sticky:true,className:'stopname'})
-        .addTo(g);
-      const mid=wl.points[Math.floor(wl.points.length/2)];
-      L.marker(mid,{
-        zIndexOffset:3150,
-        interactive:false,
-        keyboard:false,
-        icon:L.divIcon({
-          className:'routapp-walk-pill',
-          iconSize:null,
-          html:`<span style="display:inline-block;width:max-content;transform:translate(-50%,-50%);white-space:nowrap;background:#C2410C;color:#FFFFFF;font-weight:800;font-size:11.5px;line-height:1.2;padding:4px 10px;border-radius:9999px;border:2px solid #FFFFFF;box-shadow:0 3px 10px rgba(0,0,0,.35);">🚶 ${fmtWalkDist(wl.distance_m)} · ~${wl.duration_min} min a pie</span>`
-        })
-      }).addTo(g);
-    }
-    nearestL.current=g;
-    if(focusPts.length>=2){
-      map.fitBounds(L.latLngBounds(focusPts),{padding:[56,56],maxZoom:16});
-    }
-    return()=>{if(nearestL.current&&mapRef.current){mapRef.current.removeLayer(nearestL.current);nearestL.current=null;}};
-  },[nearestMatch,pickedLocation,userLocation]);
-  // plan
-  useEffect(()=>{const map=mapRef.current;if(!map)return;const g=planL.current;g.clearLayers();if(!plan)return;
-    const all=[];
-    plan.legs.forEach(l=>{
-      if(l.type==='ride'){const r=RM[l.route];const pts=pathSlice(r,l.i,l.j);all.push(...pts);
-        L.polyline(pts,{pane:'routes',className:'rt-case',weight:13,interactive:false}).addTo(g);
-        L.polyline(pts,{pane:'routes',color:r.color||'#2563EB',weight:8,opacity:1,interactive:false,lineCap:'round'}).addTo(g);
-        L.circleMarker(r.pts[l.i],{pane:'nodes',radius:7,weight:3,className:'node pilot',fillOpacity:1}).addTo(g);}
-      else{const a=NODES[l.from].ll,b=NODES[l.to].ll;all.push(a,b);L.polyline([a,b],{pane:'routes',className:'walk',weight:3.5,dashArray:'2 8',lineCap:'round',interactive:false}).addTo(g);}
-    });
-    const first=plan.legs[0],last=plan.legs[plan.legs.length-1];
-    const o=NODES[first.from].ll,d=NODES[last.to].ll;
-    L.marker(o,{icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,26],html:'<div class="pin o"></div>'}),zIndexOffset:2000}).addTo(g);
-    L.marker(d,{icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,26],html:'<div class="pin d"></div>'}),zIndexOffset:2000}).addTo(g);
-    map.fitBounds(L.latLngBounds([...all,o,d]),{padding:[34,34],maxZoom:14});
-  },[plan]);
-  return (<div className="mapbox" style={{height}}>
-    <style>{`@keyframes moviLivePulse{0%{transform:scale(.85);opacity:.85;}70%{transform:scale(1.55);opacity:0;}100%{transform:scale(1.55);opacity:0;}}`}</style>
-    <div ref={el} style={{position:'absolute',inset:0}}/>
-    <div style={{position:'absolute',top:8,right:8,zIndex:800,display:'flex',flexWrap:'wrap',gap:6,justifyContent:'flex-end',maxWidth:'calc(100% - 104px)',pointerEvents:'none'}}>
-      <span className={'chip '+(primaryLive?(primaryLive.stale?'soft-warn':'soft-ok'):'bg-card border border-line text-muted')} style={{pointerEvents:'auto',boxShadow:'0 2px 8px rgba(0,0,0,.15)',fontSize:11}}>
-        <Ic n="Radio" s={12}/>
-        {primaryLive
-          ?`GPS en vivo: ${primaryLive.unit_id} ${primaryLive.stale?'sin señal reciente':'activa'} (hace ${Math.max(0,Math.round(primaryLive.age_sec||0))}s)`
-          :'Esperando señal GPS de unidad…'}
-      </span>
-      {primaryLive&&<button type="button" onClick={centerOnLive} className="chip text-white" style={{pointerEvents:'auto',background:'#059669',boxShadow:'0 2px 8px rgba(0,0,0,.18)',fontSize:11,cursor:'pointer'}}>
-        <Ic n="Crosshair" s={12}/>Centrar en unidad en vivo ({primaryLive.unit_id})
-      </button>}
+    return null;
+  }, [pin]);
+
+  const consultedRoute = extraGeoRoute || nearestMatch || null;
+  const selectedRouteCodes = routeFilter ? [routeFilter] : undefined;
+  const unifiedOnPick = onMapClick ? (latlng) => onMapClick(latlng) : undefined;
+  const customMarkers = onPick ? LABELED.map(k => {
+    const n = NODES[k];
+    if (!n || !n.ll) return null;
+    return {
+      id: k,
+      lat: n.ll[0],
+      lng: n.ll[1],
+      label: n.n.split(' / ')[0],
+      radius: 5,
+      color: '#1d4ed8',
+      onClick: () => onPick(k)
+    };
+  }).filter(Boolean) : undefined;
+
+  return (
+    <div className="mapbox" style={{ height, position: 'relative' }}>
+      <style>{`@keyframes moviLivePulse{0%{transform:scale(.85);opacity:.85;}70%{transform:scale(1.55);opacity:0;}100%{transform:scale(1.55);opacity:0;}}`}</style>
+      <UnifiedCaracasMap
+        surface="mobility"
+        height="100%"
+        theme={theme}
+        center={viewCenter}
+        zoom={viewZoom}
+        plan={mapPlan}
+        incidents={mapIncidents}
+        liveUnits={liveUnits}
+        consolidatedRoutes={consolidatedRoutes}
+        userLocation={parsedUserLocation}
+        pin={parsedPin}
+        consultedRoute={consultedRoute}
+        selectedRouteCodes={selectedRouteCodes}
+        onPick={unifiedOnPick}
+        customMarkers={customMarkers}
+      />
+      <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 1005, display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end', maxWidth: 'calc(100% - 104px)', pointerEvents: 'none' }}>
+        {primaryLive && (
+          <span className={'chip ' + (primaryLive.stale ? 'soft-warn' : 'soft-ok')} style={{ pointerEvents: 'auto', boxShadow: '0 2px 8px rgba(0,0,0,.15)', fontSize: 11 }}>
+            <Ic n="Radio" s={12} />
+            {`GPS en vivo: ${primaryLive.unit_id} ${primaryLive.stale ? 'sin señal reciente' : 'activa'} (hace ${Math.max(0, Math.round(primaryLive.age_sec || 0))}s)`}
+          </span>
+        )}
+        {primaryLive && (
+          <button type="button" onClick={centerOnLive} className="chip text-white" style={{ pointerEvents: 'auto', background: '#059669', boxShadow: '0 2px 8px rgba(0,0,0,.18)', fontSize: 11, cursor: 'pointer' }}>
+            <Ic n="Crosshair" s={12} />Centrar en unidad en vivo ({primaryLive.unit_id})
+          </button>
+        )}
+      </div>
     </div>
-  </div>);
+  );
 }
 
 // ---------------- Encabezado ----------------

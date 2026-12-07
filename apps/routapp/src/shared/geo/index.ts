@@ -27,3 +27,19 @@ export type {
   ConsolidatedResponse,
   GeocodeItem
 } from './geoClient';
+export { UnifiedCaracasMap } from './UnifiedCaracasMap';
+export type {
+  MapSurface,
+  MapIncident,
+  MapTrafficSegment,
+  MapPlanLeg,
+  MapPlan,
+  ServiceStatus,
+  MapCustomMarker,
+  VerifiedAlert,
+  UnifiedCaracasMapProps
+} from './UnifiedCaracasMap';
+export { loadDecodedGeo, caracasBounds, DEFAULT_CENTER, DEFAULT_ZOOM } from './rutappGeo';
+export type { LatLng, Ring, Polygon, GeoRoad, GeoBaseRoute, DecodedGeo } from './rutappGeo';
+export { POI_CATEGORIES, ALL_POI_KINDS, poiColor, fetchPois } from './pois';
+export type { Poi, PoiCategory } from './pois';

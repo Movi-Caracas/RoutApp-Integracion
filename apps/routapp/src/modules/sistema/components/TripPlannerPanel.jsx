@@ -202,7 +202,7 @@ export default function TripPlannerPanel({
   }, [pickupRequest, assignedUnit]);
 
   return (
-    <div className="card trip-planner-panel" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div className="card trip-planner-panel" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px', position: 'relative', zIndex: 40 }}>
       {/* 1. Bloque Origen y Destino reales */}
       <div className="trip-planner-header" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
