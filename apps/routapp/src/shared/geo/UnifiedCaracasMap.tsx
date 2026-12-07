@@ -181,9 +181,13 @@ export function UnifiedCaracasMap(props: UnifiedCaracasMapProps): JSX.Element {
       setGeo(g);
       return undefined;
     }
-    ensureRutAppGeoLoaded().then(() => {
-      if (alive) setGeo(loadDecodedGeo());
-    });
+    ensureRutAppGeoLoaded()
+      .then(() => {
+        if (alive) setGeo(loadDecodedGeo());
+      })
+      .catch(() => {
+        if (alive) setGeo(null);
+      });
     return () => {
       alive = false;
     };
