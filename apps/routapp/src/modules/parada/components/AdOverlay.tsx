@@ -24,6 +24,7 @@ interface AdOverlayProps {
   onClosed?: () => void;
   closing?: boolean;
   onGo?: (destId: string) => void;
+  onLocateAd?: (adId: string) => void;
   /**
    * En modo reposo (lock/antes de login) el anuncio no se cierra manualmente:
    * solo se retira cuando se detecta un rostro cercano. Se mantienen
@@ -52,7 +53,7 @@ function srcVideo(ad: Advertisement): string {
  * imágenes/videos (locales, sin remoto). Pantalla completa `100dvh`.
  * Se dispara por inactividad (>10s). `Cerrar` reset. `Ver ruta` opcional.
  */
-export function AdOverlay({ ads, lang, onClose, onClosed, closing = false, onGo, manualClose = true }: AdOverlayProps) {
+export function AdOverlay({ ads, lang, onClose, onClosed, closing = false, onGo, onLocateAd, manualClose = true }: AdOverlayProps) {
   const [idx, setIdx] = useState(0);
   const [exiting, setExiting] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -485,7 +486,11 @@ export function AdOverlay({ ads, lang, onClose, onClosed, closing = false, onGo,
           <motion.button type="button" disabled={isClosing} whileTap={reduceMotion || isClosing ? undefined : { scale: 0.97 }} transition={{ duration: 0.12 }} onClick={() => { const url = ad.url || 'https://www.caracas.gob.ve/'; cancelConfirmClose(); setInfoAdId(ad.id); track('anuncio_info', { anuncio: ad.id, categoria: ad.kind, destino: ad.destId, url }); }} className="ad-vertical-close nx-btn-ghost ad-vertical-info">
             {MAS_INFO[lang] ?? MAS_INFO.es} / QR
           </motion.button>
-          {ad.destId && onGo ? (
+          {ad.sites?.length && onLocateAd ? (
+            <motion.button type="button" disabled={isClosing} whileTap={reduceMotion || isClosing ? undefined : { scale: 0.97 }} transition={{ duration: 0.12 }} onClick={() => { track('anuncio_click', { anuncio: ad.id, categoria: ad.kind, destino: 'sede_mas_cercana' }); requestClose(() => onLocateAd(ad.id)); }} className="ad-vertical-cta nx-btn-primary">
+              {pick(ad.cta ?? { es: 'Ver sede más cercana', en: 'View nearest site' }, lang)}
+            </motion.button>
+          ) : ad.destId && onGo ? (
             <motion.button type="button" disabled={isClosing} whileTap={reduceMotion || isClosing ? undefined : { scale: 0.97 }} transition={{ duration: 0.12 }} onClick={() => { track('anuncio_click', { anuncio: ad.id, categoria: ad.kind, destino: ad.destId }); requestClose(() => onGo(ad.destId!)); }} className="ad-vertical-cta nx-btn-primary">
               {pick(ad.cta ?? { es: 'Ver ruta', en: 'See route' }, lang)}
             </motion.button>

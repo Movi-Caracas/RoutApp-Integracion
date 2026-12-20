@@ -46,6 +46,7 @@ import { createAuthRouter } from './routes/auth.js';
 import { createOccupancyRouter } from './routes/occupancy.js';
 import { createGpsRouter, recordGpsFix } from './routes/gps.js';
 import { createAiRouter } from './routes/ai.js';
+import { createPlaceholderRouter } from './placeholder/router.js';
 import { createConsolidatedRoutesRouter, loadConsolidatedDataset } from './routes/consolidated.js';
 import { createDefaultOccupancyService } from './services/occupancy.js';
 import { getAuthenticatedUser } from './lib/auth.js';
@@ -292,6 +293,7 @@ app.post('/api/telemetry/batch', async (req, res) => {
   return res.status(201).json({ inserted: cleanRows.length, gps_synced: gpsSynced });
 });
 
+app.use('/api/placeholder', createPlaceholderRouter());
 app.use('/api', createConsolidatedRoutesRouter());
 app.use('/api/auth', createAuthRouter());
 app.use('/api/gps', createGpsRouter({ occupancyService }));

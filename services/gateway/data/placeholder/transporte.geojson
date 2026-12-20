@@ -1,0 +1,41 @@
+{
+  "type": "FeatureCollection",
+  "crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "kind": "route", "id": "T1", "code": "T1", "name": "Circuito Chacao – Altamira", "mode": "bus", "color": "#2563eb" },
+      "geometry": { "type": "LineString", "coordinates": [[-66.854536, 10.493031], [-66.8529, 10.4942], [-66.8507, 10.4951], [-66.848939, 10.495524]] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "route", "id": "T2", "code": "T2", "name": "Metrobús Chacao – Las Mercedes", "mode": "bus", "color": "#0f766e" },
+      "geometry": { "type": "LineString", "coordinates": [[-66.854536, 10.493031], [-66.856, 10.489], [-66.8585, 10.4805]] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "route", "id": "M1", "code": "M1", "name": "Metro L1 · Chacao – Altamira", "mode": "subway", "color": "#dc2626" },
+      "geometry": { "type": "LineString", "coordinates": [[-66.854536, 10.493031], [-66.850, 10.497], [-66.848939, 10.495524]] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "stop", "id": "T1-CHACAO", "name": "Chacao", "route_ids": ["T1", "T2"], "order": 1, "address": "Av. Francisco de Miranda, Chacao" },
+      "geometry": { "type": "Point", "coordinates": [-66.854536, 10.493031] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "stop", "id": "T1-ALTAMIRA", "name": "Altamira", "route_ids": ["T1"], "order": 2, "address": "Av. Luis Roche, Altamira" },
+      "geometry": { "type": "Point", "coordinates": [-66.848939, 10.495524] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "stop", "id": "T2-LAS-MERCEDES", "name": "Las Mercedes", "route_ids": ["T2"], "order": 2, "address": "Av. Principal de Las Mercedes" },
+      "geometry": { "type": "Point", "coordinates": [-66.8585, 10.4805] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "stop", "id": "M1-ALTAMIRA", "name": "Estación Altamira", "route_ids": ["M1"], "order": 2 },
+      "geometry": { "type": "Point", "coordinates": [-66.848939, 10.495524] }
+    }
+  ]
+}

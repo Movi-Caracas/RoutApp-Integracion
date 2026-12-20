@@ -2,6 +2,14 @@ import type { Localized } from './types';
 
 export type AdKind = 'food' | 'mall' | 'event' | 'totem' | 'tip';
 
+export interface AdSite {
+  id: string;
+  name: string;
+  address?: string;
+  lat: number;
+  lng: number;
+}
+
 export interface Advertisement {
   id: string;
   kind: AdKind;
@@ -27,6 +35,8 @@ export interface Advertisement {
   destId?: string;
   /** Enlace externo/local del anuncio para "Más información" (QR). */
   url?: string;
+  /** Sedes del anuncio cargadas desde el GeoJSON de publicidad. */
+  sites?: AdSite[];
 }
 
 // Datos locales. Sin recursos remotos. "Cerca" = referencia en el sector;
@@ -98,4 +108,3 @@ export const ADVERTISEMENTS: readonly Advertisement[] = [
     destId: 'sabana_grande'
   }
 ];
-

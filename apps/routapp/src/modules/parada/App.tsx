@@ -21,7 +21,8 @@ import { LauraChat } from './components/LauraChat';
 import { Portal } from './components/Portal';
 import { useAccessibility } from './hooks/useAccessibility';
 import { useIdle } from './hooks/useIdle';
-import { fetchAds } from './lib/ads';
+import { fetchAds, fetchNearestAdSite, resolveAdAnchor } from './lib/ads';
+import type { NearestAdSiteResult } from './lib/ads';
 import type { Advertisement } from './data/ads';
 import { LockScreen } from './components/LockScreen';
 import { DebugPanel } from './components/DebugPanel';
@@ -65,6 +66,8 @@ export default function App({ unifiedUser = null, onUnifiedLogout }: ParadaAppPr
   const [eventosMarcados, setEventosMarcados] = useState<EventMarker[]>([]);
   const [modal, setModal] = useState<ModalState>(null);
   const [ads, setAds] = useState<Advertisement[]>([]);
+  const [publicidadCercana, setPublicidadCercana] = useState<NearestAdSiteResult | null>(null);
+  const publicidadSeq = useRef(0);
   const { a11y, set: setA11y, applyProfile, reset: resetA11y } = useAccessibility();
   const [adClosing, setAdClosing] = useState(false);
   const [manualAds, setManualAds] = useState(false);
@@ -563,6 +566,8 @@ export default function App({ unifiedUser = null, onUnifiedLogout }: ParadaAppPr
   }, [lang]);
 
   const abrirDestino = (destId: string) => {
+    publicidadSeq.current += 1;
+    setPublicidadCercana(null);
     setRouteDesdeId(undefined); // desde donde estoy, al abrir manualmente
     setPlaceMarcado(null);
     setPlacesMarcados([]);
@@ -572,6 +577,8 @@ export default function App({ unifiedUser = null, onUnifiedLogout }: ParadaAppPr
   };
 
   const volverInicio = () => {
+    publicidadSeq.current += 1;
+    setPublicidadCercana(null);
     setSelectedDestId(null);
     setRouteDesdeId(undefined);
     setPlaceMarcado(null);
@@ -608,6 +615,37 @@ export default function App({ unifiedUser = null, onUnifiedLogout }: ParadaAppPr
   );
 
   const { toast } = useToast();
+
+  const mostrarPublicidadEnMapa = useCallback(async (adId: string) => {
+    const seq = ++publicidadSeq.current;
+    setModal(null);
+    setPlaceMarcado(null);
+    setPlacesMarcados([]);
+    setSoloLugares(false);
+    setEventosMarcados([]);
+    setRouteDesdeId(undefined);
+    setPublicidadCercana(null);
+    setSelectedDestId((prev) => prev ?? 'chacao');
+    try {
+      const anchor = await resolveAdAnchor();
+      const result = await fetchNearestAdSite(adId, anchor.lat, anchor.lng);
+      if (seq !== publicidadSeq.current) return;
+      setPublicidadCercana({ ...result, anchor: { ...result.anchor, ...anchor } });
+      setRouteMode(result.selected.mode === 'walk' ? 'walk' : 'drive');
+      resetIdle();
+      window.setTimeout(() => {
+        document.querySelector('[data-tut="map"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 260);
+    } catch (error) {
+      if (seq !== publicidadSeq.current) return;
+      setPublicidadCercana(null);
+      toast({
+        title: 'No se pudo mostrar la sede',
+        description: error instanceof Error ? error.message : 'Revise la fuente de publicidad y la red vial.',
+        variant: 'destructive',
+      });
+    }
+  }, [resetIdle, toast]);
 
   // Límite máximo de interacción por sesión: evita que una persona acapare
   // el tótem y permite medir consumo/rotación. Se extiende con a11y.tiempoExtendido.
@@ -736,6 +774,7 @@ export default function App({ unifiedUser = null, onUnifiedLogout }: ParadaAppPr
                 place={placeMarcado}
                 places={placesMarcados}
                 eventos={eventosMarcados}
+                publicidad={publicidadCercana}
                 soloLugares={soloLugares}
                 onSetRouteMode={setRouteMode}
                 onBack={volverInicio}
@@ -818,6 +857,7 @@ export default function App({ unifiedUser = null, onUnifiedLogout }: ParadaAppPr
             if (fuePorRostro) pedirSaludoAcceso();
           }}
           onGo={locked ? undefined : abrirDestino}
+          onLocateAd={locked ? undefined : mostrarPublicidadEnMapa}
         />
       ) : null}
 

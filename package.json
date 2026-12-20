@@ -13,6 +13,7 @@
     "start:gateway": "npm --prefix services/gateway run start",
     "dev:app": "npm --prefix apps/routapp run dev",
     "build:app": "node scripts/build_app.mjs",
+    "test:placeholder": "node --test tests/placeholder.test.mjs",
     "verify": "node scripts/verify_integration.mjs",
     "check:configs": "node scripts/validate_configs.mjs",
     "summarize:logs": "node scripts/summarize_error_logs.mjs",

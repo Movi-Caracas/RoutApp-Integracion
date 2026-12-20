@@ -1,0 +1,63 @@
+{
+  "type": "FeatureCollection",
+  "crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "ad_site",
+        "ad_id": "ad-food-las-mercedes",
+        "site_id": "ad-food-las-mercedes-altamira",
+        "name": "Sucursal Altamira",
+        "address": "Av. Luis Roche, Altamira",
+        "title": "Ruta Gastronómica Las Mercedes",
+        "body": "Sucursal más cercana al tótem. Toque para ver su recorrido y tiempo estimado.",
+        "cta": "Ver sede más cercana",
+        "video": "ad-videos/1.mp4",
+        "url": "https://www.lasmercedes.com.ve/",
+        "accent": "#7c3aed",
+        "ad_kind": "food"
+      },
+      "geometry": { "type": "Point", "coordinates": [-66.848939, 10.495524] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "ad_site",
+        "ad_id": "ad-food-las-mercedes",
+        "site_id": "ad-food-las-mercedes-principal",
+        "name": "Sucursal Las Mercedes",
+        "address": "Av. Principal de Las Mercedes"
+      },
+      "geometry": { "type": "Point", "coordinates": [-66.8585, 10.4805] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "ad_site",
+        "ad_id": "ad-supermercado-chacao",
+        "site_id": "ad-supermercado-chacao-centro",
+        "name": "Supermercado Chacao Centro",
+        "address": "Casco de Chacao",
+        "title": "Supermercados Chacao",
+        "body": "Dos sedes publicitarias; se muestra la más cercana a su ubicación.",
+        "cta": "Ver sede más cercana",
+        "image": "ads/patrocinado.svg",
+        "accent": "#0f766e",
+        "ad_kind": "food"
+      },
+      "geometry": { "type": "Point", "coordinates": [-66.8535, 10.4945] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "ad_site",
+        "ad_id": "ad-supermercado-chacao",
+        "site_id": "ad-supermercado-chacao-este",
+        "name": "Supermercado Chacao Este",
+        "address": "Los Palos Grandes"
+      },
+      "geometry": { "type": "Point", "coordinates": [-66.842, 10.498] }
+    }
+  ]
+}

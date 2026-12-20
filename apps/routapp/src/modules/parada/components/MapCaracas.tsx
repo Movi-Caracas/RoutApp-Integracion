@@ -5,6 +5,7 @@ import { getDestination } from '../data/destinations';
 import { fetchRoutePoints, fetchMetro, type MetroData } from '../lib/api';
 import { getI18n, pick } from '../data/i18n';
 import { UnifiedCaracasMap, useLiveGps, fetchNearestRoutes, type NearestRouteMatch, type MapCustomMarker } from '../../../shared/geo';
+import type { NearestAdSiteResult } from '../lib/ads';
 
 interface Props {
   destination: Destination;
@@ -14,6 +15,7 @@ interface Props {
   place?: NearbyPlace | null;
   places?: NearbyPlace[];
   eventos?: EventMarker[];
+  publicidad?: NearestAdSiteResult | null;
   soloLugares?: boolean;
   onSetRouteMode: (mode: 'bus' | 'walk' | 'drive') => void;
   onPlaceClick?: (place: NearbyPlace) => void;
@@ -33,7 +35,7 @@ function distM(a: { lat: number; lng: number }, b: { lat: number; lng: number })
   return Math.hypot(dx, dy);
 }
 
-export function MapCaracas({ destination, lang, routeMode, desdeId, place, places = [], eventos = [], soloLugares = false, onSetRouteMode, onPlaceClick, onEventClick }: Props) {
+export function MapCaracas({ destination, lang, routeMode, desdeId, place, places = [], eventos = [], publicidad = null, soloLugares = false, onSetRouteMode, onPlaceClick, onEventClick }: Props) {
   const [metro, setMetro] = useState<MetroData | null>(null);
   const [route, setRoute] = useState<{ lat: number; lng: number }[]>([]);
   const [nearestMatch, setNearestMatch] = useState<NearestRouteMatch | null>(null);
@@ -146,6 +148,7 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
     return out;
   }, [eventos]);
 
+  const sitioPublicitario = publicidad?.selected || null;
   const customMarkers: MapCustomMarker[] = [
     ...marcadores.map((p: NearbyPlace) => ({
       id: `place-${p.id || p.name}-${p.lat}-${p.lng}`,
@@ -163,7 +166,19 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
       color: '#f472b6',
       onClick: () => onEventClick?.(ev.id),
     })),
+    ...(sitioPublicitario ? [{
+      id: `publicidad-${sitioPublicitario.site_id}`,
+      lat: sitioPublicitario.lat,
+      lng: sitioPublicitario.lng,
+      label: `${sitioPublicitario.site_name} · ${sitioPublicitario.mode === 'walk' ? 'a pie' : 'vehículo particular'} · ${sitioPublicitario.duration_min} min`,
+      color: '#8b5cf6',
+      radius: 10,
+    }] : []),
   ];
+  const publicidadLegs = sitioPublicitario && Array.isArray(sitioPublicitario.points) && sitioPublicitario.points.length > 1
+    ? [{ type: sitioPublicitario.mode === 'walk' ? 'walk' as const : 'ride' as const, pts: sitioPublicitario.points, color: '#8b5cf6' }]
+    : [];
+  const mapCenterPublicidad: [number, number] | null = sitioPublicitario ? [sitioPublicitario.lat, sitioPublicitario.lng] : null;
 
   return (
     <div className="glass-panel p-2 sm:p-2.5 overflow-hidden" data-voice-action="mapa">
@@ -194,15 +209,28 @@ export function MapCaracas({ destination, lang, routeMode, desdeId, place, place
           surface="kiosk"
           height="100%"
           theme={isDay ? 'light' : 'dark'}
-          center={mapCenter}
+          center={mapCenterPublicidad || mapCenter}
           originPoint={{ lat: origin.lat, lng: origin.lng, label: origenLabel }}
           destinationPoint={sameOriginDest ? null : { lat: dest.lat, lng: dest.lng, label: destNombre }}
-          consultedRoute={!soloLugares && !sameOriginDest ? nearestMatch : null}
-          plan={!soloLugares && !sameOriginDest && route.length > 1 ? { legs: [{ type: routeMode === 'walk' ? 'walk' : 'ride', pts: route.map((p) => [p.lat, p.lng] as [number, number]), color: strokeColor }] } : undefined}
+          consultedRoute={!sitioPublicitario && !soloLugares && !sameOriginDest ? nearestMatch : null}
+          plan={publicidadLegs.length > 0
+            ? { legs: publicidadLegs }
+            : (!soloLugares && !sameOriginDest && route.length > 1 ? { legs: [{ type: routeMode === 'walk' ? 'walk' : 'ride', pts: route.map((p) => [p.lat, p.lng] as [number, number]), color: strokeColor }] } : undefined)}
           customMarkers={customMarkers}
           metroStatus={metro?.lineas?.length ? { estado: 'Operativo' } : null}
         />
       </div>
+      {sitioPublicitario ? (
+        <div role="status" aria-live="polite" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 10, background: 'rgba(139,92,246,.16)', border: '1px solid rgba(139,92,246,.45)', fontSize: 12, lineHeight: 1.4 }}>
+          <strong>{lang === 'en' ? 'Nearest advertising site:' : 'Sede publicitaria más cercana:'} {sitioPublicitario.site_name}</strong>
+          <span style={{ display: 'block' }} data-ad-mode={sitioPublicitario.mode}>
+            {sitioPublicitario.mode === 'walk' ? (lang === 'en' ? 'Walking' : 'A pie') : (lang === 'en' ? 'Private vehicle (outside walking coverage)' : 'Vehículo particular (fuera de cobertura peatonal)')}
+            {' · '}{sitioPublicitario.duration_min} min
+            {' · '}{sitioPublicitario.distance_m >= 1000 ? `${(sitioPublicitario.distance_m / 1000).toFixed(2)} km` : `${sitioPublicitario.distance_m} m`}
+            {sitioPublicitario.is_fallback ? ' · alternativa vehicular' : ''}
+          </span>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mt-2 px-1 text-[10px] font-semibold">
         <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full inline-block" style={{ background: '#0073FF' }} /><span>{t.legendOrigin}</span></div>

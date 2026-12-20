@@ -7,6 +7,7 @@ import { MAP_BOUNDS, MAP_HEIGHT, MAP_WIDTH } from '../lib/map';
 import { useLiveGps, fetchNearestRoutes, type NearestRouteMatch } from '../../../shared/geo';
 import { Icon } from './Icon';
 import { MapCaracas, type EventMarker } from './MapCaracas';
+import type { NearestAdSiteResult } from '../lib/ads';
 
 function unprojectSvg(x: number, y: number): { lat: number; lng: number } {
   return {
@@ -39,6 +40,7 @@ interface DestinationViewProps {
   place?: NearbyPlace | null;
   places?: NearbyPlace[];
   eventos?: EventMarker[];
+  publicidad?: NearestAdSiteResult | null;
   soloLugares?: boolean;
   onSetRouteMode: (mode: 'bus' | 'walk' | 'drive') => void;
   onBack: () => void;
@@ -54,6 +56,7 @@ export function DestinationView({
   place,
   places = [],
   eventos = [],
+  publicidad = null,
   soloLugares = false,
   onSetRouteMode,
   onBack,
@@ -213,6 +216,7 @@ export function DestinationView({
           place={place}
           places={places}
           eventos={eventos}
+          publicidad={publicidad}
           soloLugares={soloLugares}
           onSetRouteMode={onSetRouteMode}
           onPlaceClick={onPlaceClick}
